@@ -684,4 +684,53 @@ final class ReadingTests: XCTestCase {
     XCTAssertFalse(app.buttons["post-25"].exists)
     fixture("online")
   }
+
+  func testDetailCoverLayoutAndSwipeBack() {
+    fixture("wide-cover")
+    openReader()
+    let card = app.buttons["post-25"]
+    XCTAssertTrue(card.waitForExistence(timeout: 6))
+    card.tap()
+
+    let cover = app.descendants(matching: .any)["cover"]
+    XCTAssertTrue(cover.waitForExistence(timeout: 6))
+    XCTAssertTrue(app.staticTexts["body"].waitForExistence(timeout: 5))
+    capture("Detail-WideCover")
+
+    let win = app.frame
+    XCTAssertLessThanOrEqual(cover.frame.width, win.width + 1)
+    XCTAssertGreaterThanOrEqual(cover.frame.minX, -1)
+    XCTAssertLessThanOrEqual(cover.frame.minY, 1)
+
+    let back = app.buttons["返回"]
+    XCTAssertTrue(back.waitForExistence(timeout: 5))
+    XCTAssertGreaterThanOrEqual(back.frame.minX, 0)
+    XCTAssertGreaterThan(back.frame.minY, 30)
+
+    let like = app.buttons["detail-like"]
+    let save = app.buttons["detail-save"]
+    XCTAssertTrue(like.isHittable)
+    XCTAssertTrue(save.isHittable)
+    XCTAssertGreaterThanOrEqual(like.frame.minX, -1)
+    XCTAssertLessThanOrEqual(save.frame.maxX, win.maxX + 1)
+
+    // Vertical scroll must not dismiss Detail
+    app.swipeUp()
+    app.swipeDown()
+    XCTAssertTrue(save.exists)
+
+    // Horizontal swipe right from middle dismisses Detail
+    app.swipeRight()
+    XCTAssertTrue(card.waitForExistence(timeout: 5))
+    XCTAssertFalse(save.exists)
+
+    // Left-edge swipe right also dismisses Detail
+    card.tap()
+    XCTAssertTrue(app.staticTexts["body"].waitForExistence(timeout: 5))
+    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5))
+    let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.70, dy: 0.5))
+    start.press(forDuration: 0.02, thenDragTo: end)
+    XCTAssertTrue(card.waitForExistence(timeout: 5))
+    XCTAssertFalse(save.exists)
+  }
 }

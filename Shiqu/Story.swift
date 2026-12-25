@@ -40,36 +40,38 @@ struct Cover: View {
   let reader: Reader
   let post: Post
   let height: CGFloat
-  var detail = false
+  var onMissing: (() -> Void)? = nil
   @State private var missing = false
   @State private var picture: UIImage?
   var body: some View {
     if let path = post.image {
       Group {
         if let picture {
-          Image(uiImage: picture)
-            .resizable()
-            .scaledToFill()
+          Color.clear
             .frame(maxWidth: .infinity)
             .frame(height: height)
+            .overlay {
+              Image(uiImage: picture)
+                .resizable()
+                .scaledToFill()
+            }
             .clipped()
+            .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("文章配图")
             .accessibilityIdentifier("cover")
         } else {
-          if missing && detail {
-            Text("拾趣").font(.title2.bold()).frame(maxWidth: .infinity, alignment: .trailing)
-              .padding(22)
-          } else {
-            Color.clear.frame(height: missing ? 0 : height)
-          }
+          Color.clear.frame(height: missing ? 0 : height)
         }
       }.task(id: path) {
         guard picture == nil else { return }
         if path.hasPrefix("/v1/"), let bytes = try? await reader.data(path) {
           picture = UIImage(data: bytes)
         }
-        if !Task.isCancelled { missing = picture == nil }
+        if !Task.isCancelled && picture == nil {
+          missing = true
+          onMissing?()
+        }
       }
     }
   }
@@ -205,6 +207,17 @@ struct Card: View {
   }
 }
 
+private enum SwipeBackState: Equatable {
+  case idle
+  case rejected
+  case dragging(CGFloat)
+
+  var offset: CGFloat {
+    if case .dragging(let x) = self { return x }
+    return 0
+  }
+}
+
 struct Detail: View {
   let reader: Reader
   @ObservedObject var store: LibraryStore
@@ -214,13 +227,45 @@ struct Detail: View {
   @State private var failureReason = ""
   @State private var markedRead = false
   @State private var openedURL: PresentedURL?
+  @State private var coverFailed = false
+  @GestureState private var swipeBack: SwipeBackState = .idle
+  @State private var dismissedOffset: CGFloat? = nil
   @Environment(\.colorScheme) private var scheme
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openExternalURL
 
+  private var swipeBackGesture: some Gesture {
+    DragGesture(minimumDistance: 20, coordinateSpace: .global)
+      .updating($swipeBack) { value, state, _ in
+        let dx = value.translation.width
+        let dy = value.translation.height
+        switch state {
+        case .idle:
+          if dx > 0 && dx > abs(dy) * 1.5 {
+            state = .dragging(dx)
+          } else {
+            state = .rejected
+          }
+        case .dragging:
+          state = .dragging(max(0, dx))
+        case .rejected:
+          break
+        }
+      }
+      .onEnded { value in
+        let dx = value.translation.width
+        let dy = value.translation.height
+        if dx > 0 && dx > abs(dy) * 1.4 && (dx > 80 || value.predictedEndTranslation.width > 160) {
+          dismissedOffset = max(0, dx)
+          dismiss()
+        }
+      }
+  }
+
   func fetch() async {
     failed = false
     failureReason = ""
+    coverFailed = false
     do {
       let loaded: Post = try await reader.load("/v1/posts/\(id)")
       story = loaded
@@ -260,17 +305,20 @@ struct Detail: View {
   }
 
   var body: some View {
+    let showCover = story?.image != nil && !coverFailed
+    let horizontalOffset = dismissedOffset ?? swipeBack.offset
     ZStack(alignment: .topLeading) {
       Theme.readerPaper(scheme).ignoresSafeArea()
       ScrollView {
         if let post = story {
-          if post.image == nil {
-            Text("拾趣").font(.title2.bold()).frame(maxWidth: .infinity, alignment: .trailing)
-              .padding(22)
-          } else {
-            Cover(reader: reader, post: post, height: 310, detail: true)
-          }
-          VStack(alignment: .leading, spacing: 20) {
+          VStack(alignment: .leading, spacing: 0) {
+            if showCover {
+              Cover(reader: reader, post: post, height: 350) { coverFailed = true }
+            } else {
+              Text("拾趣").font(.title2.bold()).frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(22)
+            }
+            VStack(alignment: .leading, spacing: 20) {
             let kicker = post.post_kind == "discussion" ? "DISCUSSION" : (post.image == nil ? "READING" : "STORY")
             Text("━━   \(post.topic)   /   \(kicker)")
               .font(.footnote.bold()).foregroundStyle(Theme.accentText(scheme))
@@ -367,6 +415,7 @@ struct Detail: View {
           }
           .padding(24)
           .padding(.bottom, 20)
+          }
         } else if failed {
           VStack(spacing: 12) {
             Image(systemName: "wifi.exclamationmark").font(.largeTitle).foregroundStyle(.secondary)
@@ -386,6 +435,7 @@ struct Detail: View {
           ProgressView().padding(80)
         }
       }
+      .ignoresSafeArea(edges: showCover ? .top : [])
       Button {
         dismiss()
       } label: {
@@ -455,6 +505,14 @@ struct Detail: View {
         .background(.regularMaterial)
       }
     }
+    .offset(x: horizontalOffset)
+    .shadow(color: .black.opacity(horizontalOffset > 0 ? 0.25 : 0), radius: 12, x: -4)
+    .animation(
+      swipeBack == .idle && dismissedOffset == nil
+        ? .interactiveSpring(response: 0.25, dampingFraction: 0.85) : nil,
+      value: horizontalOffset
+    )
+    .simultaneousGesture(swipeBackGesture)
     .navigationBarBackButtonHidden()
     .toolbar(.hidden, for: .navigationBar)
     .toolbar(.hidden, for: .tabBar)

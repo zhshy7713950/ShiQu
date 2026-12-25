@@ -2,6 +2,8 @@
 
 import json
 import os
+import struct
+import zlib
 from tempfile import TemporaryDirectory
 
 import uvicorn
@@ -331,6 +333,34 @@ def fixture(directory):
                 media_type="application/json",
             )
         return await call_next(request)
+
+    def _wide_png(width=1200, height=400):
+        def chunk(tag, data):
+            crc = zlib.crc32(tag + data) & 0xFFFFFFFF
+            return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", crc)
+
+        row = b"\x00" + bytes(
+            v for x in range(width) for v in (30 + (x * 180) // width, 90, 170)
+        )
+        raw = row * height
+        ihdr = struct.pack("!IIBBBBB", width, height, 8, 2, 0, 0, 0)
+        return (
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", ihdr)
+            + chunk(b"IDAT", zlib.compress(raw, 1))
+            + chunk(b"IEND", b"")
+        )
+
+    wide_png = _wide_png()
+
+    @app.get("/v1/wide.png")
+    def get_wide_png():
+        return Response(content=wide_png, media_type="image/png")
+
+    @app.post("/fixture/wide-cover")
+    def wide_cover():
+        with database(directory) as db:
+            db.execute("UPDATE posts SET image='/v1/wide.png' WHERE id=25")
 
     @app.post("/fixture/add")
     def add():
