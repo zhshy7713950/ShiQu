@@ -1,0 +1,55 @@
+.B header{padding-bottom:12px}
+.B .hub{padding:12px}
+.box,.banner,.account{background:white;border-radius:20px;margin-bottom:12px;padding:17px}
+.banner{position:relative;overflow:hidden;background:#ccebf9;padding:23px 20px;color:#102f49;cursor:pointer}
+.banner>svg{position:absolute;height:100%;right:-8px;top:0;width:51%}
+.banner h2{font:800 27px "Songti SC",serif;margin-bottom:5px}
+.banner button{display:flex;align-items:center;gap:6px;margin-top:20px;border-radius:22px;padding:9px 15px;background:#ffdc36;color:#171b20;font-size:14px;font-weight:650}
+.hub h3{font-size:18px;margin:0 0 14px}
+.hub h3.row button{font-size:13px;font-weight:400;color:#747880}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px 5px;margin:0 -8px}
+.grid button{font-size:13px;display:grid;justify-items:center;gap:7px}
+.badge{display:grid;place-items:center;width:43px;height:43px;border-radius:16px}
+.hub .box .item{width:100%;text-align:left;display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid #ededee;border-radius:0;margin:0}
+.hub .item b{display:block;font-size:15px;line-height:1.45;font-weight:600}
+.hub .item small{display:block;margin-top:5px}
+.hub .item i{font:italic bold 21px Georgia;color:#d6733c;align-self:flex-start}
+.box.list{padding-bottom:4px}
+.box.list h3{margin-bottom:3px}
+.hub .box .item:first-of-type{border:none}
+.hub .art,.thumb{height:68px;width:80px;flex:none;border-radius:11px;display:grid;place-items:center}
+.hub .art svg{position:absolute}
+.hub .saved{color:#e7a013}
+.item>div:nth-child(2){flex:1}
+.hub .item button{padding:9px 3px}
+.shelves{display:flex;gap:10px;margin:2px 0 16px}
+.shelves button{flex:1;background:white;border-radius:17px;padding:14px;text-align:left;font-size:16px;font-weight:600}
+.shelves button small{font-weight:400;float:right}
+.shelves .row{margin-bottom:13px}
+.shelves button.selected{box-shadow:inset 0 0 0 2px #f5ce27}
+.account{background:linear-gradient(122deg,#ffed9d,#fff9de);padding:20px}
+.account h2{font-size:21px}
+.account .row small{color:#756733}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:18px}
+.stats button+button{border-left:1px solid #2822131c}
+.stats b{display:block;font-size:21px;margin-bottom:3px}
+.stats button{font-size:13px}
+.pref{width:100%;text-align:left;height:52px;font-size:16px}
+.pref+.pref{border-top:1px solid #eee}
+.pref>svg:last-child{color:#bbb}
+.pref small{font-size:13px}
+.box.prefs{padding:3px 17px}
+.online{color:#278368}
+.online:before{content:"";display:inline-block;width:7px;height:7px;border-radius:10px;background:#45b58b;margin-right:6px}
+.finder{display:flex;align-items:center;padding:11px 13px;gap:7px;background:#f3f4f6;border-radius:13px;margin:0 0 15px}
+.finder input{border:none;outline:none;background:none;font:inherit;min-width:0;width:100%}
+.hub .empty{padding:30px 0;text-align:center;font-size:14px;color:#797d83}
+.hub .muted{font-size:13px;padding:0 12px;color:#81848a}
+.B header.sub{font-size:21px;justify-content:flex-start}
+header.sub>:last-child{margin:0}
+.B .hub .box .item[hidden]{display:none}
+.B footer:after{left:50%;transform:translateX(-50%)}
+.hub button:active,.hub article:active{opacity:.6}
+.large .paper p{font-size:20px}
+.noart .art{display:none}
+.hub .item b{text-wrap:balance}.hub .item b .unit{white-space:nowrap}.hub .box.list .item:has(i){padding:10px 0}.hub .item:has(i) .art,.hub .item:has(i) .thumb{height:57px;width:69px}

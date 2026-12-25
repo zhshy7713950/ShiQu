@@ -1,0 +1,566 @@
+import XCTest
+
+final class ReadingTests: XCTestCase {
+  let app = XCUIApplication()
+
+  override func setUp() {
+    continueAfterFailure = false
+    app.launchEnvironment["SHIQU_UI"] = "1"
+    fixture("reset")
+  }
+
+  func fixture(_ action: String) {
+    var request = URLRequest(url: URL(string: "http://127.0.0.1:8766/fixture/\(action)")!)
+    request.httpMethod = "POST"
+    let done = expectation(description: action)
+    URLSession.shared.dataTask(with: request) { _, response, _ in
+      XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+      done.fulfill()
+    }.resume()
+    wait(for: [done], timeout: 6)
+  }
+
+  func capture(_ name: String) {
+    let shot = XCTAttachment(screenshot: app.screenshot())
+    shot.name = name
+    shot.lifetime = .keepAlways
+    add(shot)
+  }
+
+  func signIn(_ password: String = "Disposable-123") {
+    let name = app.textFields["账号"]
+    XCTAssertTrue(name.waitForExistence(timeout: 6))
+    if (name.value as? String) != "tester" {
+      name.tap()
+      name.typeText("tester")
+    }
+    let field = app.secureTextFields["密码"]
+    field.tap()
+    field.typeText(password)
+    app.buttons["登录"].tap()
+  }
+
+  func openReader() {
+    app.launch()
+    if app.textFields["账号"].waitForExistence(timeout: 2) { signIn() }
+    XCTAssertTrue(app.buttons["首页"].waitForExistence(timeout: 8))
+  }
+
+  func testAccount() {
+    app.launch()
+    if !app.textFields["账号"].waitForExistence(timeout: 3) && app.buttons["我的"].exists {
+      app.buttons["我的"].tap()
+      app.buttons["退出登录"].tap()
+    }
+    signIn("incorrect")
+    XCTAssertTrue(app.staticTexts["账号或密码错误"].waitForExistence(timeout: 5))
+    signIn()
+    XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 6))
+    app.terminate()
+    app.launch()
+    XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 6))
+    app.buttons["我的"].tap()
+    let logout = app.buttons["logout-button"]
+    scrollTo(logout)
+    logout.tap()
+    XCTAssertTrue(app.textFields["账号"].waitForExistence(timeout: 6))
+    app.terminate()
+    app.launch()
+    XCTAssertFalse(app.buttons["首页"].exists)
+    signIn()
+    XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 6))
+    app.buttons["我的"].tap()
+    capture("Device")
+    fixture("revoke")
+    app.buttons["刷新设备"].tap()
+    XCTAssertTrue(app.textFields["账号"].waitForExistence(timeout: 6))
+    XCTAssertFalse(app.buttons["首页"].exists)
+    capture("Invalidated")
+  }
+
+  func tapTab(_ title: String) {
+    let tab = app.tabBars.buttons[title]
+    if tab.waitForExistence(timeout: 3) {
+      tab.tap()
+      return
+    }
+    let fallback = app.buttons[title]
+    XCTAssertTrue(fallback.waitForExistence(timeout: 3))
+    fallback.tap()
+  }
+
+  func scrollTo(_ element: XCUIElement) {
+    for _ in 0..<24 {
+      if element.exists && element.isHittable {
+        if element.frame.minY < 750 && element.frame.maxY > 150 { return }
+        if element.frame.maxY <= 150 {
+          app.swipeDown(velocity: 350)
+        } else {
+          app.swipeUp(velocity: 450)
+        }
+        continue
+      }
+      if element.exists && element.frame.minY < 150 {
+        app.swipeDown(velocity: 400)
+      } else {
+        app.swipeUp(velocity: 650)
+      }
+    }
+    XCTFail("未能滚动至目标")
+  }
+
+  func testSource() {
+    fixture("library")
+    openReader()
+    XCTAssertTrue(app.staticTexts["暂无文章"].waitForExistence(timeout: 5))
+    app.buttons["立即更新"].tap()
+    let notice = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "条新帖")).firstMatch
+    XCTAssertTrue(notice.waitForExistence(timeout: 22))
+    notice.tap()
+    let first = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "NASA")).matching(
+      NSPredicate(format: "identifier BEGINSWITH %@", "post-")
+    ).firstMatch
+    XCTAssertTrue(first.waitForExistence(timeout: 6))
+    capture("NASA")
+    app.buttons["立即更新"].tap()
+    XCTAssertTrue(app.staticTexts["没有新增"].waitForExistence(timeout: 22))
+    fixture("broken")
+    app.buttons["立即更新"].tap()
+    XCTAssertTrue(app.staticTexts["NASA 订阅内容无效"].waitForExistence(timeout: 6))
+    capture("Retained")
+    first.tap()
+    XCTAssertTrue(app.staticTexts["body"].waitForExistence(timeout: 5))
+    capture("Article")
+    app.buttons["返回"].tap()
+    app.buttons["我的"].tap()
+    let logout = app.buttons["logout-button"]
+    scrollTo(logout)
+    logout.tap()
+    signIn()
+    XCTAssertTrue(first.waitForExistence(timeout: 6))
+    let yBefore = first.frame.minY
+    first.tap()
+    let openBtn = app.buttons["open-original"]
+    XCTAssertTrue(openBtn.waitForExistence(timeout: 6))
+    if !openBtn.isHittable { app.swipeUp() }
+    openBtn.tap()
+    // Verify in-app SFSafariViewController stays inside Shiqu and can return cleanly
+    let closeSafari = app.buttons.matching(NSPredicate(format: "label IN {'Done','完成','Close','关闭'}")).firstMatch
+    XCTAssertTrue(closeSafari.waitForExistence(timeout: 10))
+    XCTAssertEqual(app.state, .runningForeground)
+    capture("InAppSafari")
+    closeSafari.tap()
+    XCTAssertTrue(app.staticTexts["body"].waitForExistence(timeout: 5))
+    app.buttons["返回"].tap()
+    XCTAssertTrue(first.waitForExistence(timeout: 5))
+    XCTAssertEqual(first.frame.minY, yBefore, accuracy: 2)
+  }
+
+  func testScheduleWhileAppClosed() {
+    openReader()
+    XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 6))
+    app.terminate()
+    fixture("schedule-push")
+    sleep(3)
+    app.launch()
+    XCTAssertTrue(app.buttons["首页"].waitForExistence(timeout: 8))
+    let prompt = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "条新帖")).firstMatch
+    if prompt.waitForExistence(timeout: 2) { prompt.tap() }
+    XCTAssertTrue(
+      app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Scheduled Arrived")).firstMatch
+        .waitForExistence(timeout: 8))
+    XCTAssertTrue(app.staticTexts["sync-status"].waitForExistence(timeout: 5))
+    capture("M2-ScheduledArrived")
+  }
+
+  func testBodyDedupAndSources() {
+    fixture("m2")
+    openReader()
+    // 07 + 08: Full block article with two deduplicated discussions & broken inline image
+    let fullCard = app.buttons["post-30"]
+    XCTAssertTrue(fullCard.waitForExistence(timeout: 6))
+    fullCard.tap()
+    XCTAssertTrue(app.staticTexts["章节一"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["保留列表顺序"].exists)
+    XCTAssertTrue(app.staticTexts["坏图会自动收起，不影响下方文字阅读。"].exists)
+    XCTAssertTrue(app.buttons["discussion-SourceA"].exists)
+    XCTAssertTrue(app.buttons["discussion-SourceB"].exists)
+    capture("M2-FullAndDedup")
+    app.buttons["返回"].tap()
+
+    // 07: Summary-only notice visible
+    let summaryCard = app.buttons["post-29"]
+    scrollTo(summaryCard)
+    summaryCard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    XCTAssertTrue(app.staticTexts["content-status"].waitForExistence(timeout: 6))
+    XCTAssertEqual(app.staticTexts["content-status"].label, "未获正文提取授权，仅展示摘录")
+    capture("M2-SummaryNotice")
+    app.buttons["返回"].tap()
+
+    // 09: Source management in "我的 -> 信息源"
+    app.buttons["我的"].tap()
+    app.buttons["manage-sources"].tap()
+    XCTAssertTrue(app.navigationBars["信息源"].waitForExistence(timeout: 5))
+    app.buttons["add-source"].tap()
+    let nameField = app.textFields["名称"]
+    XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+    nameField.tap()
+    nameField.typeText("MockFeed")
+    let urlField = app.textFields["订阅地址 (RSS/Atom)"]
+    urlField.tap()
+    urlField.typeText("https://mock-feed.example/rss")
+    app.buttons["保存"].tap()
+    XCTAssertTrue(app.staticTexts["MockFeed"].waitForExistence(timeout: 6))
+    capture("M2-Sources")
+    // Refresh newly added source, pause, resume, reject private URL, then confirm delete
+    let mockRow = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "MockFeed")).firstMatch
+    XCTAssertTrue(mockRow.waitForExistence(timeout: 5))
+    app.buttons.matching(identifier: "刷新").allElementsBoundByIndex.last?.tap()
+    let refreshMsg = app.staticTexts["source-message"]
+    XCTAssertTrue(refreshMsg.waitForExistence(timeout: 12))
+    XCTAssertTrue(
+      refreshMsg.label.contains("MockFeed：新增 1 条") || refreshMsg.label.contains("MockFeed：没有新增"),
+      "Unexpected refresh message: \(refreshMsg.label)")
+    app.buttons.matching(identifier: "暂停").allElementsBoundByIndex.last?.tap()
+    XCTAssertTrue(app.staticTexts["已暂停"].waitForExistence(timeout: 6))
+    app.buttons.matching(identifier: "恢复").allElementsBoundByIndex.last?.tap()
+    XCTAssertTrue(app.staticTexts["已恢复 MockFeed"].waitForExistence(timeout: 6))
+    // Non-public address rejected in editor
+    app.buttons["add-source"].tap()
+    let badName = app.textFields["名称"]
+    XCTAssertTrue(badName.waitForExistence(timeout: 5))
+    badName.tap()
+    badName.typeText("LocalBad")
+    let badURL = app.textFields["订阅地址 (RSS/Atom)"]
+    badURL.tap()
+    badURL.typeText("http://127.0.0.1/rss")
+    app.buttons["保存"].tap()
+    XCTAssertTrue(app.staticTexts["地址没有指向公网"].waitForExistence(timeout: 5))
+    app.buttons["取消"].tap()
+    // Remove MockFeed with confirmation dialog; existing post must remain
+    app.buttons.matching(identifier: "移除").allElementsBoundByIndex.last?.tap()
+    let confirmBtn = app.buttons["移除 MockFeed"]
+    XCTAssertTrue(confirmBtn.waitForExistence(timeout: 5))
+    confirmBtn.tap()
+    XCTAssertTrue(app.staticTexts["已移除 MockFeed，既有文章已保留"].waitForExistence(timeout: 6))
+    // Switch back to home and confirm new article arrived and survived source removal
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    app.buttons["首页"].tap()
+    let prompt = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "条新帖")).firstMatch
+    if prompt.waitForExistence(timeout: 8) { prompt.tap() }
+    XCTAssertTrue(
+      app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Fixture Managed Story")).firstMatch
+        .waitForExistence(timeout: 6))
+    capture("M2-ManagedHome")
+  }
+
+  func testScroll() {
+    fixture("fail")
+    openReader()
+    XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 6))
+    scrollTo(app.buttons["重试下一页"])
+    capture("Retry")
+    app.buttons["重试下一页"].tap()
+    let anchor = app.buttons["post-12"]
+    scrollTo(anchor)
+    fixture("edit")
+    app.buttons["刷新"].tap()
+    let updated = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "更新后的工具箱"))
+    XCTAssertTrue(updated.firstMatch.waitForExistence(timeout: 5))
+    let y = anchor.frame.minY
+    fixture("add")
+    let prompt = app.buttons["有 2 条新帖"]
+    XCTAssertTrue(prompt.waitForExistence(timeout: 12))
+    XCTAssertEqual(y, anchor.frame.minY, accuracy: 2)
+    capture("Pending")
+    scrollTo(app.staticTexts["已经到底了"])
+    XCTAssertTrue(app.buttons["post-1"].isHittable)
+    prompt.tap()
+    XCTAssertTrue(app.buttons["post-27"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["post-26"].isHittable)
+    capture("Inserted")
+  }
+
+  func testRead() {
+    openReader()
+    for tab in ["首页", "发现", "收藏", "我的"] {
+      XCTAssertTrue(app.buttons[tab].exists || app.buttons[tab].waitForExistence(timeout: 8))
+    }
+    for id in [25, 24] {
+      let card = app.buttons["post-\(id)"]
+      scrollTo(card)
+      if id == 25 { capture("Home") }
+      let y = card.frame.minY
+      card.tap()
+      XCTAssertTrue(app.staticTexts["body"].waitForExistence(timeout: 5))
+      XCTAssertEqual(
+        app.descendants(matching: .any)["cover"].waitForExistence(timeout: id == 25 ? 4 : 0.5),
+        id == 25)
+      capture(id == 25 ? "Travel" : "Discussion")
+      app.buttons["返回"].firstMatch.tap()
+      XCTAssertTrue(card.waitForExistence(timeout: 5))
+      XCTAssertEqual(card.frame.minY, y, accuracy: 2)
+    }
+
+    let broken = app.buttons["post-23"]
+    scrollTo(broken)
+    broken.tap()
+    XCTAssertTrue(app.staticTexts["body"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["修复一张坏掉的封面图"].exists || app.staticTexts["23 · 修复一张坏掉的封面图"].exists)
+    app.buttons["返回"].tap()
+    app.swipeDown()
+    fixture("edit")
+    app.buttons["刷新"].tap()
+    let updated = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "更新后的家庭面板"))
+    XCTAssertTrue(updated.firstMatch.waitForExistence(timeout: 5))
+  }
+
+  func testM3HistoryLikesAndSaves() {
+    fixture("m3")
+    openReader()
+    XCTAssertTrue(app.buttons["post-31"].waitForExistence(timeout: 6))
+
+    // Swiping without opening does not create read history
+    app.swipeUp()
+    app.swipeDown()
+    app.buttons["我的"].tap()
+    XCTAssertTrue(app.buttons["stat-read"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["stat-read"].label.contains("0"))
+    XCTAssertTrue(app.buttons["stat-saved"].label.contains("0"))
+    XCTAssertTrue(app.buttons["stat-liked"].label.contains("0"))
+
+    // Like & save post-31 from home, with one injected write failure + retry
+    app.buttons["首页"].tap()
+    XCTAssertTrue(app.buttons["like-31"].waitForExistence(timeout: 5))
+    app.buttons["like-31"].tap()
+    XCTAssertTrue(app.buttons["save-31"].waitForExistence(timeout: 5))
+    fixture("fail-state")
+    app.buttons["save-31"].tap()
+    XCTAssertTrue(app.descendants(matching: .any)["state-error-banner"].waitForExistence(timeout: 5))
+    app.buttons["重试"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["save-31"].waitForExistence(timeout: 5))
+
+    // Open detail to produce read history
+    app.buttons["post-31"].tap()
+    XCTAssertTrue(app.staticTexts["正文独有词：磁悬浮笔记"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["detail-like"].label.contains("已喜欢"))
+    XCTAssertTrue(app.buttons["detail-save"].label.contains("已收藏"))
+    app.buttons["返回"].tap()
+
+    // Check Account stats reflect 1 read, 1 saved, 1 liked
+    app.tabBars.buttons["我的"].tap()
+    XCTAssertTrue(app.buttons["stat-read"].label.contains("1"))
+    XCTAssertTrue(app.buttons["stat-saved"].label.contains("1"))
+    XCTAssertTrue(app.buttons["stat-liked"].label.contains("1"))
+    capture("M3-AccountStats")
+
+    // Verify stat-read opens ONLY 阅读历史 (not 我的喜欢) and back returns directly to 我的
+    app.buttons["stat-read"].tap()
+    XCTAssertTrue(app.navigationBars["阅读历史"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["collection-post-31"].waitForExistence(timeout: 5))
+    app.navigationBars["阅读历史"].buttons.element(boundBy: 0).tap()
+    XCTAssertTrue(app.buttons["stat-liked"].waitForExistence(timeout: 5))
+    app.buttons["stat-liked"].tap()
+    XCTAssertTrue(app.navigationBars["我的喜欢"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["collection-post-31"].waitForExistence(timeout: 5))
+    app.navigationBars["我的喜欢"].buttons.element(boundBy: 0).tap()
+    XCTAssertTrue(app.buttons["stat-read"].waitForExistence(timeout: 5))
+
+    // Reopen app: save & like & read persist
+    app.terminate()
+    openReader()
+    app.tabBars.buttons["收藏"].tap()
+    XCTAssertTrue(app.buttons["saved-post-31"].waitForExistence(timeout: 6))
+    capture("M3-Saves")
+    // Unsave from detail syncs back
+    app.buttons["saved-post-31"].tap()
+    XCTAssertTrue(app.buttons["detail-save"].waitForExistence(timeout: 5))
+    app.buttons["detail-save"].tap()
+    app.buttons["返回"].tap()
+    XCTAssertTrue(app.staticTexts["还没有收藏"].waitForExistence(timeout: 6))
+    app.tabBars.buttons["我的"].tap()
+    XCTAssertTrue(app.buttons["stat-saved"].label.contains("0"))
+  }
+
+  func testM3FoldersAndSearch() {
+    fixture("m3")
+    openReader()
+    // Save two posts (31 no-image, 25 has-image)
+    let save31 = app.buttons["save-31"]
+    XCTAssertTrue(save31.waitForExistence(timeout: 6))
+    save31.tap()
+    let save25 = app.buttons["save-25"]
+    scrollTo(save25)
+    save25.tap()
+    if app.buttons["返回"].exists {
+      app.buttons["返回"].tap()
+    }
+    sleep(1)
+
+    // Go to Saves tab and create two folders
+    tapTab("收藏")
+    XCTAssertTrue(app.buttons["saved-post-31"].waitForExistence(timeout: 6))
+    app.buttons["add-folder"].tap()
+    let field = app.alerts.textFields.firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    field.typeText("工具")
+    app.alerts.buttons["创建"].tap()
+    XCTAssertTrue(app.buttons["folder-工具"].waitForExistence(timeout: 5))
+
+    app.buttons["add-folder"].tap()
+    let field2 = app.alerts.textFields.firstMatch
+    XCTAssertTrue(field2.waitForExistence(timeout: 5))
+    field2.typeText("待读")
+    app.alerts.buttons["创建"].tap()
+    XCTAssertTrue(app.buttons["folder-待读"].waitForExistence(timeout: 5))
+
+    // Rename folder 待读 -> 稍后读
+    app.buttons["folder-menu-待读"].tap()
+    app.buttons["重命名"].tap()
+    let renameField = app.alerts.textFields.firstMatch
+    XCTAssertTrue(renameField.waitForExistence(timeout: 5))
+    renameField.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+    if let existing = renameField.value as? String, !existing.isEmpty {
+      let deletes = String(repeating: XCUIKeyboardKey.delete.rawValue, count: existing.count)
+      renameField.typeText(deletes)
+    }
+    renameField.typeText("稍后读")
+    app.alerts.buttons["保存"].tap()
+    XCTAssertTrue(app.buttons["folder-稍后读"].waitForExistence(timeout: 5))
+
+    // Move post-31 into 工具 and filter
+    app.buttons["move-post-31"].tap()
+    app.buttons["工具"].firstMatch.tap()
+    app.buttons["folder-工具"].tap()
+    XCTAssertTrue(app.buttons["saved-post-31"].waitForExistence(timeout: 5))
+    capture("M3-Folders")
+
+    // Toggle sort order & empty folder
+    app.buttons["folder-all"].tap()
+    app.buttons["saves-sort"].tap()
+    XCTAssertTrue(app.buttons["saves-sort"].label.contains("最早收藏"))
+    app.buttons["folder-稍后读"].tap()
+    XCTAssertTrue(app.staticTexts["这个文件夹还是空的"].waitForExistence(timeout: 5))
+    capture("M3-EmptyFolder")
+
+    // Delete folder keeps article in all saves
+    app.buttons["folder-menu-工具"].tap()
+    app.buttons["移除文件夹"].tap()
+    app.buttons["移除「工具」"].tap()
+    app.buttons["folder-all"].tap()
+    XCTAssertTrue(app.buttons["saved-post-31"].waitForExistence(timeout: 5))
+
+    // Saved search: hit saved kindle, miss un-saved 32
+    app.buttons["saves-search"].tap()
+    let input = app.textFields["search-input"]
+    XCTAssertTrue(input.waitForExistence(timeout: 5))
+    input.tap()
+    input.typeText("kindle")
+    app.buttons["search-submit"].tap()
+    XCTAssertTrue(app.buttons["search-result-31"].waitForExistence(timeout: 5))
+    capture("M3-SearchSaved")
+    app.buttons["search-result-31"].tap()
+    XCTAssertTrue(app.staticTexts["正文独有词：磁悬浮笔记"].waitForExistence(timeout: 5))
+    app.buttons["返回"].tap()
+    // Keyword retained on back
+    XCTAssertEqual(input.value as? String, "kindle")
+
+    // Empty result -> clear search
+    input.tap()
+    app.buttons["清空"].tap()
+    input.typeText("不存在的关键词XYZ")
+    app.buttons["search-submit"].tap()
+    XCTAssertTrue(app.buttons["clear-search"].waitForExistence(timeout: 5))
+    app.buttons["clear-search"].tap()
+    XCTAssertTrue(app.staticTexts["输入关键词搜索你的收藏"].waitForExistence(timeout: 5))
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+
+    // Global search finds body-only keyword
+    app.tabBars.buttons["首页"].tap()
+    app.buttons["home-search"].tap()
+    let homeInput = app.textFields["search-input"]
+    XCTAssertTrue(homeInput.waitForExistence(timeout: 5))
+    homeInput.tap()
+    homeInput.typeText("磁悬浮笔记")
+    app.buttons["search-submit"].tap()
+    XCTAssertTrue(app.buttons["search-result-31"].waitForExistence(timeout: 5))
+    capture("M3-SearchAll")
+  }
+
+  func testM3ChannelsForumAndRanking() {
+    fixture("m3")
+    openReader()
+    XCTAssertTrue(app.buttons["tab-recommend"].waitForExistence(timeout: 6))
+
+    // Switch Home tabs: latest -> recommend -> hot
+    app.buttons["tab-recommend"].tap()
+    XCTAssertTrue(app.buttons["post-31"].waitForExistence(timeout: 5))
+    capture("M3-RankRecommend")
+    app.buttons["tab-hot"].tap()
+    XCTAssertTrue(app.buttons["post-35"].waitForExistence(timeout: 6))
+    XCTAssertFalse(app.buttons["post-34"].exists)
+    capture("M3-RankHot")
+
+    // Forum external link post & pure-text discussion
+    app.buttons["tab-latest"].tap()
+    XCTAssertTrue(app.buttons["post-32"].waitForExistence(timeout: 5))
+    app.buttons["post-32"].tap()
+    XCTAssertTrue(app.buttons["open-original"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["open-discussion"].exists)
+    XCTAssertTrue(app.buttons["discussion-Lobsters"].exists)
+    capture("M3-ForumLink")
+    app.buttons["返回"].tap()
+
+    XCTAssertTrue(app.buttons["post-33"].waitForExistence(timeout: 5))
+    app.buttons["post-33"].tap()
+    XCTAssertTrue(app.buttons["open-discussion"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["open-original"].exists)
+    capture("M3-ForumText")
+    app.buttons["返回"].tap()
+
+    // Discover: banner, channels, and "大家在聊"
+    app.tabBars.buttons["发现"].tap()
+    XCTAssertTrue(app.buttons["discover-banner"].waitForExistence(timeout: 6))
+    capture("M3-Discover")
+    if app.buttons["discover-next-batch"].exists {
+      app.buttons["discover-next-batch"].tap()
+    }
+    app.buttons["channel-技术"].tap()
+    let chPost = app.buttons["post-32"]
+    XCTAssertTrue(chPost.waitForExistence(timeout: 5))
+    capture("M3-Channel")
+    chPost.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    XCTAssertTrue(app.buttons["open-original"].waitForExistence(timeout: 6))
+    app.buttons["返回"].tap()
+    XCTAssertTrue(app.navigationBars["技术"].waitForExistence(timeout: 5))
+
+    // Hide channel persists across relaunch
+    app.tabBars.buttons["我的"].tap()
+    app.buttons["manage-hidden-topics"].tap()
+    let techSwitch = app.switches["hide-topic-技术"]
+    XCTAssertTrue(techSwitch.waitForExistence(timeout: 5))
+    // On iOS 17+/27 SwiftUI List Toggle, tapping the right-side switch track reliably flips the value
+    techSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+    let flipped = NSPredicate(format: "value == '1'")
+    expectation(for: flipped, evaluatedWith: techSwitch)
+    waitForExpectations(timeout: 5)
+    sleep(1)
+    capture("M3-HiddenTopics")
+    app.terminate()
+    openReader()
+    XCTAssertTrue(app.buttons["post-31"].waitForExistence(timeout: 6))
+    XCTAssertFalse(app.buttons["post-32"].exists)
+    app.tabBars.buttons["我的"].tap()
+    app.buttons["manage-hidden-topics"].tap()
+    app.buttons["restore-all-topics"].tap()
+
+    // Empty hot state shows switch button back to latest
+    fixture("clear-hot")
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    app.tabBars.buttons["首页"].tap()
+    app.buttons["tab-hot"].tap()
+    XCTAssertTrue(app.buttons["hot-empty-latest"].waitForExistence(timeout: 6))
+    app.buttons["hot-empty-latest"].tap()
+    XCTAssertTrue(app.buttons["post-31"].waitForExistence(timeout: 6))
+  }
+}

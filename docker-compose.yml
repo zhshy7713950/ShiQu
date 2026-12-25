@@ -1,0 +1,19 @@
+services:
+  shiqu:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: shiqu-server:0.3.0
+    platform: linux/arm64
+    container_name: shiqu
+    restart: unless-stopped
+    environment:
+      SHIQU_HOST: "0.0.0.0"
+      SHIQU_PORT: "8765"
+      SHIQU_DATA_DIR: "/data"
+      SHIQU_POLL_INTERVAL: "30"
+    ports:
+      - "8765:8765"
+    volumes:
+      - ./data:/data
+    mem_limit: 512m

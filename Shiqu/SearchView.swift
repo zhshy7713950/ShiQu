@@ -1,0 +1,153 @@
+import SwiftUI
+
+enum SearchScope: String {
+  case all
+  case saved
+
+  var title: String { self == .saved ? "搜索收藏" : "搜索全部" }
+  var placeholder: String {
+    self == .saved ? "搜索已收藏的标题、正文、来源" : "搜索标题、正文、来源或频道"
+  }
+}
+
+struct SearchView: View {
+  let reader: Reader
+  @ObservedObject var store: LibraryStore
+  let scope: SearchScope
+  @State private var query = ""
+  @State private var submitted = ""
+  @State private var results: [Post] = []
+  @State private var searching = false
+  @State private var failed = false
+
+  private func performSearch(_ text: String) async {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    submitted = trimmed
+    failed = false
+    guard !trimmed.isEmpty else {
+      results = []
+      return
+    }
+    searching = true
+    defer { searching = false }
+    let encoded = store.encodeQuery(trimmed)
+    do {
+      let resp: SearchResponse = try await reader.load(
+        "/v1/search?q=\(encoded)&scope=\(scope.rawValue)")
+      results = resp.items
+      store.ingest(resp.items)
+    } catch {
+      failed = true
+    }
+  }
+
+  private func clear() {
+    query = ""
+    submitted = ""
+    results = []
+    failed = false
+  }
+
+  var body: some View {
+    VStack(spacing: 0) {
+      HStack(spacing: 8) {
+        HStack {
+          Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+          TextField(scope.placeholder, text: $query)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .submitLabel(.search)
+            .onSubmit { Task { await performSearch(query) } }
+            .accessibilityIdentifier("search-input")
+          if !query.isEmpty {
+            Button {
+              clear()
+            } label: {
+              Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+            }
+            .accessibilityLabel("清空")
+          }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+
+        Button("搜索") {
+          Task { await performSearch(query) }
+        }
+        .fontWeight(.semibold)
+        .accessibilityIdentifier("search-submit")
+      }
+      .padding(12)
+
+      StateErrorBar(store: store)
+
+      ScrollView {
+        LazyVStack(spacing: 10) {
+          if searching {
+            ProgressView().padding(30)
+          } else if failed {
+            Button("搜索失败，点此重试") {
+              Task { await performSearch(query) }
+            }
+            .padding(30)
+          } else if submitted.isEmpty {
+            Text(scope == .saved ? "输入关键词搜索你的收藏" : "输入关键词搜索全库文章、正文和讨论")
+              .font(.footnote)
+              .foregroundStyle(.secondary)
+              .padding(36)
+          } else if results.isEmpty {
+            VStack(spacing: 12) {
+              Image(systemName: "magnifyingglass").font(.largeTitle).foregroundStyle(.secondary)
+              Text("没有找到相关内容").font(.headline)
+              Button("清空搜索") { clear() }
+                .buttonStyle(.borderedProminent)
+                .tint(.yellow)
+                .foregroundStyle(.black)
+                .accessibilityIdentifier("clear-search")
+            }
+            .padding(36)
+          } else {
+            ForEach(results) { post in
+              NavigationLink {
+                Detail(reader: reader, store: store, id: post.id)
+              } label: {
+                HStack(spacing: 12) {
+                  PostThumb(reader: reader, post: post)
+                  VStack(alignment: .leading, spacing: 5) {
+                    Text(post.title)
+                      .font(.subheadline.bold())
+                      .foregroundStyle(.primary)
+                      .lineLimit(2)
+                      .multilineTextAlignment(.leading)
+                    Text("\(post.source) · #\(post.topic)")
+                      .font(.caption)
+                      .foregroundStyle(.secondary)
+                  }
+                  Spacer(minLength: 0)
+                }
+                .padding(12)
+                .background(
+                  Color(uiColor: .secondarySystemGroupedBackground),
+                  in: RoundedRectangle(cornerRadius: 16)
+                )
+              }
+              .buttonStyle(.plain)
+              .accessibilityIdentifier("search-result-\(post.id)")
+            }
+          }
+        }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 16)
+      }
+      .background(Color(uiColor: .systemGroupedBackground))
+    }
+    .navigationTitle(scope.title)
+    .navigationBarTitleDisplayMode(.inline)
+    .onChange(of: store.saveVersion) { _, _ in
+      if scope == .saved && !submitted.isEmpty {
+        Task { await performSearch(submitted) }
+      }
+    }
+  }
+}

@@ -1,0 +1,828 @@
+"""Multi-source collector, deduplicator, scheduler, and source management routes."""
+
+from __future__ import annotations
+
+import inspect
+import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from time import time
+from urllib.parse import urlsplit
+
+from fastapi import HTTPException
+from pydantic import BaseModel, Field
+
+from .extract import (
+    LIMIT,
+    blocks_to_text,
+    canonicalize_url,
+    extract_blocks,
+    make_excerpt,
+    parse_feed,
+)
+from .net import FetchError, FetchResponse, safe_fetch, validate_public_url
+from .storage import database
+
+FEED = "https://www.nasa.gov/news-release/feed/"
+MAX_INTERVAL = 86400
+MIN_INTERVAL = 60
+
+
+def download(ip: str | None = None) -> bytes:
+    """M1-compatible helper fetching the NASA feed via SSRF-safe pinned HTTPS."""
+    overrides = {"www.nasa.gov": ip} if ip else None
+    try:
+        resp = safe_fetch(
+            FEED,
+            timeout=12.0,
+            max_bytes=LIMIT,
+            max_redirects=0,
+            ip_overrides=overrides,
+        )
+    except FetchError as exc:
+        raise HTTPException(exc.status_code, exc.detail) from exc
+    if resp.status != 200:
+        raise HTTPException(502, "NASA 订阅请求失败，请稍后重试")
+    return resp.body
+
+
+def _adapt_fetch(fetch):
+    """Wrap either a 0-arg M1 fetch() -> bytes or a multi-source fetch(url, headers=...) -> FetchResponse."""
+    if fetch is None:
+
+        def default_fetch(url: str, headers: dict[str, str] | None = None):
+            return safe_fetch(url, headers=headers, timeout=12.0, max_bytes=LIMIT)
+
+        return default_fetch
+    sig = inspect.signature(fetch)
+    params = list(sig.parameters.values())
+    if not params:
+
+        def legacy_fetch(url: str, headers: dict[str, str] | None = None):
+            data = fetch()
+            if isinstance(data, FetchResponse):
+                return data
+            return FetchResponse(200, url, {}, data)
+
+        return legacy_fetch
+    return fetch
+
+
+def _backoff_seconds(failures: int, interval_sec: int, retry_after: str | None = None) -> int:
+    if retry_after:
+        try:
+            seconds = int(retry_after.strip())
+            if seconds > 0:
+                return min(seconds, MAX_INTERVAL)
+        except ValueError:
+            pass
+    base = max(min(interval_sec, 300), MIN_INTERVAL)
+    return min(base * (2 ** max(0, failures - 1)), MAX_INTERVAL)
+
+
+def _source_dict(row) -> dict:
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "url": row["url"],
+        "topic": row["topic"],
+        "interval_sec": row["interval_sec"],
+        "allow_extract": bool(row["allow_extract"]),
+        "enabled": bool(row["enabled"]),
+        "next_due": row["next_due"],
+        "failures": row["failures"],
+        "last_success": row["last_success"],
+        "last_attempt": row["last_attempt"],
+        "last_error": row["last_error"],
+        "last_added": row["last_added"],
+    }
+
+
+def _rewrite_blocks_for_post(post_id: int, raw_blocks: str | None) -> list[dict]:
+    if not raw_blocks:
+        return []
+    try:
+        blocks = json.loads(raw_blocks)
+    except (ValueError, TypeError):
+        return []
+    media_idx = 0
+    out: list[dict] = []
+    for blk in blocks:
+        if blk.get("type") == "image":
+            out.append(
+                {
+                    "type": "image",
+                    "url": f"/v1/posts/{post_id}/media/{media_idx}",
+                    "alt": blk.get("alt", ""),
+                }
+            )
+            media_idx += 1
+        else:
+            out.append(blk)
+    return out
+
+
+def present_post_row(item: dict, *, include_blocks: bool = False) -> dict:
+    post_id = item["id"]
+    image = item.get("image")
+    if isinstance(image, str) and image.startswith(("http://", "https://")):
+        item["image"] = f"/v1/posts/{post_id}/media/cover"
+    raw_blocks = item.pop("blocks", None)
+    if include_blocks:
+        item["blocks"] = _rewrite_blocks_for_post(post_id, raw_blocks)
+    return item
+
+
+def media_url_for_slot(directory, post_id: int, slot: str) -> str | None:
+    with database(directory) as db:
+        row = db.execute(
+            "SELECT image, blocks FROM posts WHERE id=?", (post_id,)
+        ).fetchone()
+    if not row:
+        return None
+    if slot == "cover":
+        img = row["image"]
+        if isinstance(img, str) and img.startswith(("http://", "https://")):
+            return img
+        return None
+    try:
+        index = int(slot)
+    except ValueError:
+        return None
+    if not row["blocks"]:
+        return None
+    try:
+        blocks = json.loads(row["blocks"])
+    except (ValueError, TypeError):
+        return None
+    images = [b.get("url") for b in blocks if b.get("type") == "image" and b.get("url")]
+    if 0 <= index < len(images):
+        return images[index]
+    return None
+
+
+def discussions_for_post(directory, post_id: int) -> list[dict]:
+    with database(directory) as db:
+        rows = db.execute(
+            "SELECT source, source_name, discussion_url, item_url, reply_count FROM entries WHERE post=? ORDER BY rowid ASC",
+            (post_id,),
+        ).fetchall()
+        post_link = db.execute("SELECT link FROM posts WHERE id=?", (post_id,)).fetchone()
+    seen: set[tuple[str, str]] = set()
+    items: list[dict] = []
+    for row in rows:
+        name = row["source_name"] or row["source"] or "原站"
+        target = row["discussion_url"] or row["item_url"] or (post_link["link"] if post_link else None)
+        if not target:
+            continue
+        kind = "discussion" if row["discussion_url"] else "article"
+        canon = canonicalize_url(target) or target
+        key = (kind, canon) if kind == "article" else (name, canon)
+        if key in seen:
+            continue
+        seen.add(key)
+        items.append(
+            {
+                "source": name,
+                "url": target,
+                "kind": kind,
+                "reply_count": row["reply_count"],
+            }
+        )
+    return items
+
+
+def _recompute_post_discussion_signals(db, post_id: int):
+    post_row = db.execute("SELECT source FROM posts WHERE id=?", (post_id,)).fetchone()
+    rows = db.execute(
+        "SELECT source, source_name, discussion_url, reply_count, score FROM entries WHERE post=? ORDER BY rowid ASC",
+        (post_id,),
+    ).fetchall()
+    primary_source = post_row["source"] if post_row else None
+    primary_row = next(
+        (r for r in rows if (r["source_name"] or r["source"]) == primary_source and r["reply_count"] is not None),
+        None,
+    )
+    fallback_row = next((r for r in rows if r["reply_count"] is not None), None)
+    chosen = primary_row or fallback_row
+    disc_url = next((r["discussion_url"] for r in rows if r["discussion_url"]), None)
+    db.execute(
+        """UPDATE posts SET reply_count=?, score=?, discussion_url=coalesce(discussion_url, ?)
+        WHERE id=?""",
+        (
+            int(chosen["reply_count"]) if chosen is not None else None,
+            int(chosen["score"]) if (chosen is not None and chosen["score"] is not None) else None,
+            disc_url,
+            post_id,
+        ),
+    )
+
+
+class Scheduler:
+    def __init__(self, directory, fetch=None, now=time, max_workers: int = 2):
+        self.directory = directory
+        self.fetch = _adapt_fetch(fetch)
+        self.now = now
+        self.max_workers = max_workers
+        self._lock = threading.Lock()
+        self._in_flight: set[int] = set()
+        self._host_locks: dict[str, threading.Lock] = {}
+
+    def _host_lock(self, url: str) -> threading.Lock:
+        host = (urlsplit(url).hostname or "").lower()
+        with self._lock:
+            lock = self._host_locks.get(host)
+            if lock is None:
+                lock = threading.Lock()
+                self._host_locks[host] = lock
+            return lock
+
+    def _claim(self, source_id: int) -> bool:
+        with self._lock:
+            if source_id in self._in_flight:
+                return False
+            self._in_flight.add(source_id)
+            return True
+
+    def _release(self, source_id: int):
+        with self._lock:
+            self._in_flight.discard(source_id)
+
+    def _resolve_content(self, item: dict, allow_extract: bool) -> tuple[list[dict], str, str, str, str]:
+        """Return (blocks, body_text, excerpt, content_kind, content_note)."""
+        title = item["title"]
+        link = item["link"]
+        summary_blocks = extract_blocks(item["summary_html"], link, title)
+        summary_text = blocks_to_text(summary_blocks) or "订阅未提供摘要，请查看原文。"
+        if item["is_full"]:
+            blocks = extract_blocks(item["full_html"], link, title)
+            if blocks:
+                text = blocks_to_text(blocks) or summary_text
+                return blocks, text, make_excerpt(blocks, text), "full", ""
+        if allow_extract and link:
+            try:
+                page = self.fetch(link, headers={"Accept": "text/html,application/xhtml+xml"})
+                if page.status == 200 and page.body:
+                    charset = "utf-8"
+                    ctype = page.headers.get("content-type", "")
+                    if "charset=" in ctype.lower():
+                        charset = ctype.lower().split("charset=", 1)[1].split(";", 1)[0].strip() or "utf-8"
+                    try:
+                        html_text = page.body.decode(charset, errors="replace")
+                    except LookupError:
+                        html_text = page.body.decode("utf-8", errors="replace")
+                    extracted = extract_blocks(html_text, page.url or link, title)
+                    if extracted and len(blocks_to_text(extracted)) >= 40:
+                        text = blocks_to_text(extracted)
+                        return extracted, text, make_excerpt(extracted, text), "extracted", ""
+            except (FetchError, TimeoutError, OSError, HTTPException):
+                pass
+            return (
+                summary_blocks,
+                summary_text,
+                make_excerpt(summary_blocks, summary_text),
+                "summary",
+                "正文提取失败，仅展示摘录",
+            )
+        return (
+            summary_blocks,
+            summary_text,
+            make_excerpt(summary_blocks, summary_text),
+            "summary",
+            "未获正文提取授权，仅展示摘录",
+        )
+
+    def _record_failure(self, source_id: int, interval_sec: int, error_msg: str, retry_after: str | None = None):
+        ts = int(self.now())
+        with database(self.directory) as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT failures FROM sources WHERE id=?", (source_id,)).fetchone()
+            if not row:
+                return
+            failures = int(row["failures"]) + 1
+            delay = _backoff_seconds(failures, interval_sec, retry_after)
+            db.execute(
+                """UPDATE sources SET failures=?, last_attempt=?, last_error=?, next_due=?
+                WHERE id=?""",
+                (failures, ts, error_msg[:200], ts + delay, source_id),
+            )
+
+    def _record_success(
+        self,
+        source_id: int,
+        interval_sec: int,
+        added: int,
+        etag: str = "",
+        last_modified: str = "",
+    ):
+        ts = int(self.now())
+        with database(self.directory) as db:
+            db.execute(
+                """UPDATE sources SET failures=0, last_success=?, last_attempt=?,
+                last_error='', last_added=?, next_due=?,
+                etag=CASE WHEN ?!='' THEN ? ELSE etag END,
+                last_modified=CASE WHEN ?!='' THEN ? ELSE last_modified END
+                WHERE id=?""",
+                (
+                    ts,
+                    ts,
+                    added,
+                    ts + interval_sec,
+                    etag,
+                    etag,
+                    last_modified,
+                    last_modified,
+                    source_id,
+                ),
+            )
+
+    def _store_items(self, source_row, items: list[dict]) -> int:
+        source_id = source_row["id"]
+        source_name = source_row["name"]
+        topic = source_row["topic"]
+        allow_extract = bool(source_row["allow_extract"])
+        added = 0
+        extract_budget = 10
+        for item in items:
+            guid = item["guid"]
+            canonical = item["canonical_url"] or canonicalize_url(item["link"]) or item["link"]
+            # Resolve content outside the DB write lock when extraction hits the network.
+            with database(self.directory) as db:
+                existing_entry = db.execute(
+                    "SELECT post FROM entries WHERE source=? AND guid=?",
+                    (source_name, guid),
+                ).fetchone()
+                existing_post = (
+                    db.execute(
+                        "SELECT id, title, content_kind, image FROM posts WHERE id=?",
+                        (existing_entry["post"],),
+                    ).fetchone()
+                    if existing_entry
+                    else db.execute(
+                        "SELECT id, title, content_kind, image FROM posts WHERE canonical_url=?",
+                        (canonical,),
+                    ).fetchone()
+                )
+            can_extract_now = allow_extract and extract_budget > 0
+            need_resolve = (
+                existing_post is None
+                or existing_post["content_kind"] == "summary"
+                and (item["is_full"] or can_extract_now)
+            )
+            resolved = None
+            if need_resolve:
+                if can_extract_now and not item["is_full"]:
+                    extract_budget -= 1
+                resolved = self._resolve_content(item, can_extract_now)
+
+            with database(self.directory) as db:
+                db.execute("BEGIN IMMEDIATE")
+                entry_row = db.execute(
+                    "SELECT post FROM entries WHERE source=? AND guid=?",
+                    (source_name, guid),
+                ).fetchone()
+                if entry_row:
+                    post_id = entry_row["post"]
+                    owner_row = db.execute(
+                        "SELECT source FROM posts WHERE id=?", (post_id,)
+                    ).fetchone()
+                    is_primary = bool(owner_row and owner_row["source"] == source_name)
+                    if resolved:
+                        blocks, body_text, excerpt, kind, note = resolved
+                        if kind in ("full", "extracted"):
+                            if is_primary:
+                                db.execute(
+                                    """UPDATE posts SET title=?, body=?, excerpt=?, content_kind=?,
+                                    content_note=?, blocks=?, image=coalesce(image, ?) WHERE id=?""",
+                                    (
+                                        item["title"],
+                                        body_text,
+                                        excerpt,
+                                        kind,
+                                        note,
+                                        json.dumps(blocks, ensure_ascii=False),
+                                        item["cover"],
+                                        post_id,
+                                    ),
+                                )
+                            else:
+                                db.execute(
+                                    """UPDATE posts SET body=?, excerpt=?, content_kind=?,
+                                    content_note=?, blocks=?, image=coalesce(image, ?) WHERE id=?""",
+                                    (
+                                        body_text,
+                                        excerpt,
+                                        kind,
+                                        note,
+                                        json.dumps(blocks, ensure_ascii=False),
+                                        item["cover"],
+                                        post_id,
+                                    ),
+                                )
+                        elif is_primary:
+                            db.execute("UPDATE posts SET title=? WHERE id=?", (item["title"], post_id))
+                    elif is_primary:
+                        db.execute("UPDATE posts SET title=? WHERE id=?", (item["title"], post_id))
+                    db.execute(
+                        """UPDATE entries SET source_id=?, source_name=?,
+                        discussion_url=coalesce(?, discussion_url), item_url=?,
+                        reply_count=coalesce(?, reply_count), score=coalesce(?, score)
+                        WHERE source=? AND guid=?""",
+                        (
+                            source_id,
+                            source_name,
+                            item["discussion_url"],
+                            item["link"],
+                            item.get("reply_count"),
+                            item.get("score"),
+                            source_name,
+                            guid,
+                        ),
+                    )
+                    _recompute_post_discussion_signals(db, post_id)
+                    continue
+
+                canon_row = db.execute(
+                    "SELECT id, content_kind, image FROM posts WHERE canonical_url=?",
+                    (canonical,),
+                ).fetchone()
+                if canon_row:
+                    post_id = canon_row["id"]
+                    if resolved and canon_row["content_kind"] == "summary":
+                        blocks, body_text, excerpt, kind, note = resolved
+                        if kind in ("full", "extracted"):
+                            db.execute(
+                                """UPDATE posts SET body=?, excerpt=?, content_kind=?,
+                                content_note=?, blocks=?, image=coalesce(image, ?) WHERE id=?""",
+                                (
+                                    body_text,
+                                    excerpt,
+                                    kind,
+                                    note,
+                                    json.dumps(blocks, ensure_ascii=False),
+                                    item["cover"],
+                                    post_id,
+                                ),
+                            )
+                    db.execute(
+                        """INSERT INTO entries(source, guid, post, source_id, source_name, discussion_url, item_url, reply_count, score)
+                        VALUES(?,?,?,?,?,?,?,?,?)""",
+                        (
+                            source_name,
+                            guid,
+                            post_id,
+                            source_id,
+                            source_name,
+                            item["discussion_url"],
+                            item["link"],
+                            item.get("reply_count"),
+                            item.get("score"),
+                        ),
+                    )
+                    _recompute_post_discussion_signals(db, post_id)
+                    continue
+
+                blocks, body_text, excerpt, kind, note = resolved or self._resolve_content(
+                    item, allow_extract
+                )
+                image_url = item["cover"]
+                if not image_url:
+                    first_img = next((b["url"] for b in blocks if b.get("type") == "image"), None)
+                    image_url = first_img
+                collected_ts = int(self.now())
+                cur = db.execute(
+                    """INSERT INTO posts(title, body, author, source, topic, published, collected, image, link,
+                    canonical_url, excerpt, content_kind, content_note, blocks,
+                    post_kind, discussion_url, reply_count, score)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (
+                        item["title"],
+                        body_text,
+                        item["author"],
+                        source_name,
+                        topic,
+                        item["published"],
+                        collected_ts,
+                        image_url,
+                        item["link"],
+                        canonical,
+                        excerpt,
+                        kind,
+                        note,
+                        json.dumps(blocks, ensure_ascii=False),
+                        item.get("post_kind") or "article",
+                        item.get("discussion_url"),
+                        item.get("reply_count"),
+                        item.get("score"),
+                    ),
+                )
+                db.execute(
+                    """INSERT INTO entries(source, guid, post, source_id, source_name, discussion_url, item_url, reply_count, score)
+                    VALUES(?,?,?,?,?,?,?,?,?)""",
+                    (
+                        source_name,
+                        guid,
+                        cur.lastrowid,
+                        source_id,
+                        source_name,
+                        item["discussion_url"],
+                        item["link"],
+                        item.get("reply_count"),
+                        item.get("score"),
+                    ),
+                )
+                added += 1
+        return added
+
+    def refresh_source(self, source_id: int, *, raise_errors: bool = True) -> dict:
+        with database(self.directory) as db:
+            row = db.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
+        if not row:
+            if raise_errors:
+                raise HTTPException(404, "找不到订阅源")
+            return {"added": 0, "error": "找不到订阅源"}
+        if not self._claim(source_id):
+            return {"added": 0, "skipped": True, "source": _source_dict(row)}
+
+        try:
+            with self._host_lock(row["url"]):
+                req_headers = {}
+                if row["etag"]:
+                    req_headers["If-None-Match"] = row["etag"]
+                if row["last_modified"]:
+                    req_headers["If-Modified-Since"] = row["last_modified"]
+                try:
+                    resp = self.fetch(row["url"], headers=req_headers)
+                except TimeoutError:
+                    msg = f"{row['name']} 订阅请求超时"
+                    self._record_failure(source_id, row["interval_sec"], msg)
+                    if raise_errors:
+                        raise HTTPException(504, msg)
+                    return {"added": 0, "error": msg}
+                except FetchError as exc:
+                    self._record_failure(source_id, row["interval_sec"], exc.detail)
+                    if raise_errors:
+                        raise HTTPException(exc.status_code, exc.detail)
+                    return {"added": 0, "error": exc.detail}
+                except HTTPException as exc:
+                    self._record_failure(source_id, row["interval_sec"], str(exc.detail))
+                    if raise_errors:
+                        raise
+                    return {"added": 0, "error": str(exc.detail)}
+                except OSError:
+                    msg = f"无法连接 {row['name']}"
+                    self._record_failure(source_id, row["interval_sec"], msg)
+                    if raise_errors:
+                        raise HTTPException(502, msg)
+                    return {"added": 0, "error": msg}
+
+                if resp.status == 304:
+                    self._record_success(source_id, row["interval_sec"], 0)
+                    with database(self.directory) as db:
+                        updated = db.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
+                    return {"added": 0, "source": _source_dict(updated)}
+
+                if resp.status == 429:
+                    msg = f"{row['name']} 触发限流 (HTTP 429)"
+                    self._record_failure(
+                        source_id,
+                        row["interval_sec"],
+                        msg,
+                        retry_after=resp.headers.get("retry-after"),
+                    )
+                    if raise_errors:
+                        raise HTTPException(502, msg)
+                    return {"added": 0, "error": msg}
+
+                if resp.status != 200:
+                    msg = f"{row['name']} 返回 HTTP {resp.status}"
+                    self._record_failure(source_id, row["interval_sec"], msg)
+                    if raise_errors:
+                        raise HTTPException(502, msg)
+                    return {"added": 0, "error": msg}
+
+                try:
+                    items = parse_feed(resp.body, int(self.now()), row["name"], resp.url or row["url"])
+                    if not items:
+                        raise ValueError("订阅内容为空")
+                except (ValueError, OverflowError):
+                    msg = f"{row['name']} 订阅内容无效"
+                    self._record_failure(source_id, row["interval_sec"], msg)
+                    if raise_errors:
+                        raise HTTPException(502, msg)
+                    return {"added": 0, "error": msg}
+
+                added = self._store_items(row, items)
+                self._record_success(
+                    source_id,
+                    row["interval_sec"],
+                    added,
+                    etag=resp.headers.get("etag", ""),
+                    last_modified=resp.headers.get("last-modified", ""),
+                )
+                with database(self.directory) as db:
+                    updated = db.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
+                return {"added": added, "source": _source_dict(updated)}
+        finally:
+            self._release(source_id)
+
+    def tick(self) -> list[dict]:
+        ts = int(self.now())
+        with database(self.directory) as db:
+            due_ids = [
+                r["id"]
+                for r in db.execute(
+                    "SELECT id FROM sources WHERE enabled=1 AND next_due<=? ORDER BY next_due ASC, id ASC",
+                    (ts,),
+                )
+            ]
+        if not due_ids:
+            return []
+        with ThreadPoolExecutor(max_workers=self.max_workers) as pool:
+            futures = [pool.submit(self.refresh_source, sid, raise_errors=False) for sid in due_ids]
+            return [f.result() for f in futures]
+
+
+class SourceCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    url: str = Field(min_length=1, max_length=512)
+    topic: str = Field(default="未分类", min_length=1, max_length=32)
+    interval_sec: int = Field(default=7200, ge=MIN_INTERVAL, le=MAX_INTERVAL)
+    allow_extract: bool = False
+
+
+class SourceUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=64)
+    url: str | None = Field(default=None, min_length=1, max_length=512)
+    topic: str | None = Field(default=None, min_length=1, max_length=32)
+    interval_sec: int | None = Field(default=None, ge=MIN_INTERVAL, le=MAX_INTERVAL)
+    allow_extract: bool | None = None
+    enabled: bool | None = None
+
+
+def register(routes, directory, fetch, now) -> Scheduler:
+    scheduler = Scheduler(directory, fetch=fetch, now=now)
+
+    @routes.get("/v1/status")
+    def status():
+        with database(directory) as db:
+            row = db.execute(
+                """SELECT max(last_success) AS last_success,
+                count(*) AS total,
+                sum(CASE WHEN enabled=1 THEN 1 ELSE 0 END) AS enabled,
+                sum(CASE WHEN enabled=1 AND failures>0 THEN 1 ELSE 0 END) AS failing
+                FROM sources"""
+            ).fetchone()
+        return {
+            "last_success": row["last_success"],
+            "total": row["total"] or 0,
+            "enabled": row["enabled"] or 0,
+            "failing": row["failing"] or 0,
+        }
+
+    @routes.get("/v1/sources")
+    def list_sources():
+        with database(directory) as db:
+            return [_source_dict(row) for row in db.execute("SELECT * FROM sources ORDER BY id ASC")]
+
+    @routes.post("/v1/sources")
+    def create_source(payload: SourceCreate):
+        try:
+            url = validate_public_url(payload.url)
+        except FetchError as exc:
+            raise HTTPException(exc.status_code, exc.detail)
+        canonical = canonicalize_url(url)
+        if not canonical:
+            raise HTTPException(400, "订阅地址无效")
+        name = payload.name.strip()
+        topic = payload.topic.strip() or "未分类"
+        if not name:
+            raise HTTPException(400, "请输入来源名称")
+        with database(directory) as db:
+            if db.execute(
+                "SELECT 1 FROM sources WHERE canonical_url=? OR url=?", (canonical, url)
+            ).fetchone():
+                raise HTTPException(409, "该订阅地址已存在")
+            cur = db.execute(
+                """INSERT INTO sources(name, url, canonical_url, topic, interval_sec, allow_extract, enabled, next_due)
+                VALUES(?,?,?,?,?,?,1,?)""",
+                (name, url, canonical, topic, payload.interval_sec, int(payload.allow_extract), int(now())),
+            )
+            row = db.execute("SELECT * FROM sources WHERE id=?", (cur.lastrowid,)).fetchone()
+        return _source_dict(row)
+
+    @routes.patch("/v1/sources/{source_id}")
+    def update_source(source_id: int, payload: SourceUpdate):
+        with database(directory) as db:
+            row = db.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
+            if not row:
+                raise HTTPException(404, "找不到订阅源")
+            name = payload.name.strip() if payload.name is not None else row["name"]
+            if not name:
+                raise HTTPException(400, "请输入来源名称")
+            url = row["url"]
+            canonical = row["canonical_url"]
+            if payload.url is not None:
+                try:
+                    url = validate_public_url(payload.url)
+                except FetchError as exc:
+                    raise HTTPException(exc.status_code, exc.detail)
+                canonical = canonicalize_url(url)
+                if not canonical:
+                    raise HTTPException(400, "订阅地址无效")
+                dup = db.execute(
+                    "SELECT 1 FROM sources WHERE (canonical_url=? OR url=?) AND id!=?",
+                    (canonical, url, source_id),
+                ).fetchone()
+                if dup:
+                    raise HTTPException(409, "该订阅地址已存在")
+            topic = (payload.topic.strip() or "未分类") if payload.topic is not None else row["topic"]
+            interval_sec = payload.interval_sec if payload.interval_sec is not None else row["interval_sec"]
+            allow_extract = int(payload.allow_extract) if payload.allow_extract is not None else row["allow_extract"]
+            enabled = int(payload.enabled) if payload.enabled is not None else row["enabled"]
+            failures = row["failures"]
+            next_due = row["next_due"]
+            if enabled and not row["enabled"]:
+                failures = 0
+                next_due = int(now())
+            old_name = row["name"]
+            if name != old_name:
+                # Keep source_id-linked entries aligned so renaming never duplicates discussions
+                db.execute(
+                    "UPDATE entries SET source_name=? WHERE source_id=?",
+                    (name, source_id),
+                )
+                db.execute(
+                    "UPDATE posts SET source=? WHERE source=? AND id IN (SELECT post FROM entries WHERE source_id=?)",
+                    (name, old_name, source_id),
+                )
+                # Ensure entries created before source_id was populated also migrate cleanly
+                db.execute(
+                    """UPDATE entries SET source_id=?, source_name=?
+                    WHERE source=? AND source_id IS NULL""",
+                    (source_id, name, old_name),
+                )
+                db.execute(
+                    "UPDATE OR IGNORE entries SET source=? WHERE source_id=?",
+                    (name, source_id),
+                )
+                # Re-sync post key uniqueness if an entry still carried the old source PK
+                old_rows = db.execute(
+                    "SELECT guid, post FROM entries WHERE source=? AND source_id=?",
+                    (old_name, source_id),
+                ).fetchall()
+                for er in old_rows:
+                    db.execute(
+                        "DELETE FROM entries WHERE source=? AND guid=?",
+                        (old_name, er["guid"]),
+                    )
+            db.execute(
+                """UPDATE sources SET name=?, url=?, canonical_url=?, topic=?, interval_sec=?,
+                allow_extract=?, enabled=?, failures=?, next_due=? WHERE id=?""",
+                (name, url, canonical, topic, interval_sec, allow_extract, enabled, failures, next_due, source_id),
+            )
+            updated = db.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
+        return _source_dict(updated)
+
+    @routes.delete("/v1/sources/{source_id}")
+    def delete_source(source_id: int):
+        with database(directory) as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT id FROM sources WHERE id=?", (source_id,)).fetchone()
+            if not row:
+                raise HTTPException(404, "找不到订阅源")
+            db.execute("UPDATE entries SET source_id=NULL WHERE source_id=?", (source_id,))
+            db.execute("DELETE FROM sources WHERE id=?", (source_id,))
+        return {"ok": True}
+
+    @routes.post("/v1/sources/{source_id}/refresh")
+    def refresh_one(source_id: int):
+        with database(directory) as db:
+            row = db.execute("SELECT enabled FROM sources WHERE id=?", (source_id,)).fetchone()
+            if not row:
+                raise HTTPException(404, "找不到订阅源")
+            if not row["enabled"]:
+                raise HTTPException(400, "该订阅已暂停，请先恢复再刷新")
+        return scheduler.refresh_source(source_id, raise_errors=True)
+
+    @routes.post("/v1/refresh")
+    def refresh_all():
+        with database(directory) as db:
+            ids = [r["id"] for r in db.execute("SELECT id FROM sources WHERE enabled=1 ORDER BY id ASC")]
+        if not ids:
+            return 0
+        total = 0
+        last_error: HTTPException | None = None
+        succeeded = 0
+        for sid in ids:
+            try:
+                res = scheduler.refresh_source(sid, raise_errors=True)
+                total += int(res.get("added", 0))
+                succeeded += 1
+            except HTTPException as exc:
+                last_error = exc
+        if succeeded == 0 and last_error is not None:
+            raise last_error
+        return total
+
+    return scheduler

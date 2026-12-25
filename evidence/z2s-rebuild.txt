@@ -1,0 +1,19 @@
+  shiqu  | M2 rebuild PASS abb75cd1adfa e2b65dfbcb64 test session revoked
+  shiqu  | M2 posts 10 {'session': 1, 'sources': [[1, 'NASA', 'https://www.nasa.gov/news-release/feed/', True]], 'id': 1, 'title': 'APOD: 2026 December 25 – Star Forming Region S106: The Celestial Snow Angel', 'link': 'https://science.nasa.gov/image-article/apod-2026-december-25-star-forming-region-s106-the-celestial-snow-angel/'}
+  shiqu  | M2 guest 401
+  shiqu  | M2 e2b65dfbcb64 Linux 3.13.18 {'ok': True, 'version': '0.2.0', 'arch': 'aarch64'}
+  shiqu  | INFO:     Uvicorn running on http://0.0.0.0:8765 (Press CTRL+C to quit)
+  shiqu  | INFO:     Application startup complete.
+  shiqu  | INFO:     Waiting for application startup.
+  shiqu  | INFO:     Started server process [1]
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'

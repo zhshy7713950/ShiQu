@@ -1,0 +1,227 @@
+import SwiftUI
+
+struct Login: View {
+  @ObservedObject var session: Session
+  @State private var name = ""
+  @State private var password = ""
+  @State private var busy = false
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 18) {
+        Image(systemName: "sparkle").font(.largeTitle).foregroundStyle(.black).padding(12)
+          .background(.yellow, in: RoundedRectangle(cornerRadius: 18))
+        Text("登录拾趣").font(.largeTitle.bold())
+        Text("连接你的阅读服务").foregroundStyle(.secondary)
+        TextField("NAS 地址", text: $session.address).keyboardType(.URL)
+        TextField("账号", text: $name)
+        SecureField("密码", text: $password)
+        Button {
+          busy = true
+          Task {
+            await session.login(name: name, password: password)
+            password = ""
+            busy = false
+          }
+        } label: {
+          Text(busy ? "正在登录…" : "登录").bold().foregroundStyle(.black).frame(maxWidth: .infinity)
+            .padding()
+            .background(.yellow, in: RoundedRectangle(cornerRadius: 16))
+        }.disabled(password.isEmpty || name.isEmpty)
+        if !session.message.isEmpty { Text(session.message).foregroundStyle(.red) }
+      }.textFieldStyle(.roundedBorder).autocorrectionDisabled().textInputAutocapitalization(.never)
+        .disabled(busy).padding(28)
+    }.scrollDismissesKeyboard(.interactively)
+  }
+}
+
+struct Account: View {
+  private enum StatDestination: Hashable { case history, likes }
+
+  struct Device: Decodable, Identifiable {
+    let id, created: Int
+    let current: Bool
+    let device: String
+  }
+
+  @ObservedObject var session: Session
+  let reader: Reader
+  @ObservedObject var store: LibraryStore
+  @Binding var selectedTab: Int
+  @State private var devices: [Device] = []
+  @State private var status: ServiceStatus?
+  @State private var failed = false
+  @State private var statDestination: StatDestination?
+
+  func reload(_ remove: Int? = nil) async {
+    do {
+      if let remove { _ = try await reader.data("/v1/sessions/\(remove)", method: "DELETE") }
+      devices = try await reader.load("/v1/sessions")
+      status = try? await reader.load("/v1/status")
+      await store.loadStats()
+      await store.loadChannels()
+      failed = false
+    } catch { failed = true }
+  }
+
+  var body: some View {
+    List {
+      Text("我的").font(.largeTitle.bold()).listRowBackground(Color.clear)
+      Section {
+        VStack(alignment: .leading, spacing: 14) {
+          VStack(alignment: .leading, spacing: 6) {
+            Label("阅读服务已连接", systemImage: "externaldrive.connected.to.line.below")
+              .font(.headline)
+            Text(reader.base.absoluteString).font(.caption).foregroundStyle(.secondary)
+            if let last = status?.last_success {
+              Text("上次成功更新 · \(Date(timeIntervalSince1970: Double(last)).formatted(.dateTime.month().day().hour().minute()))")
+                .font(.caption2).foregroundStyle(.secondary)
+            }
+          }
+          HStack(spacing: 0) {
+            Button {
+              statDestination = .history
+            } label: {
+              statCell(value: store.stats.read, label: "最近读过")
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("stat-read")
+
+            Divider().frame(height: 30)
+
+            Button {
+              selectedTab = 2
+            } label: {
+              statCell(value: store.stats.saved, label: "我的收藏")
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("stat-saved")
+
+            Divider().frame(height: 30)
+
+            Button {
+              statDestination = .likes
+            } label: {
+              statCell(value: store.stats.liked, label: "喜欢")
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("stat-liked")
+          }
+        }
+        .padding(.vertical, 6)
+        .listRowBackground(Color.yellow.opacity(0.3))
+      }
+      Section("阅读与偏好") {
+        NavigationLink {
+          PostCollectionView(
+            reader: reader,
+            store: store,
+            title: "阅读历史",
+            path: "/v1/history",
+            emptyText: "还没有阅读记录"
+          )
+        } label: {
+          Label("阅读历史", systemImage: "clock")
+        }
+        .accessibilityIdentifier("menu-history")
+
+        NavigationLink {
+          PostCollectionView(
+            reader: reader,
+            store: store,
+            title: "我的喜欢",
+            path: "/v1/likes",
+            emptyText: "还没有喜欢的文章"
+          )
+        } label: {
+          Label("我的喜欢", systemImage: "heart")
+        }
+        .accessibilityIdentifier("menu-likes")
+
+        NavigationLink {
+          HiddenTopicsView(store: store)
+        } label: {
+          HStack {
+            Label("兴趣与屏蔽", systemImage: "slider.horizontal.3")
+            Spacer()
+            if !store.hiddenTopics.isEmpty {
+              Text("已隐藏 \(store.hiddenTopics.count)").font(.caption).foregroundStyle(.secondary)
+            }
+          }
+        }
+        .accessibilityIdentifier("manage-hidden-topics")
+      }
+      Section("订阅与采集") {
+        NavigationLink {
+          SourcesView(reader: reader)
+        } label: {
+          HStack {
+            Label("信息源", systemImage: "dot.radiowaves.left.and.right")
+            Spacer()
+            if let s = status {
+              Text(s.failing > 0 ? "\(s.total) 个 · \(s.failing) 异常" : "\(s.total) 个")
+                .font(.caption)
+                .foregroundStyle(s.failing > 0 ? Color.red : Color.secondary)
+            }
+          }
+        }
+        .accessibilityIdentifier("manage-sources")
+      }
+      Section("登录设备") {
+        ForEach(devices) { device in
+          HStack {
+            VStack(alignment: .leading) {
+              Text("\(device.device) · #\(device.id)")
+              Text(
+                Date(timeIntervalSince1970: Double(device.created)),
+                format: .dateTime.month().day().hour().minute().second()
+              )
+              .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if device.current {
+              Text("本机").foregroundStyle(.secondary)
+            } else {
+              Button("撤销") { Task { await reload(device.id) } }.foregroundStyle(.red)
+            }
+          }
+        }
+        if failed { Text("设备操作失败，请重试") }
+        Button("刷新设备") { Task { await reload() } }
+      }
+      Section {
+        Button("退出登录", role: .destructive) { Task { await session.logout() } }
+          .accessibilityIdentifier("logout-button")
+      }
+    }
+    .navigationDestination(item: $statDestination) { dest in
+      switch dest {
+      case .history:
+        PostCollectionView(
+          reader: reader,
+          store: store,
+          title: "阅读历史",
+          path: "/v1/history",
+          emptyText: "还没有阅读记录"
+        )
+      case .likes:
+        PostCollectionView(
+          reader: reader,
+          store: store,
+          title: "我的喜欢",
+          path: "/v1/likes",
+          emptyText: "还没有喜欢的文章"
+        )
+      }
+    }
+    .task { await reload() }
+  }
+
+  private func statCell(value: Int, label: String) -> some View {
+    VStack(spacing: 3) {
+      Text("\(value)").font(.title3.bold()).foregroundStyle(.primary)
+      Text(label).font(.caption).foregroundStyle(.secondary)
+    }
+    .frame(maxWidth: .infinity)
+  }
+}

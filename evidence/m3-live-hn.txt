@@ -1,0 +1,5 @@
+2026-12-25T20:25:43.848712+08:00 round=1 HTTP 200 added 30
+2026-12-25T20:25:44.714237+08:00 round=2 HTTP 200 added 0
+Total=30 articles=29 discussions=1
+ARTICLE Object shot down by Finland "highly likely" a Russian cruise missile author=Sami_Lehtinen published=2026-12-25 11:44:04+00:00 replies=36 link=https://yle.fi/a/74-20264001 discussion=https://news.ycombinator.com/item?id=51048515
+DISCUSSION Tell HN: Merry Christmas author=Bluestein published=2026-12-24 15:58:26+00:00 replies=418 link=https://news.ycombinator.com/item?id=51039205 discussion=https://news.ycombinator.com/item?id=51039205

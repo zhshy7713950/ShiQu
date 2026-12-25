@@ -1,0 +1,12 @@
+attempt 1: waiting (Remote end closed connection without response)
+attempt 2: waiting (Remote end closed connection without response)
+attempt 3: waiting (Remote end closed connection without response)
+attempt 4: {'ok': True, 'version': '0.3.0', 'arch': 'aarch64'}
+GET /v1/posts -> HTTP 401 (expected 401)
+GET /v1/channels -> HTTP 401 (expected 401)
+GET /v1/saves -> HTTP 401 (expected 401)
+GET /v1/discover/hot -> HTTP 401 (expected 401)
+GET /v1/stats -> HTTP 401 (expected 401)
+GET /v1/folders -> HTTP 401 (expected 401)
+GET /v1/search?q=NASA -> HTTP 401 (expected 401)
+Z2S M3 DEPLOY VERIFY PASS

@@ -1,0 +1,7 @@
+.venv/
+.build/
+__pycache__/
+.data/
+xcuserdata/
+.DS_Store
+.ruff_cache/

@@ -1,0 +1,17 @@
+test_login_expiry_and_revocation (server.test_api.Authentication.test_login_expiry_and_revocation) ... ok
+test_private_without_credentials (server.test_api.Authentication.test_private_without_credentials) ... ok
+test_reset_invalidates_existing_sessions (server.test_api.Authentication.test_reset_invalidates_existing_sessions) ... ok
+test_discussion_has_no_image (server.test_api.Reading.test_discussion_has_no_image) ... ok
+test_insert_and_retry_do_not_change_snapshot (server.test_api.Reading.test_insert_and_retry_do_not_change_snapshot) ... ok
+test_no_demo_content_in_clean_library (server.test_api.Reading.test_no_demo_content_in_clean_library) ... ok
+test_page_order_across_tied_times (server.test_api.Reading.test_page_order_across_tied_times) ... ok
+test_read_first_story (server.test_api.Reading.test_read_first_story) ... ok
+test_non_public_destination_rejected (server.test_api.Subscription.test_non_public_destination_rejected) ... ok
+test_refresh (server.test_api.Subscription.test_refresh) ... ok
+test_timeout_keeps_library (server.test_api.Subscription.test_timeout_keeps_library) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 4.311s
+
+OK
+Snapshot IDs [25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]

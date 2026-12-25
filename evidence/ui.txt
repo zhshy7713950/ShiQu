@@ -1,0 +1,8 @@
+2026-12-25 · 0.1.0 (1) · Xcode 27.3 · iPhone 17 Simulator / iOS 27.3
+Test Case '-[ShiquUITests.ReadingTests testAccount]' passed (37.877 seconds).
+Test Case '-[ShiquUITests.ReadingTests testRead]' passed (26.561 seconds).
+Test Case '-[ShiquUITests.ReadingTests testScroll]' passed (24.963 seconds).
+Test Case '-[ShiquUITests.ReadingTests testSource]' passed (38.286 seconds).
+	 Executed 4 tests, with 0 failures (0 unexpected) in 127.687 (127.696) seconds
+** TEST SUCCEEDED **
+Release build succeeded. Simulator-only switches, fixture path and test password absent from Release executable.

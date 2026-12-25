@@ -1,0 +1,18 @@
+version: "2.4"
+services:
+  shiqu:
+    image: python:3.13-slim
+    container_name: shiqu
+    restart: unless-stopped
+    mem_limit: 512m
+    volumes:
+      - ./:/shiqu
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      SHIQU_HOST: "0.0.0.0"
+      SHIQU_PORT: "8765"
+      SHIQU_POLL_INTERVAL: "30"
+      SHIQU_DATA_DIR: /shiqu/data
+      PYTHONPATH: /shiqu/pkgs:/app
+    command: ["sh", "/shiqu/start.sh"]

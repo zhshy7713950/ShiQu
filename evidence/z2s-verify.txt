@@ -1,0 +1,85 @@
+  shiqu  | M2 baseline PASS
+  shiqu  | M2 posts 10 {'session': 1, 'sources': [[1, 'NASA', 'https://www.nasa.gov/news-release/feed/', True]], 'id': 1, 'title': 'APOD: 2026 December 25 – Star Forming Region S106: The Celestial Snow Angel', 'link': 'https://science.nasa.gov/image-article/apod-2026-december-25-star-forming-region-s106-the-celestial-snow-angel/'}
+  shiqu  | M2 refresh 2 HTTP 200 inserted 0
+  shiqu  | M2 refresh 1 HTTP 200 inserted 0
+  shiqu  | M2 initial {'id': 1, 'name': 'NASA', 'url': 'https://www.nasa.gov/news-release/feed/', 'topic': '太空', 'interval_sec': 7200, 'allow_extract': False, 'enabled': True, 'next_due': 1798201050, 'failures': 0, 'last_success': 1798193850, 'last_attempt': 1798193850, 'last_error': '', 'last_added': 10}
+  shiqu  | M2 login OK
+  shiqu  | M2 guest 401
+  shiqu  | M2 abb75cd1adfa Linux 3.13.18 {'ok': True, 'version': '0.2.0', 'arch': 'aarch64'}
+  shiqu  | INFO:     Uvicorn running on http://0.0.0.0:8765 (Press CTRL+C to quit)
+  shiqu  | INFO:     Application startup complete.
+  shiqu  | INFO:     Waiting for application startup.
+  shiqu  | INFO:     Started server process [1]
+  shiqu  | WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+  shiqu  | Successfully installed annotated-doc-0.0.7 annotated-types-0.8.0 anyio-4.16.0 certifi-2026.11.20 click-8.5.1 defusedxml-0.7.1 fastapi-0.168.4 h11-0.16.0 httpcore2-2.18.2 httpx2-2.18.2 idna-3.22 opentelemetry-api-1.46.2 pydantic-2.14.4 pydantic-core-2.50.5 starlette-1.11.2 truststore-0.10.5 typing-extensions-4.16.0 typing-inspection-0.4.5 uvicorn-0.58.0
+  shiqu  | 
+  shiqu  | Installing collected packages: typing-extensions, truststore, idna, h11, defusedxml, click, certifi, annotated-types, annotated-doc, uvicorn, typing-inspection, pydantic-core, opentelemetry-api, httpcore2, anyio, starlette, pydantic, httpx2, fastapi
+  shiqu  | Downloading defusedxml-0.7.1-py2.py3-none-any.whl (25 kB)
+  shiqu  | Downloading uvicorn-0.58.0-py3-none-any.whl (89 kB)
+  shiqu  | Downloading typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+  shiqu  | Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+  shiqu  | Downloading truststore-0.10.5-py3-none-any.whl (19 kB)
+  shiqu  | Downloading starlette-1.11.2-py3-none-any.whl (81 kB)
+  shiqu  |    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.1/2.1 MB 1.6 MB/s  0:00:01
+  shiqu  | Downloading pydantic_core-2.50.5-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.whl (2.1 MB)
+  shiqu  | Downloading pydantic-2.14.4-py3-none-any.whl (494 kB)
+  shiqu  | Downloading opentelemetry_api-1.46.2-py3-none-any.whl (66 kB)
+  shiqu  | Downloading idna-3.22-py3-none-any.whl (70 kB)
+  shiqu  | Downloading httpx2-2.18.2-py3-none-any.whl (100 kB)
+  shiqu  | Downloading httpcore2-2.18.2-py3-none-any.whl (87 kB)
+  shiqu  | Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+  shiqu  | Downloading fastapi-0.168.4-py3-none-any.whl (165 kB)
+  shiqu  | Downloading click-8.5.1-py3-none-any.whl (126 kB)
+  shiqu  | Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+  shiqu  | Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+  shiqu  | Downloading annotated_types-0.8.0-py3-none-any.whl (13 kB)
+  shiqu  | Downloading annotated_doc-0.0.7-py3-none-any.whl (5.3 kB)
+  shiqu  |   Downloading defusedxml-0.7.1-py2.py3-none-any.whl.metadata (32 kB)
+  shiqu  | Collecting defusedxml==0.7.1 (from -r requirements.txt (line 19))
+  shiqu  |   Downloading uvicorn-0.58.0-py3-none-any.whl.metadata (6.8 kB)
+  shiqu  | Collecting uvicorn==0.58.0 (from -r requirements.txt (line 18))
+  shiqu  |   Downloading typing_inspection-0.4.5-py3-none-any.whl.metadata (2.6 kB)
+  shiqu  | Collecting typing-inspection==0.4.5 (from -r requirements.txt (line 17))
+  shiqu  |   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+  shiqu  | Collecting typing-extensions==4.16.0 (from -r requirements.txt (line 16))
+  shiqu  |   Downloading truststore-0.10.5-py3-none-any.whl.metadata (4.5 kB)
+  shiqu  | Collecting truststore==0.10.5 (from -r requirements.txt (line 15))
+  shiqu  |   Downloading starlette-1.11.2-py3-none-any.whl.metadata (6.8 kB)
+  shiqu  | Collecting starlette==1.11.2 (from -r requirements.txt (line 14))
+  shiqu  |   Downloading pydantic_core-2.50.5-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.whl.metadata (6.6 kB)
+  shiqu  | Collecting pydantic-core==2.50.5 (from -r requirements.txt (line 13))
+  shiqu  |   Downloading pydantic-2.14.4-py3-none-any.whl.metadata (143 kB)
+  shiqu  | Collecting pydantic==2.14.4 (from -r requirements.txt (line 12))
+  shiqu  |   Downloading opentelemetry_api-1.46.2-py3-none-any.whl.metadata (1.5 kB)
+  shiqu  | Collecting opentelemetry-api==1.46.2 (from -r requirements.txt (line 11))
+  shiqu  |   Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+  shiqu  | Collecting idna==3.22 (from -r requirements.txt (line 10))
+  shiqu  |   Downloading httpx2-2.18.2-py3-none-any.whl.metadata (11 kB)
+  shiqu  | Collecting httpx2==2.18.2 (from -r requirements.txt (line 9))
+  shiqu  |   Downloading httpcore2-2.18.2-py3-none-any.whl.metadata (31 kB)
+  shiqu  | Collecting httpcore2==2.18.2 (from -r requirements.txt (line 8))
+  shiqu  |   Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+  shiqu  | Collecting h11==0.16.0 (from -r requirements.txt (line 7))
+  shiqu  |   Downloading fastapi-0.168.4-py3-none-any.whl.metadata (27 kB)
+  shiqu  | Collecting fastapi==0.168.4 (from -r requirements.txt (line 6))
+  shiqu  |   Downloading click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+  shiqu  | Collecting click==8.5.1 (from -r requirements.txt (line 5))
+  shiqu  |   Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+  shiqu  | Collecting certifi==2026.11.20 (from -r requirements.txt (line 4))
+  shiqu  |   Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+  shiqu  | Collecting anyio==4.16.0 (from -r requirements.txt (line 3))
+  shiqu  |   Downloading annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+  shiqu  | Collecting annotated-types==0.8.0 (from -r requirements.txt (line 2))
+  shiqu  |   Downloading annotated_doc-0.0.7-py3-none-any.whl.metadata (6.4 kB)
+  shiqu  | Collecting annotated-doc==0.0.7 (from -r requirements.txt (line 1))
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+  shiqu  | tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'

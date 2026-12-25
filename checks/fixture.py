@@ -1,0 +1,346 @@
+"""Disposable loopback fixture for the simulator suite. Never imported by server."""
+
+import json
+import os
+from tempfile import TemporaryDirectory
+
+import uvicorn
+from fastapi import Response
+
+from server.app import create_app
+from server.auth import initialize
+from server.net import FetchError, FetchResponse, safe_fetch
+from server.storage import database
+
+
+def fixture(directory):
+    broken = False
+    overrides = {"www.nasa.gov": os.getenv("SHIQU_NASA_IP")} if os.getenv("SHIQU_NASA_IP") else None
+
+    scheduled_new = False
+
+    def fetch(url, headers=None):
+        if broken:
+            return FetchResponse(200, url, {}, b"<html/>")
+        if url == "https://sched.example/rss":
+            extra = (
+                "<item><title>Scheduled Arrived</title><guid>s2</guid>"
+                "<link>https://sched.example/post/2</link>"
+                "<description>Arrived while app was closed.</description></item>"
+                if scheduled_new
+                else ""
+            )
+            return FetchResponse(
+                200,
+                url,
+                {},
+                (
+                    '<?xml version="1.0" encoding="UTF-8"?>'
+                    "<rss version='2.0'><channel><title>Sched Feed</title>"
+                    "<item><title>Scheduled Base</title><guid>s1</guid>"
+                    "<link>https://sched.example/post/1</link>"
+                    "<description>Initial scheduled item.</description></item>"
+                    f"{extra}</channel></rss>"
+                ).encode("utf-8"),
+            )
+        if url == "https://mock-feed.example/rss":
+            return FetchResponse(
+                200,
+                url,
+                {},
+                (
+                    b'<?xml version="1.0" encoding="UTF-8"?>'
+                    b"<rss version='2.0'><channel><title>Mock Feed</title>"
+                    b"<item><title>Fixture Managed Story</title><guid>fm1</guid>"
+                    b"<link>https://mock-feed.example/post/1</link>"
+                    b"<description>Managed from the phone.</description></item>"
+                    b"</channel></rss>"
+                ),
+            )
+        return safe_fetch(url, headers=headers, timeout=12.0, ip_overrides=overrides)
+
+    app = create_app(directory, demo=True, fetch=fetch, background=True, poll_interval=1.0)
+
+    @app.post("/fixture/library")
+    def library():
+        with database(directory) as db:
+            db.execute("DELETE FROM posts WHERE source LIKE '样本%'")
+            db.execute("DELETE FROM entries")
+            db.execute("DELETE FROM sources")
+            db.execute(
+                """INSERT INTO sources(name, url, canonical_url, topic, interval_sec, allow_extract, enabled, next_due)
+                VALUES('NASA','https://www.nasa.gov/news-release/feed/','https://nasa.gov/news-release/feed','太空',7200,0,1,4102444800)"""
+            )
+
+    @app.post("/fixture/broken")
+    def invalid():
+        nonlocal broken
+        broken = True
+
+    initialize(directory, "tester", "Disposable-123")
+
+    @app.post("/fixture/edit")
+    def edit():
+        with database(directory) as db:
+            db.execute("UPDATE posts SET title='更新后的工具箱' WHERE id=12")
+            db.execute("UPDATE posts SET title='更新后的家庭面板' WHERE id=24")
+
+    fail = False
+    fail_state = False
+
+    @app.post("/fixture/schedule-push")
+    def schedule_push():
+        nonlocal scheduled_new
+        scheduled_new = True
+        with database(directory) as db:
+            db.execute(
+                """INSERT OR REPLACE INTO sources(name,url,canonical_url,topic,interval_sec,allow_extract,enabled,next_due)
+                VALUES('SchedFeed','https://sched.example/rss','https://sched.example/rss','技术',60,0,1,0)"""
+            )
+
+    @app.post("/fixture/reset")
+    def reset():
+        from server.samples import seed
+
+        nonlocal broken, fail, fail_state, scheduled_new
+        broken = fail = fail_state = scheduled_new = False
+        with database(directory) as db:
+            db.execute("DELETE FROM read_history")
+            db.execute("DELETE FROM likes")
+            db.execute("DELETE FROM saves")
+            db.execute("DELETE FROM folders")
+            db.execute("DELETE FROM hidden_topics")
+            db.execute("DELETE FROM entries")
+            db.execute("DELETE FROM posts")
+            db.execute("DELETE FROM sources")
+            # Keep NASA far in the future during UI fixture resets so background tick won't interfere
+            db.execute(
+                """INSERT INTO sources(name, url, canonical_url, topic, interval_sec, allow_extract, enabled, next_due)
+                VALUES('NASA','https://www.nasa.gov/news-release/feed/','https://nasa.gov/news-release/feed','太空',7200,0,1,4102444800)"""
+            )
+            seed(db)
+
+    @app.post("/fixture/m2")
+    def seed_m2():
+        blocks = [
+            {"type": "heading", "level": 2, "text": "章节一"},
+            {"type": "paragraph", "text": "这是一篇完整订阅正文，直接在拾趣里顺畅阅读。"},
+            {"type": "list_item", "text": "保留列表顺序"},
+            {"type": "list_item", "text": "过滤广告与脚本"},
+            {"type": "image", "url": "https://mock-feed.example/missing.png", "alt": "坏图"},
+            {"type": "paragraph", "text": "坏图会自动收起，不影响下方文字阅读。"},
+        ]
+        with database(directory) as db:
+            db.execute(
+                """INSERT OR REPLACE INTO posts(
+                    id, title, body, author, source, topic, published, image, link,
+                    canonical_url, excerpt, content_kind, content_note, blocks
+                ) VALUES (
+                    30, '完整正文与讨论合并样本',
+                    '这是一篇完整订阅正文，直接在拾趣里顺畅阅读。',
+                    '编辑部', 'SourceA', '技术', 1798102000, NULL, 'https://www.nasa.gov/',
+                    'https://nasa.gov/', '这是一篇完整订阅正文，直接在拾趣里顺畅阅读。',
+                    'full', '', ?
+                )""",
+                (json.dumps(blocks, ensure_ascii=False),),
+            )
+            db.execute(
+                """INSERT OR REPLACE INTO entries(source, guid, post, source_name, discussion_url, item_url)
+                VALUES('SourceA', 'm2-a', 30, 'SourceA', 'https://forum-a.example/t/1', 'https://www.nasa.gov/'),
+                      ('SourceB', 'm2-b', 30, 'SourceB', 'https://forum-b.example/t/2', 'https://www.nasa.gov/')"""
+            )
+            db.execute(
+                """INSERT OR REPLACE INTO posts(
+                    id, title, body, author, source, topic, published, image, link,
+                    canonical_url, excerpt, content_kind, content_note, blocks
+                ) VALUES (
+                    29, '仅展示摘录样本',
+                    '未授权抓取正文时，这里只展示订阅摘录，点查看原文在 App 内打开。',
+                    'NASA', 'NASA', '太空', 1798101500, NULL, 'https://www.nasa.gov/',
+                    'https://nasa.gov/summary', '未授权抓取正文时，这里只展示订阅摘录。',
+                    'summary', '未获正文提取授权，仅展示摘录', '[]'
+                )"""
+            )
+
+    @app.post("/fixture/m3")
+    def seed_m3():
+        with database(directory) as db:
+            db.executemany(
+                """INSERT OR REPLACE INTO posts(
+                    id, title, body, author, source, topic, published, collected, image, link,
+                    canonical_url, excerpt, content_kind, content_note, blocks,
+                    post_kind, discussion_url, reply_count, score
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                [
+                    (
+                        31,
+                        "把旧 Kindle 改成桌面天气站",
+                        "用墨水屏显示今天的温度和降水。",
+                        "阿木同学",
+                        "SourceA",
+                        "动手做",
+                        1798103000,
+                        1798103000,
+                        None,
+                        "https://example.org/kindle",
+                        "https://example.org/kindle",
+                        "用墨水屏显示今天的温度和降水。",
+                        "full",
+                        "",
+                        json.dumps([{"type": "paragraph", "text": "正文独有词：磁悬浮笔记"}], ensure_ascii=False),
+                        "article",
+                        "https://forum-a.example/t/31",
+                        86,
+                        210,
+                    ),
+                    (
+                        32,
+                        "HN 外链：开源工具设计笔记",
+                        "讨论如何设计轻量可靠的命令行工具。",
+                        "alice",
+                        "Hacker News",
+                        "技术",
+                        1798102900,
+                        1798102900,
+                        None,
+                        "https://example.org/cli-design",
+                        "https://example.org/cli-design",
+                        "讨论如何设计轻量可靠的命令行工具。",
+                        "summary",
+                        "未获正文提取授权，仅展示摘录",
+                        "[]",
+                        "article",
+                        "https://news.ycombinator.com/item?id=51000001",
+                        64,
+                        180,
+                    ),
+                    (
+                        33,
+                        "Ask HN: 哪些自建工具最值得留着？",
+                        "纯文字讨论样本，分享你每天都在用的自托管小工具。",
+                        "bob",
+                        "Hacker News",
+                        "社区",
+                        1798102800,
+                        1798102800,
+                        None,
+                        "https://news.ycombinator.com/item?id=51000002",
+                        "https://news.ycombinator.com/item?id=51000002",
+                        "纯文字讨论样本，分享你每天都在用的自托管小工具。",
+                        "full",
+                        "",
+                        json.dumps([{"type": "paragraph", "text": "纯文字讨论样本，分享你每天都在用的自托管小工具。"}], ensure_ascii=False),
+                        "discussion",
+                        "https://news.ycombinator.com/item?id=51000002",
+                        0,
+                        5,
+                    ),
+                    (
+                        34,
+                        "同源第二篇：极简备份实践",
+                        "保持数据在自己的硬盘里。",
+                        "carol",
+                        "Hacker News",
+                        "技术",
+                        1798102750,
+                        1798102750,
+                        None,
+                        "https://example.org/backup",
+                        "https://example.org/backup",
+                        "保持数据在自己的硬盘里。",
+                        "summary",
+                        "未获正文提取授权，仅展示摘录",
+                        "[]",
+                        "article",
+                        None,
+                        None,
+                        None,
+                    ),
+                    (
+                        35,
+                        "V2EX 热议：周末阅读清单",
+                        "本周最值得翻开的两本小册子。",
+                        "lin",
+                        "V2EX",
+                        "见闻",
+                        1798102600,
+                        1798102600,
+                        None,
+                        "https://example.org/reading",
+                        "https://example.org/reading",
+                        "本周最值得翻开的两本小册子。",
+                        "summary",
+                        "未获正文提取授权，仅展示摘录",
+                        "[]",
+                        "article",
+                        "https://v2ex.example/t/35",
+                        120,
+                        None,
+                    ),
+                ],
+            )
+            db.execute(
+                """INSERT OR REPLACE INTO entries(source, guid, post, source_name, discussion_url, item_url, reply_count)
+                VALUES('Hacker News', 'hn-32', 32, 'Hacker News', 'https://news.ycombinator.com/item?id=51000001', 'https://example.org/cli-design', 64),
+                      ('Lobsters', 'lb-32', 32, 'Lobsters', 'https://lobste.rs/s/32', 'https://example.org/cli-design', 12)"""
+            )
+
+    @app.post("/fixture/fail-state")
+    def fail_next_state():
+        nonlocal fail_state
+        fail_state = True
+
+    @app.post("/fixture/clear-hot")
+    def clear_hot():
+        with database(directory) as db:
+            db.execute("UPDATE posts SET reply_count=NULL")
+
+    @app.post("/fixture/fail")
+    def fail_next_page():
+        nonlocal fail
+        fail = True
+
+    @app.middleware("http")
+    async def fault(request, call_next):
+        nonlocal fail, fail_state
+        if fail and "cursor" in request.query_params:
+            fail = False
+            return Response(status_code=503)
+        if fail_state and request.method == "PUT" and request.url.path.endswith("/state"):
+            fail_state = False
+            return Response(
+                content=json.dumps({"detail": "写入暂不可用，请重试"}, ensure_ascii=False),
+                status_code=503,
+                media_type="application/json",
+            )
+        return await call_next(request)
+
+    @app.post("/fixture/add")
+    def add():
+        with database(directory) as db:
+            db.executemany(
+                """INSERT OR IGNORE INTO posts(id, title, body, author, source, topic, published, image, link) VALUES
+                (?, ?, '刚刚加入的样本', '林屿','样本 · 海岸手记','在路上',1798101000,NULL,NULL)""",
+                [(26, "海上升起了月亮"), (27, "天亮前的第一班车")],
+            )
+
+    @app.post("/fixture/revoke")
+    def revoke():
+        from fastapi.testclient import TestClient
+
+        with TestClient(app) as other:
+            token = other.post(
+                "/v1/login",
+                json=dict(name="tester", password="Disposable-123", device="Mac"),
+            ).json()["token"]
+            other.headers["Authorization"] = "Bearer " + token
+            for item in other.get("/v1/sessions").json():
+                if not item["current"]:
+                    other.delete("/v1/sessions/" + str(item["id"])).raise_for_status()
+
+    return app
+
+
+if __name__ == "__main__":
+    with TemporaryDirectory() as directory:
+        uvicorn.run(fixture(directory), host="127.0.0.1", port=8766, access_log=False)

@@ -1,0 +1,160 @@
+import asyncio
+import contextlib
+import platform
+from pathlib import Path
+from time import time
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, Response
+
+from . import library, source
+from .auth import protected_routes
+from .net import FetchError
+from .storage import database, migrate
+
+ROOT = Path(__file__).parent
+VERSION = "0.3.0"
+ALLOWED_IMAGE_TYPES = {
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "image/gif",
+    "image/avif",
+}
+
+
+def create_app(
+    directory,
+    demo=False,
+    now=time,
+    fetch=None,
+    *,
+    background=False,
+    poll_interval=15.0,
+):
+    Path(directory).mkdir(mode=0o700, parents=True, exist_ok=True)
+    migrate(directory)
+    with database(directory) as db:
+        if demo:
+            from .samples import seed
+
+            seed(db)
+
+    @contextlib.asynccontextmanager
+    async def lifespan(app: FastAPI):
+        task = None
+        if background:
+
+            async def loop():
+                while True:
+                    await asyncio.to_thread(app.state.scheduler.tick)
+                    await asyncio.sleep(poll_interval)
+
+            task = asyncio.create_task(loop())
+        try:
+            yield
+        finally:
+            if task is not None:
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+
+    @app.get("/healthz")
+    def healthz():
+        return {"ok": True, "version": VERSION, "arch": platform.machine()}
+
+    routes = protected_routes(app, directory, now)
+    if demo:
+
+        @routes.get("/v1/coast.jpg")
+        def cover():
+            return FileResponse(ROOT / "coast.jpg")
+
+    @routes.get("/v1/updates")
+    def updates(after: int, mode: str = "latest", topic: str | None = None):
+        if mode not in library.VALID_MODES:
+            raise HTTPException(400, "排序模式无效")
+        with database(directory) as db:
+            clauses = ["id > ?"]
+            params: list = [after]
+            if mode == "hot":
+                clauses.append("reply_count IS NOT NULL")
+            if topic:
+                clauses.append("topic = ?")
+                params.append(topic)
+            else:
+                hidden = library.hidden_topics_list(db)
+                if hidden:
+                    placeholders = ",".join("?" for _ in hidden)
+                    clauses.append(f"topic NOT IN ({placeholders})")
+                    params.extend(hidden)
+            return db.execute(
+                f"SELECT count(*) FROM posts WHERE {' AND '.join(clauses)}", params
+            ).fetchone()[0]
+
+    @routes.get("/v1/posts")
+    def posts(
+        cursor: str | None = None,
+        mode: str = "latest",
+        topic: str | None = None,
+    ):
+        if mode not in library.VALID_MODES:
+            raise HTTPException(400, "排序模式无效")
+        parsed_snapshot, offset = library.parse_cursor(cursor, mode)
+        with database(directory) as db:
+            snapshot = (
+                parsed_snapshot
+                if parsed_snapshot is not None
+                else db.execute("SELECT coalesce(max(id), 0) FROM posts").fetchone()[0]
+            )
+            ranked, all_hidden = library.load_feed_candidates(
+                db, snapshot=snapshot, mode=mode, topic=topic
+            )
+            page_rows = ranked[offset : offset + 10]
+            has_more = len(ranked) > offset + 10
+            return {
+                "items": library.hydrate_posts(db, page_rows, include_blocks=False),
+                "snapshot": snapshot,
+                "next": f"{mode}.{snapshot}.{offset + 10}" if has_more else None,
+                "mode": mode,
+                "all_hidden": all_hidden,
+            }
+
+    @routes.get("/v1/posts/{post_id}")
+    def detail(post_id: int):
+        with database(directory) as db:
+            row = db.execute("SELECT * FROM posts WHERE id=?", (post_id,)).fetchone()
+            if not row:
+                raise HTTPException(404, "找不到文章")
+            item = library.hydrate_posts(db, [row], include_blocks=True)[0]
+        item["discussions"] = source.discussions_for_post(directory, post_id)
+        return item
+
+    library.register(routes, directory, now)
+    scheduler = source.register(routes, directory, fetch, now)
+    app.state.scheduler = scheduler
+
+    @routes.get("/v1/posts/{post_id}/media/{slot}")
+    def media(post_id: int, slot: str):
+        target = source.media_url_for_slot(directory, post_id, slot)
+        if not target:
+            raise HTTPException(404, "找不到图片")
+        try:
+            resp = scheduler.fetch(
+                target, headers={"Accept": "image/png,image/jpeg,image/webp,image/gif,image/avif"}
+            )
+        except (FetchError, TimeoutError, OSError):
+            raise HTTPException(502, "图片加载失败")
+        ctype = (resp.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
+        if resp.status != 200 or ctype not in ALLOWED_IMAGE_TYPES:
+            raise HTTPException(502, "图片不可用")
+        return Response(
+            content=resp.body,
+            media_type=ctype,
+            headers={"X-Content-Type-Options": "nosniff"},
+        )
+
+    app.include_router(routes)
+    return app
