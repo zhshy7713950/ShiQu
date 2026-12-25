@@ -7,13 +7,13 @@ from time import time
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 
-from . import library, source
+from . import library, maintenance, source
 from .auth import protected_routes
 from .net import FetchError
 from .storage import database, migrate
 
 ROOT = Path(__file__).parent
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 ALLOWED_IMAGE_TYPES = {
     "image/png",
     "image/jpeg",
@@ -31,6 +31,7 @@ def create_app(
     *,
     background=False,
     poll_interval=15.0,
+    media_max_bytes: int | None = None,
 ):
     Path(directory).mkdir(mode=0o700, parents=True, exist_ok=True)
     migrate(directory)
@@ -48,6 +49,9 @@ def create_app(
             async def loop():
                 while True:
                     await asyncio.to_thread(app.state.scheduler.tick)
+                    await asyncio.to_thread(
+                        _maybe_cleanup, directory, now, media_max_bytes
+                    )
                     await asyncio.sleep(poll_interval)
 
             task = asyncio.create_task(loop())
@@ -141,6 +145,14 @@ def create_app(
         target = source.media_url_for_slot(directory, post_id, slot)
         if not target:
             raise HTTPException(404, "找不到图片")
+        cached = maintenance.get_cached_media(directory, target, now=now)
+        if cached is not None:
+            body, ctype = cached
+            return Response(
+                content=body,
+                media_type=ctype,
+                headers={"X-Content-Type-Options": "nosniff"},
+            )
         try:
             resp = scheduler.fetch(
                 target, headers={"Accept": "image/png,image/jpeg,image/webp,image/gif,image/avif"}
@@ -150,6 +162,9 @@ def create_app(
         ctype = (resp.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
         if resp.status != 200 or ctype not in ALLOWED_IMAGE_TYPES:
             raise HTTPException(502, "图片不可用")
+        maintenance.put_cached_media(
+            directory, target, post_id, ctype, resp.body, now=now, max_bytes=media_max_bytes
+        )
         return Response(
             content=resp.body,
             media_type=ctype,
@@ -158,3 +173,12 @@ def create_app(
 
     app.include_router(routes)
     return app
+
+
+def _maybe_cleanup(directory, now, media_max_bytes: int | None):
+    ts = int(now())
+    with database(directory) as db:
+        row = db.execute("SELECT value FROM meta WHERE key='last_cleanup'").fetchone()
+        last = int(row["value"]) if row and row["value"].isdigit() else 0
+    if ts - last >= maintenance.CLEANUP_INTERVAL_SEC:
+        maintenance.cleanup(directory, now=now, media_max_bytes=media_max_bytes)

@@ -51,6 +51,8 @@ python -m server reset
 
 拾趣客户端 Release 包只允许 HTTPS 地址（仅 Debug 模拟器允许 `http://127.0.0.1`）。请通过极空间自带反向代理、路由器或私人组网网关将 `https://<你的域名或内网证书地址>` 转发到 Z2S 本机 `http://127.0.0.1:8765`。**不要**把无 HTTPS 的 8765 端口直接暴露到公网。
 
+已实测的私人组网与手机端共存方案见：[Tailscale 私人组网与 Shadowrocket 共存操作手册](TAILSCALE-ACCESS.md)。
+
 ## 4. 验收与重建复验步骤
 
 1. **检查架构与健康状态**（无需登录，不含业务数据）：
@@ -87,7 +89,11 @@ python -m server reset
 ```sh
 mkdir -p .build/upload/shiqu
 cp checks/z2s/{compose.yaml,probe.py,start.sh} .build/upload/shiqu/
-COPYFILE_DISABLE=1 tar -czf .build/upload/shiqu/shiqu-src.tar.gz server/{__init__,__main__,app,auth,extract,library,net,source,storage}.py -C server requirements.txt
+COPYFILE_DISABLE=1 tar -czf .build/upload/shiqu/shiqu-src.tar.gz server/{__init__,__main__,app,auth,extract,library,maintenance,net,source,storage}.py -C server requirements.txt
+cp -R catalog .build/upload/shiqu/
+mkdir -p .build/upload/shiqu/checks
+cp checks/{__init__,verify_catalog,verify_restore}.py .build/upload/shiqu/checks/
+cp checks/z2s/m4_verify.py .build/upload/shiqu/
 ```
 
 2. 上传整个 shiqu 目录到个人空间。Docker → Compose → 新增项目，存储位置选该目录，粘贴 [配置](../checks/z2s/compose.yaml)。首次运行去掉 SHIQU_PORT 和 SHIQU_POLL_INTERVAL 两行，服务默认值为 8765 和 30。无需授予所有文件夹最大读写权限。

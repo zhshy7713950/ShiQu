@@ -6,6 +6,7 @@ final class ReadingTests: XCTestCase {
   override func setUp() {
     continueAfterFailure = false
     app.launchEnvironment["SHIQU_UI"] = "1"
+    app.launchEnvironment["SHIQU_CLEAR_CACHE"] = "1"
     fixture("reset")
   }
 
@@ -562,5 +563,125 @@ final class ReadingTests: XCTestCase {
     XCTAssertTrue(app.buttons["hot-empty-latest"].waitForExistence(timeout: 6))
     app.buttons["hot-empty-latest"].tap()
     XCTAssertTrue(app.buttons["post-31"].waitForExistence(timeout: 6))
+  }
+
+  func testM4DarkModeAndDynamicType() {
+    fixture("m3")
+    app.launchArguments += [
+      "-UIPreferredContentSizeCategoryName",
+      "UICTContentSizeCategoryAccessibilityLarge",
+    ]
+    openReader()
+    XCTAssertTrue(app.buttons["post-31"].waitForExistence(timeout: 6))
+    capture("M4-LargeType-Home")
+
+    // Open text discussion detail and scroll to end so footer never covers last line
+    app.buttons["post-31"].tap()
+    XCTAssertTrue(app.staticTexts["正文独有词：磁悬浮笔记"].waitForExistence(timeout: 5))
+    app.swipeUp()
+    XCTAssertTrue(app.buttons["detail-save"].isHittable)
+    capture("M4-LargeType-Detail")
+    app.buttons["返回"].tap()
+
+    // Discover & Search empty state
+    tapTab("发现")
+    XCTAssertTrue(app.buttons["discover-banner"].waitForExistence(timeout: 6))
+    capture("M4-LargeType-Discover")
+    app.buttons["discover-search"].tap()
+    let sInput = app.textFields["search-input"]
+    XCTAssertTrue(sInput.waitForExistence(timeout: 5))
+    sInput.tap()
+    sInput.typeText("不存在的XYZ")
+    app.buttons["search-submit"].tap()
+    XCTAssertTrue(app.buttons["clear-search"].waitForExistence(timeout: 5))
+    capture("M4-LargeType-SearchEmpty")
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+
+    // Empty saves & Account + Sources management
+    tapTab("收藏")
+    XCTAssertTrue(app.staticTexts["还没有收藏"].waitForExistence(timeout: 5))
+    capture("M4-LargeType-SavesEmpty")
+
+    tapTab("我的")
+    let manage = app.buttons["manage-sources"]
+    scrollTo(manage)
+    manage.tap()
+    XCTAssertTrue(app.navigationBars["信息源"].waitForExistence(timeout: 5))
+    capture("M4-LargeType-Sources")
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    let version = app.staticTexts["app-version"]
+    for _ in 0..<8 {
+      if version.exists { break }
+      app.swipeUp(velocity: 650)
+    }
+    XCTAssertTrue(version.waitForExistence(timeout: 5))
+    XCTAssertTrue(version.label.contains("0.4.0"))
+  }
+
+  func testM4OfflineCacheAndRecovery() {
+    // 1. First launch offline with no cache -> shows retryable failure
+    fixture("offline")
+    app.launch()
+    if app.textFields["账号"].waitForExistence(timeout: 2) {
+      fixture("online")
+      signIn()
+      XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 6))
+      app.terminate()
+      fixture("offline")
+      app.launchEnvironment["SHIQU_CLEAR_CACHE"] = "1"
+      app.launch()
+    }
+    XCTAssertTrue(app.buttons["加载失败，点此重试"].waitForExistence(timeout: 8))
+    capture("M4-Offline-First")
+    fixture("online")
+    app.buttons["加载失败，点此重试"].tap()
+    XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 6))
+    sleep(1)
+
+    // 2. Relaunch offline with cache retained -> shows cached feed + offline banner + last sync
+    app.terminate()
+    fixture("offline")
+    app.launchEnvironment.removeValue(forKey: "SHIQU_CLEAR_CACHE")
+    app.launch()
+    XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.descendants(matching: .any)["offline-banner"].waitForExistence(timeout: 8))
+    capture("M4-Offline-Cached")
+    let yBefore = app.buttons["post-25"].frame.minY
+
+    // Uncached detail shows clear failure + retry
+    app.buttons["post-25"].tap()
+    XCTAssertTrue(app.buttons["detail-retry"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.staticTexts["暂无法加载正文"].exists)
+    capture("M4-Offline-Detail")
+    app.buttons["返回"].tap()
+    XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 5))
+
+    // Offline write MUST NOT appear as synced
+    app.buttons["save-25"].tap()
+    XCTAssertTrue(app.descendants(matching: .any)["state-error-banner"].waitForExistence(timeout: 6))
+    capture("M4-Offline-WriteFailed")
+
+    // 3. Recovery merges new posts only after user taps prompt, without jumping position
+    fixture("add")
+    fixture("online")
+    app.buttons["offline-retry"].tap()
+    let prompt = app.buttons["有 2 条新帖"]
+    XCTAssertTrue(prompt.waitForExistence(timeout: 8))
+    XCTAssertEqual(app.buttons["post-25"].frame.minY, yBefore, accuracy: 2)
+    prompt.tap()
+    XCTAssertTrue(app.buttons["post-27"].waitForExistence(timeout: 6))
+    capture("M4-Recovered")
+
+    // 4. Session revoked clears cache so offline relaunch shows login, never stale feed
+    fixture("revoke")
+    app.buttons["刷新"].tap()
+    XCTAssertTrue(app.textFields["账号"].waitForExistence(timeout: 6))
+    app.terminate()
+    fixture("offline")
+    app.launchEnvironment.removeValue(forKey: "SHIQU_CLEAR_CACHE")
+    app.launch()
+    XCTAssertTrue(app.textFields["账号"].waitForExistence(timeout: 6))
+    XCTAssertFalse(app.buttons["post-25"].exists)
+    fixture("online")
   }
 }

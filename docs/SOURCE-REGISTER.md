@@ -1,8 +1,68 @@
 # 拾趣｜来源验收记录
 
-适用于任务 04、15、17、18、23。初始有效来源 **0**。NASA 已在 Z2S 完成双轮，待实体手机复验。登记时使用脱敏地址，不写入含密钥的订阅链接。
+适用于任务 04、15、17、18、23。初始 Z2S 有效来源 **0**（NASA 已在 Z2S 完成双轮，待实体手机复验）。**任务 17/18 已在 Mac 上通过 DoH 公网解析完成 6 源试点与 24 个独立来源双轮实测（国内 12 + 海外 12）**；按一期规格第 7 条，Z2S 容器内原生 DNS 双轮及实体手机复验完成前，仍单独标为「Mac 双轮通过 / 待 Z2S 复验」，不虚标为 Z2S 有效数。登记时使用脱敏地址，不写入含密钥的订阅链接。
 
-## 候选池
+## M4 试点六源（任务 17 · [catalog/pilot-6.json](../catalog/pilot-6.json)）
+
+实测报告：[evidence/m4-pilot.txt](../evidence/m4-pilot.txt) · 6/6 两轮成功，重复导入 `added=0`，6/6 抽样原文返回 HTTP 200，跨源规范化 URL 去重 `87/87` 唯一，暂停单源后其余源仍可刷新。
+
+| 编号 | 名称及地区 | 语言、频道、类型 | 协议与订阅地址 | 许可依据与边界 | 访问方式 | 状态 |
+| --- | --- | --- | --- | --- | --- | --- |
+| P01 | 小众软件 · 中国 | 中文、动手做、工具 | RSS 2.0 · `https://www.appinn.com/feed/` | 公开 RSS，保留出处与原文 | Mac DoH；Z2S 直连待测 | Mac 双轮通过（+10/+0），待 Z2S |
+| P02 | Solidot · 中国 | 中文、技术、文章 | RSS 2.0 · `https://www.solidot.org/index.rss` | 公开 RSS，展示摘要与原文 | Mac DoH；Z2S 直连待测 | Mac 双轮通过（+20/+0），待 Z2S |
+| P03 | V2EX · 中国 | 中文、社区、论坛 | V2EX JSON API · `https://www.v2ex.com/api/topics/hot.json` | 官方公开热门接口（无密钥） | Mac DoH；Z2S 直连/分流待测 | Mac 双轮通过（+7/+0），待 Z2S |
+| P04 | NASA · 美国 | 英文、太空、见闻 | RSS 2.0 · `https://www.nasa.gov/news-release/feed/` | 官方 RSS 目录 News Releases | Z2S 已通；Mac DoH | Z2S + Mac 双轮通过（+10/+0），待实体手机 |
+| P05 | The Verge · 美国 | 英文、见闻、文章 | Atom 1.0 · `https://www.theverge.com/rss/index.xml` | 公开 Atom，保留原文 | Mac DoH；Z2S 分流待测 | Mac 双轮通过（+10/+0），待 Z2S |
+| P06 | Hacker News · 美国 | 英文、社区、论坛 | HN Algolia JSON API · `https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=30` | 官方公开检索 API（无密钥） | Mac DoH；Z2S 分流待测 | Mac 双轮通过（+30/+0），待 Z2S |
+
+## M4 正式规模清单（任务 18 · [catalog/sources.json](../catalog/sources.json) · 24 个独立源）
+
+实测报告：[evidence/m4-catalog.txt](../evidence/m4-catalog.txt) · 24/24 两轮成功，重复导入 `added=0`，24 个独立域名（无栏目/镜像重复计数），去重 `440/440` 唯一。
+
+**类别分布**：国内 12 + 海外 12；协议为 RSS 2.0（18）、Atom 1.0（3）、公开社区 JSON API（3）；类型涵盖文章/新闻/博客（11）、工具/硬件/工程（6）、文化/生活/科普/旅行（5）、论坛（2 个海外 + 1 个国内）。
+
+| 编号 | 名称 | 地区/语言 | 频道与类型 | 协议 | 许可依据 | 访问方式（Z2S 待测） | R1/R2 新增 | 原文抽查 | 状态 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| S01 | 小众软件 | 国内/中 | 动手做 · 工具 | RSS 2.0 | 公开 RSS，保留出处与原文 | Mac DoH / 预期直连 | +10 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+| S02 | Solidot | 国内/中 | 技术 · 文章 | RSS 2.0 | 公开 RSS，保留出处与原文 | Mac DoH / 预期直连 | +20 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+| S03 | V2EX | 国内/中 | 社区 · 论坛 | JSON API | 官方公开热门 API（无密钥） | Mac DoH / 预期直连或分流 | +7 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+| S04 | 少数派 | 国内/中 | 动手做 · 文章 | RSS 2.0 | 公开 RSS，仅摘要回链 | Mac DoH / 预期直连 | +10 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+| S05 | 爱范儿 | 国内/中 | 见闻 · 文章 | RSS 2.0 | 公开 RSS，保留出处与原文 | Mac DoH / 预期直连 | +20 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+| S06 | 机核 | 国内/中 | 见闻 · 文化 | RSS 2.0 | 公开 RSS，保留出处与原文 | Mac DoH / 预期直连 | +20 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+| S07 | 异次元软件世界 | 国内/中 | 动手做 · 工具 | RSS 2.0 | 公开 RSS，保留出处与原文 | Mac DoH / 预期直连 | +30 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+| S08 | IT之家 | 国内/中 | 技术 · 新闻 | RSS 2.0 | 公开 RSS，保留出处与原文 | Mac DoH / 预期直连 | +60 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+| S09 | 数字尾巴 | 国内/中 | 见闻 · 生活 | RSS 2.0 | 公开 RSS，保留出处与原文 | Mac DoH / 预期直连 | +40 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+| S10 | 游研社 | 国内/中 | 见闻 · 文化 | RSS 2.0 | 公开 RSS，保留出处与原文 | Mac DoH / 预期直连 | +12 / +0 | HTTP 468（原文站防抓，RSS 全文可用） | Mac 双轮通过，待 Z2S 核对原文回链 |
+| S11 | 美团技术团队 | 国内/中 | 技术 · 工程 | RSS 2.0 | 官方公开博客 RSS，保留出处 | Mac DoH / 预期直连 | +10 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+| S12 | 阮一峰的网络日志 | 国内/中 | 技术 · 博客 | Atom 1.0 | 作者公开 Atom，保留出处 | Mac DoH / 预期直连或分流 | +3 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S（M1 曾 403，本次复测恢复） |
+| S13 | NASA | 海外/英 | 太空 · 科普 | RSS 2.0 | 官方 RSS 目录 News Releases | Z2S 已通 / Mac DoH | +10 / +0 | HTTP 200 | Z2S + Mac 双轮通过，待实体手机 |
+| S14 | Hacker News | 海外/英 | 社区 · 论坛 | JSON API | 官方公开检索 API（无密钥） | Mac DoH / 预期分流 | +30 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+| S15 | Lobsters | 海外/英 | 社区 · 论坛 | JSON API | 官方公开 hottest API（无密钥） | Mac DoH / 预期分流 | +20 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+| S16 | Hackaday | 海外/英 | 动手做 · 硬件 | RSS 2.0 | 公开 RSS，保留出处与原文 | Mac DoH / 预期分流 | +7 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+| S17 | Raspberry Pi News | 海外/英 | 动手做 · 硬件 | RSS 2.0 | 官方公开 RSS，保留出处 | Mac DoH / 预期分流 | +10 / +0 | HTTP 403（原文站防抓，RSS 全文可用） | Mac 双轮通过，待 Z2S 核对原文回链 |
+| S18 | The Verge | 海外/英 | 见闻 · 新闻 | Atom 1.0 | 公开 Atom，保留出处与原文 | Mac DoH / 预期分流 | +10 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+| S19 | Ars Technica | 海外/英 | 技术 · 文章 | RSS 2.0 | 公开 RSS，保留出处与原文 | Mac DoH / 预期分流 | +19 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+| S20 | Quanta Magazine | 海外/英 | 太空 · 科普 | RSS 2.0 | 公开 RSS，保留出处与原文 | Mac DoH / 预期分流 | +5 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+| S21 | Atlas Obscura | 海外/英 | 在路上 · 旅行 | RSS 2.0 | 公开 RSS，保留出处与原文 | Mac DoH / 预期分流 | +27 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+| S22 | Aeon | 海外/英 | 见闻 · 文化 | RSS 2.0 | 公开 RSS，保留出处与原文 | Mac DoH / 预期分流 | +20 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+| S23 | Julia Evans | 海外/英 | 技术 · 博客 | Atom 1.0 | 作者公开 Atom，保留出处 | Mac DoH / 预期分流 | +20 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+| S24 | Cloudflare Blog | 海外/英 | 技术 · 工程 | RSS 2.0 | 官方公开 RSS，保留出处 | Mac DoH / 预期分流 | +20 / +0 | HTTP 200 | Mac 双轮通过，待 Z2S |
+
+### 失败候选与替代记录
+
+| 候选站点 | 地址 | 失败原因 | 替代或处理 |
+| --- | --- | --- | --- |
+| Linux 中国 | `https://linux.cn/rss.xml` | DoH 无法解析公网地址 | 已剔除，由美团技术团队替代 |
+| 极客公园 | `https://www.geekpark.net/rss` | HTTP 403 | 已剔除，未强行接入 |
+| 酷壳 | `https://coolshell.cn/feed` | 读取超时 | 已剔除，保留备选观察 |
+| Rest of World | `https://restofworld.org/feed/latest/` | HTTP 403 | 已剔除，由 Aeon / Atlas Obscura 覆盖 |
+| ESA | `https://www.esa.int/rssfeed/Our_Activities/Space_News` | HTTP 404 | 已剔除，由 NASA / Quanta Magazine 覆盖 |
+
+> 仅摘要源（少数派、HN 外链条目、机核部分条目）均保持 `allow_extract=false`，界面明确提示「未获正文提取授权，仅展示摘录」并支持 App 内 Safari 查看原文。备用已探测可用源（12 个）：Arduino Blog、Smithsonian Magazine、The Marginalian、LWN、Simon Willison、MIT Tech Review、TechCrunch、CSS-Tricks、Smashing Magazine、InfoQ 中文、月光博客、DIYgod。
+
+---
+
+## 候选池与历史记录
 
 下列仅用于开发时排查，数量留出替换余地。每家都需检查可用订阅、访问条件与授权范围。没有公开许可的站点不强行接入。
 

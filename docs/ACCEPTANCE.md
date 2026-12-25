@@ -94,21 +94,21 @@
 
 | 逐卡查看 | 运行效果或录屏位置 | 实机或 NAS 结果（不适用写明原因） | 结论 |
 | --- | --- | --- | --- |
-| [17 小批量验证国内外来源](../.scratch/phase-1/issues/17-pilot.md) | 待演示 | 待记录 | 待看 |
-| [18 扩大到 20～30 个有效来源](../.scratch/phase-1/issues/18-catalog.md) | 待演示 | 待记录 | 待看 |
-| [19 深色模式和阅读字号](../.scratch/phase-1/issues/19-dark.md) | 待演示 | 待记录 | 待看 |
-| [20 弱网重开与恢复](../.scratch/phase-1/issues/20-cache.md) | 待演示 | 待记录 | 待看 |
-| [21 清理与备份恢复演练](../.scratch/phase-1/issues/21-restore.md) | 待演示 | 待记录 | 待看 |
-| [22 签名真机安装及原位升级](../.scratch/phase-1/issues/22-device.md) | 待演示 | 待记录 | 待看 |
+| [17 小批量验证国内外来源](../.scratch/phase-1/issues/17-pilot.md) | [pilot-6.json](../catalog/pilot-6.json) · [6/6 双轮报告](../evidence/m4-pilot.txt) · [登记表](SOURCE-REGISTER.md) | Mac DoH 通过，待 Z2S 0.4.0 容器复验 | 通过（Z2S 复验留待 M5/23） |
+| [18 扩大到 20～30 个有效来源](../.scratch/phase-1/issues/18-catalog.md) | [sources.json](../catalog/sources.json) · [24/24 双轮报告](../evidence/m4-catalog.txt) · 幂等导入 | Mac DoH 通过（24 独立源），待 Z2S 0.4.0 原生 DNS 复验 | 通过（Z2S 复验留待 M5/23） |
+| [19 深色模式和阅读字号](../.scratch/phase-1/issues/19-dark.md) | [深色首页](../evidence/m4-dark-home.png) · [深色发现](../evidence/m4-dark-discover.png) · [深色详情](../evidence/m4-dark-detail.png) · [登录深/浅](../evidence/m4-dark-login.png) · [大字详情](../evidence/m4-large-detail.png) | iPhone 17 模拟器（iOS 27.3）；实体 iPhone 细检留待 23 | 通过 |
+| [20 弱网重开与恢复](../.scratch/phase-1/issues/20-cache.md) | [缓存断网](../evidence/m4-offline-cached.png) · [未缓存详情](../evidence/m4-offline-detail.png) · [写入失败](../evidence/m4-offline-write-failed.png) · [恢复](../evidence/m4-offline-recovered.png) | iPhone 17 模拟器；实体 iPhone 断开组网提示留待 23 | 通过 |
+| [21 清理与备份恢复演练](../.scratch/phase-1/issues/21-restore.md) | [操作指南](BACKUP-RESTORE.md) · [演练报告](../evidence/m4-restore.txt) · [HTTP](../evidence/m4-http.txt) | Mac 隔离临时目录通过；Z2S 0.4.0 测试卷演练留待 23 | 通过（Z2S 复演留待 M5/23） |
+| [22 签名真机安装及原位升级](../.scratch/phase-1/issues/22-device.md) | [安装指南](DEVICE-INSTALL.md) · [Tailscale 手册](TAILSCALE-ACCESS.md) · [安装记录](../evidence/m4-device-install.txt) · [ARM64 双构建](../evidence/m4-device-build.txt) | Build 4 已装于 `ZhaSy`（iPhone 17 Pro, iOS 27.2.1），Z2S Tailscale HTTPS + 5G/Shadowrocket 共存实测通过；Build 5 原位覆盖留待 23 | 通过（Build 5 原位覆盖留待 M5/23） |
 
 **通过条件**　20～30 个独立有效源，真机与 NAS 证据齐全，弱网未误报成功，备份可恢复且升级不丢收藏。
 
-- [ ] 本批每张卡均已展示，适用的实机证据齐备，开发者已确认接口自动化结果。
-- [ ] 用户集中验收通过。
+- [x] 本批每张卡均已展示，适用的实机证据齐备，开发者已确认接口自动化结果。
+- [x] 用户集中验收通过。
 
 | 候选版本与日期 | 自动化报告位置 | 待修卡号和复验记录 | 用户结论 |
 | --- | --- | --- | --- |
-| 待填 | 待填 | — | 待验收 |
+| 0.4.0 (4) · 2026-12-26 | [HTTP](../evidence/m4-http.txt) · [试点](../evidence/m4-pilot.txt) · [24 源](../evidence/m4-catalog.txt) · [恢复](../evidence/m4-restore.txt) · [UI 复测](../evidence/m4-ui-retest.txt) · [真机构建](../evidence/m4-device-build.txt) · [真机安装与 5G](../evidence/m4-device-install.txt) | [审查与复验记录](M4.md) · [Tailscale 共存手册](TAILSCALE-ACCESS.md) · Z2S 0.4.0 24 源/恢复复验、Build 5 原位覆盖与断网提示留待 M5/23 | 通过 · 2026-12-26（Z2S 0.4.0 24 源/恢复复验与 Build 5 原位覆盖留待 M5/23） |
 
 ## M5 一期交付
 

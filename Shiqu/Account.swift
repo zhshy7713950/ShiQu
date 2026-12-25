@@ -10,7 +10,7 @@ struct Login: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 18) {
         Image(systemName: "sparkle").font(.largeTitle).foregroundStyle(.black).padding(12)
-          .background(.yellow, in: RoundedRectangle(cornerRadius: 18))
+          .background(Theme.brandYellow, in: RoundedRectangle(cornerRadius: 18))
         Text("登录拾趣").font(.largeTitle.bold())
         Text("连接你的阅读服务").foregroundStyle(.secondary)
         TextField("NAS 地址", text: $session.address).keyboardType(.URL)
@@ -26,8 +26,9 @@ struct Login: View {
         } label: {
           Text(busy ? "正在登录…" : "登录").bold().foregroundStyle(.black).frame(maxWidth: .infinity)
             .padding()
-            .background(.yellow, in: RoundedRectangle(cornerRadius: 16))
-        }.disabled(password.isEmpty || name.isEmpty)
+            .background(Theme.brandYellow, in: RoundedRectangle(cornerRadius: 16))
+            .opacity(password.isEmpty || name.isEmpty || busy ? 0.4 : 1.0)
+        }.disabled(password.isEmpty || name.isEmpty || busy)
         if !session.message.isEmpty { Text(session.message).foregroundStyle(.red) }
       }.textFieldStyle(.roundedBorder).autocorrectionDisabled().textInputAutocapitalization(.never)
         .disabled(busy).padding(28)
@@ -52,6 +53,13 @@ struct Account: View {
   @State private var status: ServiceStatus?
   @State private var failed = false
   @State private var statDestination: StatDestination?
+  @Environment(\.colorScheme) private var scheme
+
+  private var versionText: String {
+    let ver = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.4.0"
+    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "4"
+    return "拾趣 \(ver) (\(build))"
+  }
 
   func reload(_ remove: Int? = nil) async {
     do {
@@ -109,7 +117,7 @@ struct Account: View {
           }
         }
         .padding(.vertical, 6)
-        .listRowBackground(Color.yellow.opacity(0.3))
+        .listRowBackground(Theme.accountCardBackground(scheme))
       }
       Section("阅读与偏好") {
         NavigationLink {
@@ -192,6 +200,13 @@ struct Account: View {
       Section {
         Button("退出登录", role: .destructive) { Task { await session.logout() } }
           .accessibilityIdentifier("logout-button")
+      } footer: {
+        Text(versionText)
+          .font(.caption)
+          .foregroundStyle(.secondary)
+          .frame(maxWidth: .infinity, alignment: .center)
+          .padding(.top, 8)
+          .accessibilityIdentifier("app-version")
       }
     }
     .navigationDestination(item: $statDestination) { dest in

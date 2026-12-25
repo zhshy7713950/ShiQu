@@ -1,0 +1,40 @@
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS, id:dvtdevice-DVTiPhonePlaceholder-iphoneos:placeholder, name:Any iOS Device }
+{ platform:macOS, arch:arm64, variant:Designed for [iPad,iPhone], id:00008142-000C0866012BC01C, name:My Mac }
+{ platform:iOS Simulator, id:dvtdevice-DVTiOSDeviceSimulatorPlaceholder-iphonesimulator:placeholder, name:Any iOS Simulator Device }
+{ platform:iOS Simulator, arch:arm64, id:BC34DB2D-C090-470A-A041-EDDF6DC5614D, OS:27.3, name:iPad (A16) }
+{ platform:iOS Simulator, arch:arm64, id:73578954-1DF8-41C7-9EA2-F321C7AC3513, OS:27.3, name:iPad Air 11-inch (M4) }
+{ platform:iOS Simulator, arch:arm64, id:E2D53B8B-79A3-4CD9-AD2F-DBC93C7E0C4B, OS:27.3, name:iPad Air 13-inch (M4) }
+{ platform:iOS Simulator, arch:arm64, id:AEDEE1FB-BA2C-45A4-B0B9-BE018CD55A3A, OS:27.3, name:iPad Pro 11-inch (M5) }
+{ platform:iOS Simulator, arch:arm64, id:2F70F82D-0433-4CD3-A38D-6FE9751752EE, OS:27.3, name:iPad Pro 13-inch (M5) }
+{ platform:iOS Simulator, arch:arm64, id:FCA090DF-B69B-4001-9344-5CFC6E99DFC1, OS:27.3, name:iPad mini (A20 Pro) }
+{ platform:iOS Simulator, arch:arm64, id:56236763-272E-4BFD-815B-DF3F8DC23799, OS:27.3, name:iPhone 17 }
+{ platform:iOS Simulator, arch:arm64, id:3E0A9F25-D20A-428D-8257-F56485CD1952, OS:27.3, name:iPhone 17e }
+{ platform:iOS Simulator, arch:arm64, id:F22E1DA0-C0A1-4403-AF0C-F0A2E8B03D10, OS:27.3, name:iPhone 18 Pro }
+{ platform:iOS Simulator, arch:arm64, id:95C9D7B9-175F-4E74-954D-D1F284D7860F, OS:27.3, name:iPhone 18 Pro Max }
+{ platform:iOS Simulator, arch:arm64, id:910710D1-E90A-4457-A0F1-2F908A62653E, OS:27.3, name:iPhone Air }
+{ platform:iOS Simulator, arch:arm64, id:8854FB77-D43F-4AB1-A807-8DDFA8FA4C95, OS:27.3, name:iPhone Duo }
+{ platform:iOS Simulator, arch:arm64, id:6FEA3481-0739-42A5-8DCD-52C7B478BC86, OS:27.3, name:拾趣 M1 }
+{ platform:iOS, arch:arm64, id:<REDACTED>, name:ZhaSy }
+2026-12-25 22:55:29.688 xcodebuild[56347:12753070] [MT] IDESchemeActionsInvocationRecord: Device <DVTiPhonePlaceholder: 0xc2c38aa80 (Any iOS Device | undefined_arch)> is missing operatingSystemVersion, operatingSystemVersionWithBuildNumber.
+IPA_OK path=.build/ipa/Shiqu-0.4.0-b4-unsigned.ipa bundle=local.shiyue.Shiqu version=0.4.0 build=4 archs=arm64 mode=unsigned
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS, id:dvtdevice-DVTiPhonePlaceholder-iphoneos:placeholder, name:Any iOS Device }
+{ platform:macOS, arch:arm64, variant:Designed for [iPad,iPhone], id:00008142-000C0866012BC01C, name:My Mac }
+{ platform:iOS Simulator, id:dvtdevice-DVTiOSDeviceSimulatorPlaceholder-iphonesimulator:placeholder, name:Any iOS Simulator Device }
+{ platform:iOS Simulator, arch:arm64, id:BC34DB2D-C090-470A-A041-EDDF6DC5614D, OS:27.3, name:iPad (A16) }
+{ platform:iOS Simulator, arch:arm64, id:73578954-1DF8-41C7-9EA2-F321C7AC3513, OS:27.3, name:iPad Air 11-inch (M4) }
+{ platform:iOS Simulator, arch:arm64, id:E2D53B8B-79A3-4CD9-AD2F-DBC93C7E0C4B, OS:27.3, name:iPad Air 13-inch (M4) }
+{ platform:iOS Simulator, arch:arm64, id:AEDEE1FB-BA2C-45A4-B0B9-BE018CD55A3A, OS:27.3, name:iPad Pro 11-inch (M5) }
+{ platform:iOS Simulator, arch:arm64, id:2F70F82D-0433-4CD3-A38D-6FE9751752EE, OS:27.3, name:iPad Pro 13-inch (M5) }
+{ platform:iOS Simulator, arch:arm64, id:FCA090DF-B69B-4001-9344-5CFC6E99DFC1, OS:27.3, name:iPad mini (A20 Pro) }
+{ platform:iOS Simulator, arch:arm64, id:56236763-272E-4BFD-815B-DF3F8DC23799, OS:27.3, name:iPhone 17 }
+{ platform:iOS Simulator, arch:arm64, id:3E0A9F25-D20A-428D-8257-F56485CD1952, OS:27.3, name:iPhone 17e }
+{ platform:iOS Simulator, arch:arm64, id:F22E1DA0-C0A1-4403-AF0C-F0A2E8B03D10, OS:27.3, name:iPhone 18 Pro }
+{ platform:iOS Simulator, arch:arm64, id:95C9D7B9-175F-4E74-954D-D1F284D7860F, OS:27.3, name:iPhone 18 Pro Max }
+{ platform:iOS Simulator, arch:arm64, id:910710D1-E90A-4457-A0F1-2F908A62653E, OS:27.3, name:iPhone Air }
+{ platform:iOS Simulator, arch:arm64, id:8854FB77-D43F-4AB1-A807-8DDFA8FA4C95, OS:27.3, name:iPhone Duo }
+{ platform:iOS Simulator, arch:arm64, id:6FEA3481-0739-42A5-8DCD-52C7B478BC86, OS:27.3, name:拾趣 M1 }
+{ platform:iOS, arch:arm64, id:<REDACTED>, name:ZhaSy }
+2026-12-25 22:55:34.466 xcodebuild[56476:12753585] [MT] IDESchemeActionsInvocationRecord: Device <DVTiPhonePlaceholder: 0xa987a6940 (Any iOS Device | undefined_arch)> is missing operatingSystemVersion, operatingSystemVersionWithBuildNumber.
+IPA_OK path=.build/ipa/Shiqu-0.4.0-b5-unsigned.ipa bundle=local.shiyue.Shiqu version=0.4.0 build=5 archs=arm64 mode=unsigned

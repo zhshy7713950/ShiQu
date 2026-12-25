@@ -15,6 +15,9 @@ struct SavesView: View {
   @State private var renameTarget: FolderItem?
   @State private var renameText = ""
   @State private var deleteTarget: FolderItem?
+  @State private var pendingUnsaveBackup: (post: Post, index: Int, prevTotal: Int)?
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   private var selectedFolderName: String {
     guard let id = selectedFolderID else { return "全部收藏" }
@@ -34,6 +37,7 @@ struct SavesView: View {
       let resp: SavesResponse = try await reader.load(path)
       items = resp.items
       totalSaved = resp.total
+      pendingUnsaveBackup = nil
       store.ingest(resp.items)
       errorText = ""
     } catch let err as ServiceFailure {
@@ -190,6 +194,13 @@ struct SavesView: View {
       Task { await reload() }
     }
     .onChange(of: store.saveRollbackVersion) { _, _ in
+      if let backup = pendingUnsaveBackup {
+        if !items.contains(where: { $0.id == backup.post.id }) {
+          items.insert(backup.post, at: min(backup.index, items.count))
+        }
+        totalSaved = backup.prevTotal
+        pendingUnsaveBackup = nil
+      }
       Task { await reload() }
     }
     .alert("新建文件夹", isPresented: $showCreateFolder) {
@@ -238,7 +249,7 @@ struct SavesView: View {
         VStack(alignment: .leading, spacing: 6) {
           HStack(spacing: 6) {
             Image(systemName: id == nil ? "bookmark.fill" : "folder.fill")
-              .foregroundStyle(id == nil ? Color.orange : Color.brown)
+              .foregroundStyle(id == nil ? Color.orange : Theme.accentText(scheme))
             Text("\(count)").font(.caption).foregroundStyle(.secondary)
           }
           Text(name).font(.subheadline.bold()).foregroundStyle(.primary).lineLimit(1)
@@ -279,7 +290,7 @@ struct SavesView: View {
     )
     .overlay {
       if selected {
-        RoundedRectangle(cornerRadius: 16).stroke(Color.yellow, lineWidth: 2)
+        RoundedRectangle(cornerRadius: 16).stroke(Theme.brandYellow, lineWidth: 2)
       }
     }
   }
@@ -295,7 +306,7 @@ struct SavesView: View {
             Text(post.title)
               .font(.subheadline.bold())
               .foregroundStyle(.primary)
-              .lineLimit(2)
+              .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 3)
               .multilineTextAlignment(.leading)
             Text("\(post.source) · \(post.topic)")
               .font(.caption)
@@ -340,7 +351,10 @@ struct SavesView: View {
         .accessibilityIdentifier("move-post-\(post.id)")
 
         Button {
-          items.removeAll { $0.id == post.id }
+          if let idx = items.firstIndex(where: { $0.id == post.id }) {
+            pendingUnsaveBackup = (post: post, index: idx, prevTotal: totalSaved)
+            items.remove(at: idx)
+          }
           totalSaved = max(0, totalSaved - 1)
           store.setSaved(post.id, value: false)
         } label: {

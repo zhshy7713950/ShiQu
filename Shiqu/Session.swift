@@ -96,6 +96,9 @@ final class Session: ObservableObject {
     var fallback = ""
     var pref = "server"
     #if DEBUG && targetEnvironment(simulator)
+      if ProcessInfo.processInfo.environment["SHIQU_CLEAR_CACHE"] == "1" {
+        FeedCache.clearAll()
+      }
       if ProcessInfo.processInfo.environment["SHIQU_UI"] == "1" {
         fallback = "http://127.0.0.1:8766"
         pref = "testServer"
@@ -108,6 +111,31 @@ final class Session: ObservableObject {
     if let base = Self.endpoint(address), let token = Vault.read(base.absoluteString) {
       activate(base, token)
     }
+  }
+
+  static func describeNetworkError(_ error: Error) -> String {
+    if let failure = error as? ServiceFailure {
+      return failure.detail
+    }
+    if let urlError = error as? URLError {
+      switch urlError.code {
+      case .userAuthenticationRequired:
+        return "账号或密码错误"
+      case .notConnectedToInternet, .dataNotAllowed:
+        return "当前无网络连接"
+      case .cannotFindHost, .dnsLookupFailed:
+        return "无法解析服务地址，请检查私人组网"
+      case .cannotConnectToHost, .networkConnectionLost, .timedOut:
+        return "NAS 暂不可达，请检查家庭网络或组网"
+      case .serverCertificateUntrusted, .serverCertificateHasBadDate,
+        .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot,
+        .secureConnectionFailed:
+        return "HTTPS 证书校验失败"
+      default:
+        return "连接失败，请检查地址和服务"
+      }
+    }
+    return "NAS 暂不可达"
   }
 
   static func endpoint(_ address: String) -> URL? {
@@ -128,6 +156,7 @@ final class Session: ObservableObject {
   }
 
   func clear(_ reason: String) {
+    FeedCache.clearAll()
     guard let base = reader?.base else { return }
     reader = nil
     message = reason
@@ -149,13 +178,13 @@ final class Session: ObservableObject {
       ])
       let result: Result = try await Reader(base: base, token: nil).load(
         "/v1/login", method: "POST", body: payload)
+      FeedCache.clearAll()
       try Vault.save(result.token, server: base.absoluteString)
       UserDefaults.standard.set(base.absoluteString, forKey: key)
       message = ""
       activate(base, result.token)
     } catch {
-      message =
-        (error as? URLError)?.code == .userAuthenticationRequired ? "账号或密码错误" : "登录失败，请检查地址和服务"
+      message = Self.describeNetworkError(error)
     }
   }
 

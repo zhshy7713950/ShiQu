@@ -1,0 +1,16 @@
+IMPORT first={'added': 6, 'skipped': 0, 'total': 6} repeat={'added': 0, 'skipped': 6, 'total': 6} (idempotent OK)
+OK   小众软件 [动手做] | R1=+10 (0.29s) R2=+0 (0.18s) | https://www.appinn.com/feed/
+OK   Solidot [技术] | R1=+20 (0.29s) R2=+0 (0.28s) | https://www.solidot.org/index.rss
+OK   V2EX [社区] | R1=+7 (0.96s) R2=+0 (0.84s) | https://www.v2ex.com/api/topics/hot.json
+OK   NASA [太空] | R1=+10 (3.22s) R2=+0 (1.46s) | https://www.nasa.gov/news-release/feed/
+OK   The Verge [见闻] | R1=+10 (1.12s) R2=+0 (0.55s) | https://www.theverge.com/rss/index.xml
+OK   Hacker News [社区] | R1=+30 (1.60s) R2=+0 (1.09s) | https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=30
+DEDUP total_posts=87 distinct_canonical=87 non_empty_canonical=87
+SAMPLE 小众软件 | article/full | replies=None | HTTP 200 (130118B) | PVE 再曝虚拟机逃逸漏洞：虚拟机里的 root，可能接管整个宿主机 | https://www.appinn.com/proxmox-ve-security-vulnerabilities-2026-12/
+SAMPLE Solidot | article/full | replies=None | HTTP 200 (16635B) | 招商银行否认客户信息泄漏 | https://www.solidot.org/story?sid=86256
+SAMPLE V2EX | discussion/full | replies=273 | HTTP 200 (207844B) | 人一定要结婚吗？ | https://www.v2ex.com/t/1267444
+SAMPLE NASA | article/full | replies=None | HTTP 200 (275118B) | APOD: 2026 December 25 – Star Forming Region S106: The Celes | https://science.nasa.gov/image-article/apod-2026-december-25-star-forming-region-s106-the-celestial-snow-angel/
+SAMPLE The Verge | article/full | replies=None | HTTP 200 (433095B) | I tried Adam Mosseri’s $300 Negroni and unfortunately it’s v | https://www.theverge.com/tech/1060515/meta-instagram-adam-mosseri-negroni
+SAMPLE Hacker News | article/summary | replies=618 | HTTP 200 (144768B) | Open-source AI backers are organizing for a Washington fight | https://www.semafor.com/article/12/23/2026/open-source-ai-backers-are-organizing-for-a-washington-fight
+PAUSE_CHECK paused_id=2 other_id=3 HTTP 200 OK
+SUMMARY passed=6 failed=0 unique_domains=6

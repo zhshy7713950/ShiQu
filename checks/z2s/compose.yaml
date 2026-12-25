@@ -15,4 +15,6 @@ services:
       SHIQU_POLL_INTERVAL: "30"
       SHIQU_DATA_DIR: /shiqu/data
       PYTHONPATH: /shiqu/pkgs:/app
+      SHIQU_RETENTION_DAYS: "30"
+      SHIQU_MEDIA_CACHE_MAX_BYTES: "2147483648"
     command: ["sh", "/shiqu/start.sh"]

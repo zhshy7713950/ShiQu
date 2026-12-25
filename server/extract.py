@@ -84,6 +84,8 @@ MEDIA_NS = "{http://search.yahoo.com/mrss/}"
 DC_NS = "{http://purl.org/dc/elements/1.1/}"
 SLASH_NS = "{http://purl.org/rss/1.0/modules/slash/}"
 THR_NS = "{http://purl.org/syndication/thread/1.0}"
+RDF_NS = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}"
+RSS1_NS = "{http://purl.org/rss/1.0/}"
 
 
 def _parse_non_negative_int(value) -> int | None:
@@ -359,20 +361,147 @@ def parse_feed(
 ) -> list[dict]:
     if len(data) > LIMIT:
         raise ValueError("订阅内容超出大小限制")
-    stripped = data.lstrip()
-    if stripped.startswith((b"{", b"[")):
-        return _parse_hn_json(data, collected, source_name)
+    stripped = data.lstrip(b"\xef\xbb\xbf \t\r\n")
+    if stripped.startswith(b"{"):
+        return _parse_hn_json(stripped, collected, source_name)
+    if stripped.startswith(b"["):
+        return _parse_community_json_list(stripped, collected, source_name)
     try:
-        root = fromstring(data, forbid_dtd=True)
+        root = fromstring(stripped, forbid_dtd=True)
     except (ParseError, DefusedXmlException) as exc:
         raise ValueError("订阅 XML 格式无效") from exc
 
     tag = root.tag
     if tag == "rss" or root.find("channel") is not None:
         return _parse_rss(root, collected, source_name, base_url)
+    if tag == f"{RDF_NS}RDF" or root.find(f"{RSS1_NS}item") is not None:
+        return _parse_rss1(root, collected, source_name, base_url)
     if tag == f"{ATOM_NS}feed" or tag == "feed":
         return _parse_atom(root, collected, source_name, base_url)
-    raise ValueError("不支持的订阅格式（需要 RSS、Atom 或 HN JSON）")
+    raise ValueError("不支持的订阅格式（需要 RSS、Atom 或获准 JSON）")
+
+
+def _parse_community_json_list(data: bytes, collected: int, source_name: str) -> list[dict]:
+    try:
+        rows = json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise ValueError("社区 JSON 格式无效") from exc
+    if not isinstance(rows, list):
+        raise ValueError("不支持的 JSON 列表格式")
+    items: list[dict] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        title = html.unescape(str(row.get("title") or "").strip())
+        if not title:
+            continue
+        if "short_id" in row and "comments_url" in row:
+            guid = str(row.get("short_id") or "").strip()
+            discussion_url = _safe_http_url(str(row.get("comments_url") or "").strip())
+            ext_url = _safe_http_url(str(row.get("url") or "").strip())
+            if not guid or not discussion_url:
+                continue
+            if ext_url and canonicalize_url(ext_url) != canonicalize_url(discussion_url):
+                link, post_kind = ext_url, "article"
+            else:
+                link, post_kind = discussion_url, "discussion"
+            sub = row.get("submitter_user")
+            if isinstance(sub, dict):
+                author = str(sub.get("username") or source_name).strip() or source_name
+            else:
+                author = str(sub or source_name).strip() or source_name
+            body_html = str(row.get("description") or "")
+            items.append(
+                {
+                    "title": title,
+                    "link": link,
+                    "canonical_url": canonicalize_url(link),
+                    "guid": guid,
+                    "published": _parse_timestamp(row.get("created_at"), collected),
+                    "author": author,
+                    "summary_html": body_html,
+                    "full_html": body_html if _is_full_html(body_html) else "",
+                    "is_full": _is_full_html(body_html),
+                    "cover": None,
+                    "discussion_url": discussion_url,
+                    "post_kind": post_kind,
+                    "reply_count": _parse_non_negative_int(row.get("comment_count")),
+                    "score": _parse_non_negative_int(row.get("score")),
+                }
+            )
+        elif "id" in row and "url" in row and "replies" in row:
+            guid = str(row.get("id") or "").strip()
+            topic_url = _safe_http_url(str(row.get("url") or "").strip())
+            if not guid or not topic_url:
+                continue
+            member = row.get("member")
+            author = (
+                str(member.get("username") or source_name).strip()
+                if isinstance(member, dict)
+                else source_name
+            ) or source_name
+            body_html = str(row.get("content_rendered") or row.get("content") or "")
+            created = row.get("created")
+            published = (
+                int(created)
+                if isinstance(created, (int, float)) and not isinstance(created, bool)
+                else collected
+            )
+            items.append(
+                {
+                    "title": title,
+                    "link": topic_url,
+                    "canonical_url": canonicalize_url(topic_url),
+                    "guid": guid,
+                    "published": published,
+                    "author": author,
+                    "summary_html": body_html,
+                    "full_html": body_html if body_html.strip() else "",
+                    "is_full": bool(body_html.strip()),
+                    "cover": None,
+                    "discussion_url": topic_url,
+                    "post_kind": "discussion",
+                    "reply_count": _parse_non_negative_int(row.get("replies")),
+                    "score": None,
+                }
+            )
+    if rows and not items:
+        raise ValueError("不支持的 JSON 列表格式")
+    return items
+
+
+def _parse_rss1(root, collected: int, source_name: str, base_url: str) -> list[dict]:
+    items: list[dict] = []
+    for item in root.findall(f"{RSS1_NS}item"):
+        title = html.unescape((item.findtext(f"{RSS1_NS}title") or "").strip())
+        link = _safe_http_url((item.findtext(f"{RSS1_NS}link") or "").strip(), base_url)
+        if not title or not link:
+            continue
+        guid = (item.attrib.get(f"{RDF_NS}about") or "").strip() or link
+        published = _parse_timestamp(item.findtext(f"{DC_NS}date"), collected)
+        author = (item.findtext(f"{DC_NS}creator") or source_name).strip() or source_name
+        summary_html = item.findtext(f"{RSS1_NS}description") or ""
+        content_encoded = item.findtext(f"{CONTENT_NS}encoded") or ""
+        full_html = content_encoded or (summary_html if _is_full_html(summary_html) else "")
+        items.append(
+            {
+                "title": title,
+                "link": link,
+                "canonical_url": canonicalize_url(link),
+                "guid": guid,
+                "published": published,
+                "author": author,
+                "summary_html": summary_html,
+                "full_html": full_html,
+                "is_full": _is_full_html(full_html),
+                "cover": None,
+                "discussion_url": None,
+                "post_kind": "article",
+                "reply_count": None,
+                "score": None,
+            }
+        )
+    return items
 
 
 def _parse_hn_json(data: bytes, collected: int, source_name: str) -> list[dict]:

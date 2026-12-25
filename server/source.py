@@ -660,6 +660,50 @@ class SourceUpdate(BaseModel):
     enabled: bool | None = None
 
 
+class SourceCatalogImport(BaseModel):
+    sources: list[SourceCreate] = Field(min_length=1, max_length=100)
+
+
+def import_catalog(directory, entries: list[dict], now=time) -> dict:
+    """Validate an entire source catalog before inserting missing entries idempotently."""
+    validated: list[tuple[str, str, str, str, int, int]] = []
+    for raw in entries:
+        item = raw if isinstance(raw, SourceCreate) else SourceCreate.model_validate(raw)
+        try:
+            url = validate_public_url(item.url)
+        except FetchError as exc:
+            raise HTTPException(exc.status_code, exc.detail) from exc
+        canonical = canonicalize_url(url)
+        if not canonical:
+            raise HTTPException(400, f"订阅地址无效：{item.url}")
+        name = item.name.strip()
+        topic = item.topic.strip() or "未分类"
+        if not name:
+            raise HTTPException(400, "请输入来源名称")
+        validated.append((name, url, canonical, topic, item.interval_sec, int(item.allow_extract)))
+
+    ts = int(now())
+    added = 0
+    skipped = 0
+    with database(directory) as db:
+        db.execute("BEGIN IMMEDIATE")
+        for name, url, canonical, topic, interval_sec, allow_extract in validated:
+            exists = db.execute(
+                "SELECT 1 FROM sources WHERE canonical_url=? OR url=?", (canonical, url)
+            ).fetchone()
+            if exists:
+                skipped += 1
+                continue
+            db.execute(
+                """INSERT INTO sources(name, url, canonical_url, topic, interval_sec, allow_extract, enabled, next_due)
+                VALUES(?,?,?,?,?,?,1,?)""",
+                (name, url, canonical, topic, interval_sec, allow_extract, ts),
+            )
+            added += 1
+        total = db.execute("SELECT count(*) FROM sources").fetchone()[0]
+    return {"added": added, "skipped": skipped, "total": total}
+
+
 def register(routes, directory, fetch, now) -> Scheduler:
     scheduler = Scheduler(directory, fetch=fetch, now=now)
 
@@ -684,6 +728,10 @@ def register(routes, directory, fetch, now) -> Scheduler:
     def list_sources():
         with database(directory) as db:
             return [_source_dict(row) for row in db.execute("SELECT * FROM sources ORDER BY id ASC")]
+
+    @routes.post("/v1/sources/import")
+    def import_sources_route(payload: SourceCatalogImport):
+        return import_catalog(directory, payload.sources, now=now)
 
     @routes.post("/v1/sources")
     def create_source(payload: SourceCreate):

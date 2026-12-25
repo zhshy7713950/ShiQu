@@ -1,18 +1,39 @@
 import argparse
+import json
 import os
 from getpass import getpass
+from pathlib import Path
 
 import uvicorn
 
-from .app import create_app
+from . import maintenance
+from .app import VERSION, create_app
 from .auth import initialize
 from .net import safe_fetch
+from .source import import_catalog
+from .storage import migrate
 
 parser = argparse.ArgumentParser()
-parser.add_argument("command", choices=["init", "reset", "serve"])
+parser.add_argument(
+    "command", choices=["init", "reset", "serve", "import-sources", "cleanup", "backup", "restore"]
+)
 parser.add_argument("--demo", action="store_true")
 parser.add_argument("--nasa-ip", default=os.getenv("SHIQU_NASA_IP"))
 parser.add_argument("--hn-ip", default=os.getenv("SHIQU_HN_IP"))
+parser.add_argument("--file", default="catalog/sources.json")
+parser.add_argument("--output", default=None)
+parser.add_argument("--backup", default=None)
+parser.add_argument("--target-dir", default=None)
+parser.add_argument(
+    "--retention-days",
+    type=int,
+    default=int(os.getenv("SHIQU_RETENTION_DAYS", str(maintenance.DEFAULT_RETENTION_DAYS))),
+)
+parser.add_argument(
+    "--media-max-bytes",
+    type=int,
+    default=int(os.getenv("SHIQU_MEDIA_CACHE_MAX_BYTES", str(maintenance.DEFAULT_MEDIA_MAX_BYTES))),
+)
 parser.add_argument("--host", default=os.getenv("SHIQU_HOST", "127.0.0.1"))
 parser.add_argument("--port", type=int, default=int(os.getenv("SHIQU_PORT", "8765")))
 parser.add_argument("--data-dir", default=os.getenv("SHIQU_DATA_DIR"))
@@ -31,6 +52,12 @@ if options.command == "serve":
         overrides["www.nasa.gov"] = options.nasa_ip
     if options.hn_ip:
         overrides["hn.algolia.com"] = options.hn_ip
+    raw_overrides = os.getenv("SHIQU_IP_OVERRIDES", "")
+    for pair in raw_overrides.split(","):
+        if "=" in pair:
+            host, ip = pair.split("=", 1)
+            if host.strip() and ip.strip():
+                overrides[host.strip().lower()] = ip.strip()
     app = create_app(
         directory,
         demo=options.demo,
@@ -39,8 +66,39 @@ if options.command == "serve":
         ),
         background=True,
         poll_interval=options.poll_interval,
+        media_max_bytes=options.media_max_bytes,
     )
     uvicorn.run(app, host=options.host, port=options.port, access_log=False)
+elif options.command == "import-sources":
+    migrate(directory)
+    payload = json.loads(Path(options.file).read_text(encoding="utf-8"))
+    entries = payload["sources"] if isinstance(payload, dict) else payload
+    result = import_catalog(directory, entries)
+    print(json.dumps(result, ensure_ascii=False))
+elif options.command == "cleanup":
+    migrate(directory)
+    result = maintenance.cleanup(
+        directory,
+        retention_days=options.retention_days,
+        media_max_bytes=options.media_max_bytes,
+    )
+    print(json.dumps(result, ensure_ascii=False))
+elif options.command == "backup":
+    if not options.output:
+        raise SystemExit("请指定 --output <backup.tar.gz>")
+    try:
+        result = maintenance.backup_library(directory, options.output, version=VERSION)
+    except ValueError as error:
+        raise SystemExit(str(error))
+    print(json.dumps(result, ensure_ascii=False))
+elif options.command == "restore":
+    if not options.backup or not options.target_dir:
+        raise SystemExit("请指定 --backup <backup.tar.gz> --target-dir <空目录>")
+    try:
+        result = maintenance.restore_library(options.backup, options.target_dir)
+    except ValueError as error:
+        raise SystemExit(str(error))
+    print(json.dumps(result, ensure_ascii=False))
 else:
     name = input("账号：")
     password = getpass("密码（至少 12 位）：")

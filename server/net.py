@@ -8,6 +8,7 @@ import socket
 import ssl
 import threading
 import time
+import zlib
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit
 
@@ -164,6 +165,25 @@ def _read_bounded(response: http.client.HTTPResponse, max_bytes: int) -> bytes:
     return b"".join(chunks)
 
 
+def _decompress_body(body: bytes, encoding: str, max_bytes: int) -> bytes:
+    enc = (encoding or "").strip().lower()
+    if enc not in ("gzip", "x-gzip"):
+        return body
+    decompressor = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    try:
+        out = decompressor.decompress(body, max_bytes + 1)
+        if decompressor.unconsumed_tail or len(out) > max_bytes:
+            raise FetchError(502, "订阅响应超出大小限制")
+        rest = decompressor.flush(max_bytes + 1 - len(out))
+        if len(out) + len(rest) > max_bytes:
+            raise FetchError(502, "订阅响应超出大小限制")
+        return out + rest
+    except FetchError:
+        raise
+    except zlib.error as exc:
+        raise FetchError(502, "订阅响应解压失败") from exc
+
+
 def safe_fetch(
     url: str,
     *,
@@ -177,7 +197,7 @@ def safe_fetch(
     current = validate_public_url(url)
     deadline = time.monotonic() + timeout
     origin_host = (urlsplit(current).hostname or "").lower()
-    req_headers = {"User-Agent": "Shiqu/0.2 (+personal-reader)"}
+    req_headers = {"User-Agent": "Shiqu/0.4 (+personal-reader)"}
     if headers:
         req_headers.update(headers)
 
@@ -231,7 +251,11 @@ def safe_fetch(
                 continue
             if resp.status == 304:
                 return FetchResponse(304, current, resp_headers, b"")
-            body = _read_bounded(resp, max_bytes)
+            body = _decompress_body(
+                _read_bounded(resp, max_bytes),
+                resp_headers.get("content-encoding", ""),
+                max_bytes,
+            )
             return FetchResponse(resp.status, current, resp_headers, body)
         except FetchError:
             raise

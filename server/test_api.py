@@ -225,7 +225,7 @@ class Deployment(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             data = response.json()
             self.assertEqual(data["ok"], True)
-            self.assertEqual(data["version"], "0.3.0")
+            self.assertEqual(data["version"], "0.4.0")
             self.assertTrue(data["arch"])
             self.assertNotIn("account", data)
 
@@ -1166,6 +1166,297 @@ class RankingTests(unittest.TestCase):
                 self.assertEqual(hot_hidden, disc_hidden)
                 self.assertNotIn(4, hot_hidden)
                 self.assertNotIn(5, hot_hidden)
+
+
+class CatalogAndProtocolTests(unittest.TestCase):
+    def test_rss1_rdf_v2ex_and_lobsters_json_parsing(self):
+        import gzip
+        import json
+
+        from server.extract import parse_feed
+        from server.net import FetchError, _decompress_body
+
+        rdf_feed = (
+            b'<?xml version="1.0" encoding="UTF-8"?>'
+            b'<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"'
+            b' xmlns="http://purl.org/rss/1.0/"'
+            b' xmlns:dc="http://purl.org/dc/elements/1.1/">'
+            b'<channel><title>RDF Feed</title><link>https://rdf.example/</link></channel>'
+            b'<item rdf:about="https://rdf.example/1">'
+            b'<title>RDF Article</title>'
+            b'<link>https://rdf.example/1</link>'
+            b'<description><![CDATA[<p>RDF summary text.</p>]]></description>'
+            b'<dc:date>2026-12-25T10:00:00Z</dc:date>'
+            b'<dc:creator>rdf-author</dc:creator>'
+            b'</item></rdf:RDF>'
+        )
+        rdf_items = parse_feed(b"\xef\xbb\xbf  " + rdf_feed, 1000, "RDFSite", "https://rdf.example/rss")
+        self.assertEqual(len(rdf_items), 1)
+        self.assertEqual(rdf_items[0]["title"], "RDF Article")
+        self.assertEqual(rdf_items[0]["author"], "rdf-author")
+        self.assertEqual(rdf_items[0]["link"], "https://rdf.example/1")
+
+        v2ex_payload = json.dumps(
+            [
+                {
+                    "id": 99001,
+                    "title": "NAS 折腾记录",
+                    "url": "https://www.v2ex.com/t/99001",
+                    "replies": 18,
+                    "created": 1798112000,
+                    "content_rendered": "<p>分享我的轻量容器配置</p>",
+                    "member": {"username": "zhou"},
+                }
+            ]
+        ).encode("utf-8")
+        v2ex_items = parse_feed(v2ex_payload, 1000, "V2EX")
+        self.assertEqual(len(v2ex_items), 1)
+        self.assertEqual(v2ex_items[0]["post_kind"], "discussion")
+        self.assertEqual(v2ex_items[0]["reply_count"], 18)
+        self.assertEqual(v2ex_items[0]["author"], "zhou")
+        self.assertEqual(v2ex_items[0]["discussion_url"], "https://www.v2ex.com/t/99001")
+        self.assertIn("轻量容器配置", v2ex_items[0]["full_html"])
+
+        lobsters_payload = json.dumps(
+            [
+                {
+                    "short_id": "abc123",
+                    "title": "Minimal SQLite Tips",
+                    "url": "https://sqlite.example/tips?utm_source=lb",
+                    "comments_url": "https://lobste.rs/s/abc123/minimal_sqlite_tips",
+                    "comment_count": 24,
+                    "score": 55,
+                    "created_at": "2026-12-25T09:00:00Z",
+                    "submitter_user": {"username": "alice"},
+                },
+                {
+                    "short_id": "def456",
+                    "title": "What RSS reader do you use?",
+                    "url": "",
+                    "comments_url": "https://lobste.rs/s/def456/what_rss_reader",
+                    "comment_count": 12,
+                    "score": 9,
+                    "created_at": "2026-12-25T08:00:00Z",
+                    "submitter_user": "bob",
+                },
+            ]
+        ).encode("utf-8")
+        lb_items = parse_feed(lobsters_payload, 1000, "Lobsters")
+        self.assertEqual(len(lb_items), 2)
+        self.assertEqual(lb_items[0]["post_kind"], "article")
+        self.assertEqual(lb_items[0]["reply_count"], 24)
+        self.assertEqual(lb_items[0]["score"], 55)
+        self.assertEqual(lb_items[0]["author"], "alice")
+        self.assertEqual(lb_items[0]["discussion_url"], "https://lobste.rs/s/abc123/minimal_sqlite_tips")
+        self.assertEqual(lb_items[1]["post_kind"], "discussion")
+        self.assertEqual(lb_items[1]["link"], "https://lobste.rs/s/def456/what_rss_reader")
+        self.assertEqual(lb_items[1]["author"], "bob")
+
+        # gzip decompression respects max_bytes (blocks gzip bombs)
+        raw = b"<rss>" + (b"a" * 2000) + b"</rss>"
+        compressed = gzip.compress(raw)
+        self.assertEqual(_decompress_body(compressed, "gzip", 5000), raw)
+        with self.assertRaises(FetchError) as ctx:
+            _decompress_body(compressed, "gzip", 500)
+        self.assertEqual(ctx.exception.status_code, 502)
+
+    def test_catalog_import_idempotent_rejects_private_and_keeps_paused_state(self):
+        from server.net import FetchResponse
+        from server.storage import database
+
+        clock = [5000.0]
+        feeds = {
+            f"https://src{i}.example/rss": _rss(
+                f"<item><title>Story {i}</title><guid>g{i}</guid>"
+                f"<link>https://src{i}.example/p/{i}</link><description>Item {i}</description></item>"
+            )
+            for i in range(1, 6)
+        }
+
+        def fake_fetch(url, **_kwargs):
+            return FetchResponse(200, url, {}, feeds[url])
+
+        batch = {
+            "sources": [
+                {"name": f"Src{i}", "url": f"https://src{i}.example/rss", "topic": "技术", "interval_sec": 1800}
+                for i in range(1, 6)
+            ]
+        }
+
+        with TemporaryDirectory() as directory:
+            app = create_app(directory, now=lambda: clock[0], fetch=fake_fetch)
+            initialize(directory, "tester", PASSWORD)
+            with database(directory) as db:
+                db.execute("DELETE FROM sources")
+            with TestClient(app) as client:
+                self.assertEqual(client.post("/v1/sources/import", json=batch).status_code, 401)
+                login(client)
+
+                # Reject entire batch when any URL points to loopback/private host
+                bad_batch = {
+                    "sources": batch["sources"][:2]
+                    + [{"name": "BadLocal", "url": "http://127.0.0.1/rss", "topic": "技术"}]
+                }
+                self.assertEqual(client.post("/v1/sources/import", json=bad_batch).status_code, 400)
+                self.assertEqual(client.get("/v1/sources").json(), [])
+
+                # Initial import adds all 5
+                first = client.post("/v1/sources/import", json=batch)
+                self.assertEqual(first.status_code, 200)
+                self.assertEqual(first.json(), {"added": 5, "skipped": 0, "total": 5})
+
+                # Pause source 1, re-import same batch (plus a tracking-param duplicate) -> idempotent, keeps paused state
+                sources = client.get("/v1/sources").json()
+                s1_id = next(s["id"] for s in sources if s["name"] == "Src1")
+                client.patch(f"/v1/sources/{s1_id}", json={"enabled": False})
+                dup_batch = {
+                    "sources": batch["sources"]
+                    + [{"name": "Src2Dup", "url": "http://www.src2.example/rss?utm_source=test", "topic": "技术"}]
+                }
+                second = client.post("/v1/sources/import", json=dup_batch)
+                self.assertEqual(second.status_code, 200)
+                self.assertEqual(second.json(), {"added": 0, "skipped": 6, "total": 5})
+
+                s1_after = next(s for s in client.get("/v1/sources").json() if s["id"] == s1_id)
+                self.assertFalse(s1_after["enabled"])
+
+                # Scheduler refreshes the remaining 4 enabled sources while skipping paused Src1
+                app.state.scheduler.tick()
+                titles = {p["title"] for p in client.get("/v1/posts").json()["items"]}
+                self.assertEqual(titles, {"Story 2", "Story 3", "Story 4", "Story 5"})
+
+
+class MaintenanceAndRestoreTests(unittest.TestCase):
+    def test_retention_cleanup_prunes_old_ordinary_posts_preserves_saves_and_caps_media(self):
+        from server import maintenance
+        from server.net import FetchResponse
+        from server.storage import database
+
+        now_ts = [1_800_000_000.0]
+        old_ts = int(now_ts[0]) - 35 * 86400
+        fresh_ts = int(now_ts[0]) - 5 * 86400
+        img_saved = b"S" * 400
+        img_old = b"O" * 400
+        img_new = b"N" * 400
+        media_map = {
+            "https://img.example/saved.png": img_saved,
+            "https://img.example/old.png": img_old,
+            "https://img.example/new.png": img_new,
+        }
+
+        def fake_fetch(url, **_kwargs):
+            return FetchResponse(200, url, {"content-type": "image/png"}, media_map[url])
+
+        with TemporaryDirectory() as directory:
+            app = create_app(
+                directory,
+                now=lambda: now_ts[0],
+                fetch=fake_fetch,
+                media_max_bytes=900,
+            )
+            initialize(directory, "tester", PASSWORD)
+            with database(directory) as db:
+                db.execute("DELETE FROM sources")
+                db.executemany(
+                    """INSERT INTO posts(id, title, body, author, source, topic, published, collected, image, blocks, content_kind)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                    [
+                        (1, "Old Ordinary", "old", "a", "RemovedSrc", "技术", old_ts, old_ts, "https://img.example/old.png", "[]", "summary"),
+                        (2, "Old Saved", "saved body", "a", "RemovedSrc", "技术", old_ts, old_ts, "https://img.example/saved.png", '[{"type":"paragraph","text":"保留全文"}]', "full"),
+                        (3, "Fresh Story", "fresh", "a", "LiveSrc", "见闻", fresh_ts, fresh_ts, "https://img.example/new.png", "[]", "summary"),
+                    ],
+                )
+                db.executemany(
+                    "INSERT INTO entries(source, guid, post, source_name) VALUES(?,?,?,?)",
+                    [("RemovedSrc", "g1", 1, "RemovedSrc"), ("RemovedSrc", "g2", 2, "RemovedSrc"), ("LiveSrc", "g3", 3, "LiveSrc")],
+                )
+                db.execute("INSERT INTO saves(post_id, saved_at) VALUES(2, ?)", (old_ts,))
+                db.execute("INSERT INTO read_history(post_id, read_at) VALUES(1, ?)", (old_ts,))
+                db.execute("INSERT INTO likes(post_id, liked_at) VALUES(1, ?)", (old_ts,))
+
+            with TestClient(app) as client:
+                login(client)
+                # Fetch saved image first, then old image, then fresh image (exceeds 900B cap)
+                self.assertEqual(client.get("/v1/posts/2/media/cover").status_code, 200)
+                now_ts[0] += 10
+                self.assertEqual(client.get("/v1/posts/1/media/cover").status_code, 200)
+                now_ts[0] += 10
+                self.assertEqual(client.get("/v1/posts/3/media/cover").status_code, 200)
+
+                report = maintenance.cleanup(
+                    directory, now=lambda: now_ts[0], retention_days=30, media_max_bytes=900
+                )
+                self.assertEqual(report["posts_deleted"], 1)
+                self.assertEqual(report["entries_deleted"], 1)
+                self.assertEqual(report["posts_remaining"], 2)
+                self.assertEqual(report["saves_remaining"], 1)
+                self.assertLessEqual(report["media_bytes"], 900)
+
+                # Verify orphan personal rows are cascaded on cleanup
+                self.assertEqual(client.get("/v1/history").json(), [])
+                self.assertEqual(client.get("/v1/likes").json(), [])
+                # Old ordinary post gone, saved post & full blocks survive even after source removal
+                self.assertEqual(client.get("/v1/posts/1").status_code, 404)
+                saved_detail = client.get("/v1/posts/2")
+                self.assertEqual(saved_detail.status_code, 200)
+                self.assertEqual(saved_detail.json()["blocks"][0]["text"], "保留全文")
+                self.assertEqual([p["id"] for p in client.get("/v1/saves").json()["items"]], [2])
+                # Saved post cover image stayed cached even though it was accessed earliest
+                self.assertIsNotNone(
+                    maintenance.get_cached_media(directory, "https://img.example/saved.png", now=lambda: now_ts[0])
+                )
+
+    def test_consistent_backup_restore_to_isolated_dir_and_reject_corrupt_or_existing(self):
+        from pathlib import Path
+        from server import maintenance
+
+        with TemporaryDirectory() as src_dir, TemporaryDirectory() as out_dir, TemporaryDirectory() as dst_dir:
+            app = create_app(src_dir, demo=True)
+            initialize(src_dir, "tester", PASSWORD)
+            with TestClient(app) as client:
+                login(client)
+                token = client.headers["Authorization"]
+                folder_id = client.post("/v1/folders", json={"name": "精选"}).json()["id"]
+                client.put("/v1/posts/25/state", json={"read": True, "liked": True, "saved": True, "folder_id": folder_id})
+                client.put("/v1/preferences/topic", json={"topic": "家庭实验室", "hidden": True})
+                src_count = len(client.get("/v1/sources").json())
+
+            backup_file = Path(out_dir) / "shiqu-backup.tar.gz"
+            manifest = maintenance.backup_library(src_dir, backup_file)
+            self.assertEqual(manifest["counts"]["saves"], 1)
+            self.assertEqual(manifest["counts"]["folders"], 1)
+            self.assertEqual(manifest["counts"]["read_history"], 1)
+            self.assertEqual(manifest["counts"]["likes"], 1)
+            self.assertEqual(manifest["counts"]["sources"], src_count)
+
+            # Corrupt backup rejected safely without creating target DB
+            bad_file = Path(out_dir) / "corrupt.tar.gz"
+            bad_file.write_bytes(b"not-a-valid-tar-archive")
+            with self.assertRaises(ValueError):
+                maintenance.restore_library(bad_file, Path(dst_dir) / "bad_target")
+            self.assertFalse((Path(dst_dir) / "bad_target" / "reader.sqlite").exists())
+
+            # Existing volume rejected safely without overwriting
+            with self.assertRaises(ValueError):
+                maintenance.restore_library(backup_file, src_dir)
+
+            # Isolated empty directory restores cleanly and preserves everything
+            restored_dir = Path(dst_dir) / "isolated"
+            result = maintenance.restore_library(backup_file, restored_dir)
+            self.assertEqual(result["counts"]["saves"], 1)
+            with TestClient(create_app(restored_dir)) as restored_client:
+                login(restored_client)
+                self.assertEqual(restored_client.get("/v1/stats").json(), {"read": 1, "saved": 1, "liked": 1})
+                self.assertEqual([p["id"] for p in restored_client.get("/v1/saves").json()["items"]], [25])
+                self.assertEqual(restored_client.get("/v1/folders").json()[0]["name"], "精选")
+                self.assertEqual(restored_client.get("/v1/preferences").json()["hidden_topics"], ["家庭实验室"])
+                self.assertEqual(len(restored_client.get("/v1/sources").json()), src_count)
+            # Original service volume remains intact
+            with TestClient(create_app(src_dir)) as orig_client:
+                orig_client.headers["Authorization"] = token
+                self.assertEqual(orig_client.get("/v1/stats").json(), {"read": 1, "saved": 1, "liked": 1})
+
+
 
 
 

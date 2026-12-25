@@ -29,6 +29,8 @@ struct SourcesView: View {
   @State private var editing: SourceItem?
   @State private var showAdd = false
   @State private var confirmDelete: SourceItem?
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   func reload() async {
     do {
@@ -105,8 +107,9 @@ struct SourcesView: View {
           HStack {
             Text(item.name).font(.headline)
             Text("# \(item.topic)").font(.caption2.bold())
+              .foregroundStyle(Theme.tagForeground(scheme))
               .padding(.horizontal, 8).padding(.vertical, 3)
-              .background(.yellow.opacity(0.25), in: Capsule())
+              .background(Theme.tagBackground(scheme), in: Capsule())
             Spacer()
             Text(!item.enabled ? "已暂停" : (item.failures > 0 ? "异常" : "正常"))
               .font(.caption.bold())
@@ -125,19 +128,39 @@ struct SourcesView: View {
           if !item.last_error.isEmpty {
             Text(item.last_error).font(.caption).foregroundStyle(.red)
           }
-          HStack(spacing: 16) {
-            Button("刷新") { Task { await refresh(item) } }
-              .disabled(!item.enabled || busyID == item.id)
-            Button(item.enabled ? "暂停" : "恢复") { Task { await toggle(item) } }
-              .disabled(busyID == item.id)
-            Button("编辑") { editing = item }
-            Spacer()
-            Button("移除", role: .destructive) { confirmDelete = item }
-              .disabled(busyID == item.id)
+          if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) {
+              HStack(spacing: 16) {
+                Button("刷新") { Task { await refresh(item) } }
+                  .disabled(!item.enabled || busyID == item.id)
+                Button(item.enabled ? "暂停" : "恢复") { Task { await toggle(item) } }
+                  .disabled(busyID == item.id)
+              }
+              HStack(spacing: 16) {
+                Button("编辑") { editing = item }
+                Spacer()
+                Button("移除", role: .destructive) { confirmDelete = item }
+                  .disabled(busyID == item.id)
+              }
+            }
+            .font(.subheadline)
+            .buttonStyle(.borderless)
+            .padding(.top, 4)
+          } else {
+            HStack(spacing: 16) {
+              Button("刷新") { Task { await refresh(item) } }
+                .disabled(!item.enabled || busyID == item.id)
+              Button(item.enabled ? "暂停" : "恢复") { Task { await toggle(item) } }
+                .disabled(busyID == item.id)
+              Button("编辑") { editing = item }
+              Spacer()
+              Button("移除", role: .destructive) { confirmDelete = item }
+                .disabled(busyID == item.id)
+            }
+            .font(.subheadline)
+            .buttonStyle(.borderless)
+            .padding(.top, 4)
           }
-          .font(.subheadline)
-          .buttonStyle(.borderless)
-          .padding(.top, 4)
         }
         .padding(.vertical, 4)
         .accessibilityIdentifier("source-\(item.id)")

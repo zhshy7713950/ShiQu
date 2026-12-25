@@ -87,6 +87,17 @@ def fixture(directory):
 
     fail = False
     fail_state = False
+    offline = False
+
+    @app.post("/fixture/offline")
+    def set_offline():
+        nonlocal offline
+        offline = True
+
+    @app.post("/fixture/online")
+    def set_online():
+        nonlocal offline
+        offline = False
 
     @app.post("/fixture/schedule-push")
     def schedule_push():
@@ -102,8 +113,8 @@ def fixture(directory):
     def reset():
         from server.samples import seed
 
-        nonlocal broken, fail, fail_state, scheduled_new
-        broken = fail = fail_state = scheduled_new = False
+        nonlocal broken, fail, fail_state, scheduled_new, offline
+        broken = fail = fail_state = scheduled_new = offline = False
         with database(directory) as db:
             db.execute("DELETE FROM read_history")
             db.execute("DELETE FROM likes")
@@ -302,7 +313,13 @@ def fixture(directory):
 
     @app.middleware("http")
     async def fault(request, call_next):
-        nonlocal fail, fail_state
+        nonlocal fail, fail_state, offline
+        if offline and request.url.path.startswith("/v1/"):
+            return Response(
+                content=json.dumps({"detail": "NAS 暂不可达"}, ensure_ascii=False),
+                status_code=503,
+                media_type="application/json",
+            )
         if fail and "cursor" in request.query_params:
             fail = False
             return Response(status_code=503)

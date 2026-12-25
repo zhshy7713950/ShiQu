@@ -19,6 +19,7 @@ struct SearchView: View {
   @State private var results: [Post] = []
   @State private var searching = false
   @State private var failed = false
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   private func performSearch(_ text: String) async {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -118,7 +119,7 @@ struct SearchView: View {
                     Text(post.title)
                       .font(.subheadline.bold())
                       .foregroundStyle(.primary)
-                      .lineLimit(2)
+                      .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 3)
                       .multilineTextAlignment(.leading)
                     Text("\(post.source) · #\(post.topic)")
                       .font(.caption)

@@ -11,6 +11,8 @@ struct DiscoverView: View {
   @State private var hotSnapshot: Int?
   @State private var loadingHot = false
   @State private var hotError = false
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   private var visibleChannels: [ChannelItem] {
     store.channels.filter { !$0.hidden }
@@ -87,7 +89,10 @@ struct DiscoverView: View {
               .padding(.vertical, 12)
             } else {
               LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4),
+                columns: Array(
+                  repeating: GridItem(.flexible(), spacing: 8),
+                  count: dynamicTypeSize.isAccessibilitySize ? 2 : 4
+                ),
                 spacing: 14
               ) {
                 ForEach(visibleChannels) { channel in
@@ -97,16 +102,17 @@ struct DiscoverView: View {
                     VStack(spacing: 7) {
                       Image(systemName: TopicStyle.symbol(for: channel.topic))
                         .font(.title3)
-                        .foregroundStyle(TopicStyle.tint(for: channel.topic))
+                        .foregroundStyle(TopicStyle.tint(for: channel.topic, scheme: scheme))
                         .frame(width: 44, height: 44)
                         .background(
-                          TopicStyle.background(for: channel.topic),
+                          TopicStyle.background(for: channel.topic, scheme: scheme),
                           in: RoundedRectangle(cornerRadius: 15)
                         )
                       Text(channel.topic)
                         .font(.caption)
                         .foregroundStyle(.primary)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
                     }
                   }
                   .buttonStyle(.plain)
@@ -179,7 +185,7 @@ struct DiscoverView: View {
                       Text(post.title)
                         .font(.subheadline.bold())
                         .foregroundStyle(.primary)
-                        .lineLimit(2)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 3)
                         .multilineTextAlignment(.leading)
                       HStack(spacing: 4) {
                         Text(post.source)
@@ -235,17 +241,19 @@ struct DiscoverView: View {
               .foregroundStyle(.black)
               .padding(.horizontal, 14)
               .padding(.vertical, 9)
-              .background(.yellow, in: Capsule())
+              .background(Theme.brandYellow, in: Capsule())
               .padding(.top, 8)
           }
           Spacer()
-          Image(systemName: "paperplane.circle.fill")
-            .font(.system(size: 64))
-            .foregroundStyle(Color(red: 0.06, green: 0.18, blue: 0.29).opacity(0.22))
+          if !dynamicTypeSize.isAccessibilitySize {
+            Image(systemName: "paperplane.circle.fill")
+              .font(.system(size: 64))
+              .foregroundStyle(Theme.bannerForeground(scheme).opacity(0.22))
+          }
         }
-        .foregroundStyle(Color(red: 0.06, green: 0.18, blue: 0.29))
+        .foregroundStyle(Theme.bannerForeground(scheme))
         .padding(20)
-        .background(Color(red: 0.80, green: 0.92, blue: 0.98), in: RoundedRectangle(cornerRadius: 20))
+        .background(Theme.bannerBackground(scheme), in: RoundedRectangle(cornerRadius: 20))
       }
       .buttonStyle(.plain)
       .accessibilityIdentifier("discover-banner")
@@ -263,14 +271,14 @@ struct DiscoverView: View {
           .foregroundStyle(.black)
           .padding(.horizontal, 14)
           .padding(.vertical, 9)
-          .background(.yellow, in: Capsule())
+          .background(Theme.brandYellow, in: Capsule())
           .padding(.top, 6)
         }
         Spacer()
       }
-      .foregroundStyle(Color(red: 0.06, green: 0.18, blue: 0.29))
+      .foregroundStyle(Theme.bannerForeground(scheme))
       .padding(20)
-      .background(Color(red: 0.80, green: 0.92, blue: 0.98), in: RoundedRectangle(cornerRadius: 20))
+      .background(Theme.bannerBackground(scheme), in: RoundedRectangle(cornerRadius: 20))
     }
   }
 }

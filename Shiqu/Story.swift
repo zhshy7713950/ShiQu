@@ -108,6 +108,8 @@ struct Card: View {
   let reader: Reader
   @ObservedObject var store: LibraryStore
   let post: Post
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   var body: some View {
     let liked = store.isLiked(post)
@@ -117,11 +119,22 @@ struct Card: View {
         Detail(reader: reader, store: store, id: post.id)
       } label: {
         VStack(alignment: .leading, spacing: 12) {
-          HStack {
-            Byline(post: post)
-            Text("# " + post.topic).font(.caption.bold()).foregroundStyle(Color.brown)
-              .padding(.horizontal, 10).padding(.vertical, 6).background(
-                .yellow.opacity(0.2), in: Capsule())
+          if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 6) {
+              Byline(post: post)
+              Text("# " + post.topic).font(.caption.bold())
+                .foregroundStyle(Theme.tagForeground(scheme))
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Theme.tagBackground(scheme), in: Capsule())
+            }
+          } else {
+            HStack {
+              Byline(post: post)
+              Text("# " + post.topic).font(.caption.bold())
+                .foregroundStyle(Theme.tagForeground(scheme))
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Theme.tagBackground(scheme), in: Capsule())
+            }
           }
           let fallback = String(post.body.prefix(while: { !$0.isNewline }))
           let preview = post.excerpt.flatMap { $0.isEmpty ? nil : $0 } ?? fallback
@@ -198,6 +211,7 @@ struct Detail: View {
   let id: Int
   @State private var story: Post?
   @State private var failed = false
+  @State private var failureReason = ""
   @State private var markedRead = false
   @State private var openedURL: PresentedURL?
   @Environment(\.colorScheme) private var scheme
@@ -206,6 +220,7 @@ struct Detail: View {
 
   func fetch() async {
     failed = false
+    failureReason = ""
     do {
       let loaded: Post = try await reader.load("/v1/posts/\(id)")
       story = loaded
@@ -216,6 +231,7 @@ struct Detail: View {
       }
     } catch {
       failed = true
+      failureReason = Session.describeNetworkError(error)
     }
   }
 
@@ -245,7 +261,7 @@ struct Detail: View {
 
   var body: some View {
     ZStack(alignment: .topLeading) {
-      (scheme == .dark ? Color.black : Color(red: 0.98, green: 0.97, blue: 0.94)).ignoresSafeArea()
+      Theme.readerPaper(scheme).ignoresSafeArea()
       ScrollView {
         if let post = story {
           if post.image == nil {
@@ -257,37 +273,34 @@ struct Detail: View {
           VStack(alignment: .leading, spacing: 20) {
             let kicker = post.post_kind == "discussion" ? "DISCUSSION" : (post.image == nil ? "READING" : "STORY")
             Text("━━   \(post.topic)   /   \(kicker)")
-              .font(.footnote.bold()).foregroundStyle(.brown)
+              .font(.footnote.bold()).foregroundStyle(Theme.accentText(scheme))
             Text(post.title).font(.system(.title, design: .serif, weight: .bold)).lineSpacing(6)
             Byline(post: post)
             let articleURL = isHTTP(post.link)
             let discussionURL = isHTTP(post.discussion_url)
             if articleURL != nil || discussionURL != nil {
               VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 12) {
-                  Text(summaryLabel(post)).font(.subheadline).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("content-status")
-                  Spacer()
+                Text(summaryLabel(post)).font(.subheadline).foregroundStyle(.secondary)
+                  .accessibilityIdentifier("content-status")
+                HStack(spacing: 16) {
                   if post.post_kind != "discussion", let url = articleURL {
                     Button("查看原文") { openInApp(url.absoluteString) }
                       .fontWeight(.bold)
-                      .foregroundStyle(.blue)
+                      .foregroundStyle(scheme == .dark ? Color.cyan : Color.blue)
                       .accessibilityIdentifier("open-original")
                   }
                   if let dURL = discussionURL {
                     Button("查看原讨论") { openInApp(dURL.absoluteString) }
                       .fontWeight(.bold)
-                      .foregroundStyle(.brown)
+                      .foregroundStyle(Theme.accentText(scheme))
                       .accessibilityIdentifier("open-discussion")
                   }
+                  Spacer()
                 }
                 if let ext = (post.post_kind == "discussion" ? discussionURL : articleURL) ?? discussionURL ?? articleURL {
-                  HStack {
-                    Spacer()
-                    Button("在外部浏览器打开") { openExternalURL(ext) }
-                      .font(.caption)
-                      .foregroundStyle(.secondary)
-                  }
+                  Button("在外部浏览器打开") { openExternalURL(ext) }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
               }
             }
@@ -302,7 +315,7 @@ struct Detail: View {
                       .padding(.top, 6)
                   case "list_item":
                     HStack(alignment: .top, spacing: 8) {
-                      Text("•").foregroundStyle(.brown)
+                      Text("•").foregroundStyle(Theme.accentText(scheme))
                       Text(block.text ?? "")
                         .font(.system(.body, design: .serif))
                         .lineSpacing(8)
@@ -335,7 +348,7 @@ struct Detail: View {
                   } label: {
                     HStack {
                       Image(systemName: entry.kind == "discussion" ? "bubble.left.and.bubble.right" : "link")
-                        .foregroundStyle(.brown)
+                        .foregroundStyle(Theme.accentText(scheme))
                       Text(entry.kind == "discussion" ? "\(entry.source) · 原讨论" : "\(entry.source) · 收录")
                         .foregroundStyle(.primary)
                       if let rc = entry.reply_count {
@@ -345,15 +358,30 @@ struct Detail: View {
                       Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                     }
                     .padding(12)
-                    .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
+                    .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
                   }
                   .accessibilityIdentifier("discussion-\(entry.source)")
                 }
               }
             }
-          }.padding(24)
+          }
+          .padding(24)
+          .padding(.bottom, 20)
         } else if failed {
-          Button("详情加载失败，重试") { Task { await fetch() } }.padding(80)
+          VStack(spacing: 12) {
+            Image(systemName: "wifi.exclamationmark").font(.largeTitle).foregroundStyle(.secondary)
+            Text("暂无法加载正文").font(.headline)
+            Text("未缓存或 \(failureReason)").font(.footnote).foregroundStyle(.secondary)
+              .multilineTextAlignment(.center)
+            Button("重试") { Task { await fetch() } }
+              .buttonStyle(.borderedProminent)
+              .tint(Theme.brandYellow)
+              .foregroundStyle(.black)
+              .accessibilityIdentifier("detail-retry")
+          }
+          .frame(maxWidth: .infinity)
+          .padding(48)
+          .padding(.top, 60)
         } else {
           ProgressView().padding(80)
         }
@@ -361,7 +389,8 @@ struct Detail: View {
       Button {
         dismiss()
       } label: {
-        Image(systemName: "chevron.left").font(.headline).frame(width: 44, height: 44)
+        Image(systemName: "chevron.left").font(.headline).foregroundStyle(.primary)
+          .frame(width: 44, height: 44)
           .background(.regularMaterial, in: Circle())
       }.accessibilityLabel("返回").padding(16)
     }
@@ -372,17 +401,19 @@ struct Detail: View {
         VStack(spacing: 0) {
           StateErrorBar(store: store)
           Divider()
-          HStack {
+          HStack(spacing: 12) {
             Button {
-              Task { await store.setLiked(post.id, value: !liked) }
+              store.setLiked(post.id, value: !liked)
             } label: {
               Label(liked ? "已喜欢" : "喜欢", systemImage: liked ? "heart.fill" : "heart")
                 .foregroundStyle(liked ? Color.red : Color.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .frame(minHeight: 44)
             }
             .accessibilityIdentifier("detail-like")
 
-            Spacer()
+            Spacer(minLength: 4)
 
             if let replies = post.reply_count {
               if let dURL = isHTTP(post.discussion_url) {
@@ -391,28 +422,34 @@ struct Detail: View {
                 } label: {
                   Label("\(replies) 条讨论", systemImage: "bubble.left")
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .frame(minHeight: 44)
                 }
               } else {
                 Label("\(replies) 条讨论", systemImage: "bubble.left")
                   .foregroundStyle(.secondary)
                   .font(.subheadline)
+                  .lineLimit(1)
+                  .minimumScaleFactor(0.75)
               }
             }
 
-            Spacer()
+            Spacer(minLength: 4)
 
             Button {
-              Task { await store.setSaved(post.id, value: !saved) }
+              store.setSaved(post.id, value: !saved)
             } label: {
               Label(saved ? "已收藏" : "收藏文章", systemImage: saved ? "bookmark.fill" : "bookmark")
                 .foregroundStyle(saved ? Color.orange : Color.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .frame(minHeight: 44)
             }
             .accessibilityIdentifier("detail-save")
           }
           .font(.subheadline.weight(.medium))
-          .padding(.horizontal, 28)
+          .padding(.horizontal, 24)
           .padding(.vertical, 6)
         }
         .background(.regularMaterial)

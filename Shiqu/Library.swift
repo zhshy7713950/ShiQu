@@ -72,18 +72,31 @@ enum TopicStyle {
     }
   }
 
-  static func tint(for topic: String) -> Color {
+  static func tint(for topic: String, scheme: ColorScheme = .light) -> Color {
     switch topic {
-    case "在路上", "旅行": return Color(red: 0.16, green: 0.48, blue: 0.67)
-    case "动手做", "工具": return Color(red: 0.78, green: 0.41, blue: 0.15)
-    case "家庭实验室", "太空": return Color(red: 0.13, green: 0.51, blue: 0.42)
-    case "技术", "科技", "社区": return Color(red: 0.42, green: 0.35, blue: 0.76)
-    default: return Color.brown
+    case "在路上", "旅行":
+      return scheme == .dark
+        ? Color(red: 0.45, green: 0.76, blue: 0.96)
+        : Color(red: 0.16, green: 0.48, blue: 0.67)
+    case "动手做", "工具":
+      return scheme == .dark
+        ? Color(red: 0.98, green: 0.66, blue: 0.36)
+        : Color(red: 0.78, green: 0.41, blue: 0.15)
+    case "家庭实验室", "太空", "科学":
+      return scheme == .dark
+        ? Color(red: 0.38, green: 0.82, blue: 0.70)
+        : Color(red: 0.13, green: 0.51, blue: 0.42)
+    case "技术", "科技", "社区":
+      return scheme == .dark
+        ? Color(red: 0.70, green: 0.64, blue: 0.98)
+        : Color(red: 0.42, green: 0.35, blue: 0.76)
+    default:
+      return Theme.accentText(scheme)
     }
   }
 
-  static func background(for topic: String) -> Color {
-    tint(for: topic).opacity(0.14)
+  static func background(for topic: String, scheme: ColorScheme = .light) -> Color {
+    tint(for: topic, scheme: scheme).opacity(scheme == .dark ? 0.22 : 0.14)
   }
 }
 
@@ -506,7 +519,8 @@ final class LibraryStore: ObservableObject {
     topicsEpoch += 1
     let epoch = topicsEpoch
     syncingRestoreAll = true
-    Task {
+    Task { [weak self] in
+      guard let self else { return }
       defer { self.syncingRestoreAll = false }
       do {
         let body = try JSONEncoder().encode(Body(hidden_topics: []))
@@ -534,6 +548,7 @@ struct PostThumb: View {
   let reader: Reader
   let post: Post
   var size: CGSize = CGSize(width: 78, height: 66)
+  @Environment(\.colorScheme) private var scheme
 
   var body: some View {
     if post.image != nil {
@@ -543,10 +558,10 @@ struct PostThumb: View {
     } else {
       ZStack {
         RoundedRectangle(cornerRadius: 11)
-          .fill(TopicStyle.background(for: post.topic))
+          .fill(TopicStyle.background(for: post.topic, scheme: scheme))
         Image(systemName: TopicStyle.symbol(for: post.topic))
           .font(.title3)
-          .foregroundStyle(TopicStyle.tint(for: post.topic))
+          .foregroundStyle(TopicStyle.tint(for: post.topic, scheme: scheme))
       }
       .frame(width: size.width, height: size.height)
       .accessibilityLabel("频道图标 \(post.topic)")

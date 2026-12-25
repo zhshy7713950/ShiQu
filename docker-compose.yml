@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: shiqu-server:0.3.0
+    image: shiqu-server:0.4.0
     platform: linux/arm64
     container_name: shiqu
     restart: unless-stopped

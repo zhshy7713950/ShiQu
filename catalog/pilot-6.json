@@ -1,0 +1,84 @@
+{
+  "version": "0.4.0",
+  "description": "拾趣 M4 试点六源清单（国内 3 + 海外 3，覆盖 RSS / Atom / 社区 JSON API）",
+  "sources": [
+    {
+      "name": "小众软件",
+      "url": "https://www.appinn.com/feed/",
+      "topic": "动手做",
+      "interval_sec": 7200,
+      "allow_extract": false,
+      "region": "cn",
+      "language": "zh",
+      "kind": "工具",
+      "protocol": "RSS 2.0",
+      "license": "公开 RSS 订阅，保留出处与原文链接",
+      "access": "mac-doh; z2s-direct-pending"
+    },
+    {
+      "name": "Solidot",
+      "url": "https://www.solidot.org/index.rss",
+      "topic": "技术",
+      "interval_sec": 3600,
+      "allow_extract": false,
+      "region": "cn",
+      "language": "zh",
+      "kind": "文章",
+      "protocol": "RSS 2.0",
+      "license": "公开 RSS 订阅，展示标题与订阅摘要并回链原站",
+      "access": "mac-doh; z2s-direct-pending"
+    },
+    {
+      "name": "V2EX",
+      "url": "https://www.v2ex.com/api/topics/hot.json",
+      "topic": "社区",
+      "interval_sec": 1800,
+      "allow_extract": false,
+      "region": "cn",
+      "language": "zh",
+      "kind": "论坛",
+      "protocol": "V2EX JSON API",
+      "license": "官方公开热门话题接口（无需密钥），保留原讨论地址",
+      "access": "mac-doh; z2s-direct-pending"
+    },
+    {
+      "name": "NASA",
+      "url": "https://www.nasa.gov/news-release/feed/",
+      "topic": "太空",
+      "interval_sec": 7200,
+      "allow_extract": false,
+      "region": "global",
+      "language": "en",
+      "kind": "见闻",
+      "protocol": "RSS 2.0",
+      "license": "官方 RSS 目录 News Releases，只显示摘要与原文链接",
+      "access": "mac-doh; z2s-route-pending"
+    },
+    {
+      "name": "The Verge",
+      "url": "https://www.theverge.com/rss/index.xml",
+      "topic": "见闻",
+      "interval_sec": 7200,
+      "allow_extract": false,
+      "region": "global",
+      "language": "en",
+      "kind": "文章",
+      "protocol": "Atom 1.0",
+      "license": "公开 Atom 订阅，展示订阅内容与原文链接",
+      "access": "mac-doh; z2s-route-pending"
+    },
+    {
+      "name": "Hacker News",
+      "url": "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=30",
+      "topic": "社区",
+      "interval_sec": 1800,
+      "allow_extract": false,
+      "region": "global",
+      "language": "en",
+      "kind": "论坛",
+      "protocol": "HN Algolia JSON API",
+      "license": "官方公开检索 API（无需密钥），保留原文与原讨论链",
+      "access": "mac-doh; z2s-route-pending"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+2026-12-25 CST 实体 iPhone 首轮安装验证记录（脱敏）
+
+设备：ZhaSy（iPhone 17 Pro / iPhone18,1）
+系统：iOS 27.2.1
+包标识：local.shiyue.Shiqu
+签名方式：Xcode Automatic Signing（Apple Development，自动描述文件；个人标识与 Team ID 已脱敏）
+
+1. 安装前检查：devicectl 未发现已安装的 local.shiyue.Shiqu。
+2. Build 4 构建：Release arm64 BUILD SUCCEEDED，codesign --verify --deep --strict 通过（CODESIGN_OK）。
+3. 安装与启动：
+   - devicectl install app -> 成功
+   - devicectl info apps -> 拾趣 / local.shiyue.Shiqu / 0.4.0 / Build 4
+   - devicectl process launch -> Launched application with local.shiyue.Shiqu bundle identifier.
+4. Build 5 预构建（待用户完成 Build 4 登录收藏后原位覆盖）：
+   - Release arm64 BUILD SUCCEEDED，codesign --verify --deep --strict 通过
+   - Info.plist: local.shiyue.Shiqu / 0.4.0 / Build 5（BUILD5_READY_OK）
+
+5. Z2S Tailscale HTTPS 与 5G 实测（2026-12-26）：
+   - Z2S-5AEK 独立部署 tailscale 容器（userspace 模式 + 自定义 config/start.sh + tailscale serve 反代 http://127.0.0.1:8765，未对外暴露 8765 明文端口）；boot.log 确认 shiqu /healthz 返回 ok:true、arch:aarch64（当前 Z2S 运行服务仍为 0.3.0）。
+   - 实体 iPhone ZhaSy（Build 4）已实测 5G 蜂窝网络 HTTPS 访问与 Shadowrocket + Tailscale 共存通过（操作手册已整理至 docs/TAILSCALE-ACCESS.md，真实 tailnet 域名、授权链接与密钥已脱敏未入库）。
+
+遗留至 M5（任务 23）继续完成项：
+- ZhaSy 上执行 Build 5 原位覆盖安装（不卸载）并核对登录、收藏与设置保留。
+- 实体 iPhone 断开私人组网时的中文错误提示核对。
+- 将极空间 shiqu 服务升级到 0.4.0 并执行 m4_verify.py（24 源原生 DNS 双轮与隔离恢复演练）。

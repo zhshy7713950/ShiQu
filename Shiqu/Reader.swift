@@ -7,7 +7,7 @@ struct ServiceStatus: Decodable {
   let failing: Int
 }
 
-struct ContentBlock: Decodable {
+struct ContentBlock: Codable {
   let type: String
   let text: String?
   let level: Int?
@@ -15,14 +15,14 @@ struct ContentBlock: Decodable {
   let alt: String?
 }
 
-struct Discussion: Decodable {
+struct Discussion: Codable {
   let source: String
   let url: String
   let kind: String
   let reply_count: Int?
 }
 
-struct Post: Decodable, Identifiable {
+struct Post: Codable, Identifiable {
   let id: Int
   let title, body, author, source, topic: String
   let published: Int?
@@ -127,6 +127,10 @@ struct Home: View {
   @State private var status = ""
   @State private var importing = false
   @State private var lastSuccess: Int?
+  @State private var lastSyncedAt: Int?
+  @State private var offlineReason: String?
+  @State private var showingCache = false
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   private let modes = [
     ("recommend", "推荐"),
@@ -170,7 +174,10 @@ struct Home: View {
     pending = 0
     failed = false
     allHidden = false
-    await fetch(.accept)
+    offlineReason = nil
+    showingCache = false
+    restoreCachedMode(nextMode)
+    await fetch(snapshot == nil ? .accept : .refresh)
   }
 
   func checkUpdates(_ current: Int, for targetMode: String, gen: Int) async throws {
@@ -178,6 +185,39 @@ struct Home: View {
     if snapshot == current && generation == gen {
       pending = count
       updateError = false
+      offlineReason = nil
+      showingCache = false
+      store.clearError()
+    }
+  }
+
+  private func persistCache(_ activeMode: String) {
+    guard let snap = snapshot else { return }
+    let nowTS = Int(Date().timeIntervalSince1970)
+    lastSyncedAt = nowTS
+    FeedCache.save(
+      items: posts,
+      snapshot: snap,
+      next: cursor,
+      allHidden: allHidden,
+      mode: activeMode,
+      server: reader.base.absoluteString,
+      token: reader.token,
+      syncedAt: nowTS
+    )
+  }
+
+  private func restoreCachedMode(_ targetMode: String) {
+    if let cached = FeedCache.load(
+      mode: targetMode, server: reader.base.absoluteString, token: reader.token)
+    {
+      posts = cached.items
+      snapshot = cached.snapshot
+      cursor = cached.next
+      allHidden = cached.allHidden
+      lastSyncedAt = cached.syncedAt
+      showingCache = true
+      store.ingest(cached.items)
     }
   }
 
@@ -199,6 +239,8 @@ struct Home: View {
         posts += page.items
         cursor = page.next
         allHidden = page.all_hidden ?? false
+        offlineReason = nil
+        showingCache = false
         store.ingest(page.items)
       case .refresh where snapshot != nil:
         guard let current = snapshot else { return }
@@ -214,7 +256,10 @@ struct Home: View {
         }
         guard activeGen == generation else { return }
         posts = refreshed
+        offlineReason = nil
+        showingCache = false
         store.ingest(refreshed)
+        persistCache(activeMode)
         await loadStatus()
         return
       default:
@@ -225,25 +270,34 @@ struct Home: View {
         pending = 0
         cursor = page.next
         allHidden = page.all_hidden ?? false
+        offlineReason = nil
+        showingCache = false
         store.ingest(page.items)
+        persistCache(activeMode)
         await loadStatus()
       }
       failed = false
       updateError = false
     } catch {
       if Task.isCancelled || activeGen != generation { return }
+      let reason = Session.describeNetworkError(error)
       if case .next = action {
         failed = true
       } else if snapshot == nil {
         failed = true
+        offlineReason = reason
       } else {
         updateError = true
+        offlineReason = reason
       }
     }
   }
 
   func watch() async {
-    if snapshot == nil { await fetch() }
+    if snapshot == nil {
+      restoreCachedMode(mode)
+      await fetch()
+    }
     while !Task.isCancelled {
       do { try await Task.sleep(for: .seconds(5)) } catch { return }
       guard let current = snapshot, !loading else { continue }
@@ -255,9 +309,15 @@ struct Home: View {
       } catch {
         if !Task.isCancelled && snapshot == current && activeGen == generation {
           updateError = true
+          offlineReason = Session.describeNetworkError(error)
         }
       }
     }
+  }
+
+  private var syncTimeText: String {
+    guard let ts = lastSyncedAt ?? lastSuccess else { return "" }
+    return Date(timeIntervalSince1970: Double(ts)).formatted(.dateTime.hour().minute())
   }
 
   private var statusLine: String {
@@ -273,15 +333,17 @@ struct Home: View {
     VStack(alignment: .leading, spacing: 0) {
       HStack {
         Image(systemName: "sparkle").foregroundStyle(.black).padding(6)
-          .background(.yellow, in: RoundedRectangle(cornerRadius: 11))
+          .background(Theme.brandYellow, in: RoundedRectangle(cornerRadius: 11))
         Text("拾趣").font(.title.bold())
         Spacer()
         if pending > 0 {
           Button("有 \(pending) 条新帖") { Task { await fetch(.accept) } }
             .font(.subheadline.bold()).padding(.horizontal, 12).frame(minHeight: 44)
-            .foregroundStyle(.black).background(.yellow, in: Capsule())
+            .foregroundStyle(.black).background(Theme.brandYellow, in: Capsule())
         }
-        if updateError { Text("刷新失败").font(.caption).foregroundStyle(.red) }
+        if updateError && offlineReason == nil {
+          Text("刷新失败").font(.caption).foregroundStyle(.red)
+        }
         NavigationLink {
           SearchView(reader: reader, store: store, scope: .all)
         } label: {
@@ -295,43 +357,44 @@ struct Home: View {
           Image(systemName: "arrow.clockwise").frame(width: 44, height: 44)
         }.accessibilityLabel("刷新")
       }.padding(.horizontal, 20).padding(.vertical, 8)
-      HStack(spacing: 16) {
-        ForEach(modes, id: \.0) { value, label in
-          Button {
-            Task { await switchMode(value) }
-          } label: {
-            Text(label)
-              .font(.headline)
-              .fontWeight(mode == value ? .bold : .regular)
-              .foregroundStyle(mode == value ? Color.primary : Color.secondary)
-              .background(alignment: .bottom) {
-                if mode == value {
-                  Rectangle().fill(.yellow).frame(height: 5)
-                }
-              }
+      if dynamicTypeSize.isAccessibilitySize {
+        VStack(alignment: .leading, spacing: 4) {
+          modeTabsRow
+          HStack {
+            if !statusLine.isEmpty {
+              Text(statusLine).font(.caption).foregroundStyle(.secondary)
+                .accessibilityIdentifier("sync-status")
+            }
+            Spacer()
+            updateNowButton
           }
-          .buttonStyle(.plain)
-          .frame(minHeight: 44)
-          .accessibilityIdentifier("tab-\(value)")
         }
-        Spacer()
-        if !statusLine.isEmpty {
-          Text(statusLine).font(.caption).foregroundStyle(.secondary)
-            .lineLimit(1)
-            .accessibilityIdentifier("sync-status")
-        }
-        Button("立即更新") { Task { await importFeed() } }.disabled(importing).font(
-          .subheadline.bold())
-      }.padding(.horizontal, 20).frame(minHeight: 44)
-      StateErrorBar(store: store)
+        .padding(.horizontal, 20)
+      } else {
+        HStack(spacing: 16) {
+          modeTabsRow
+          Spacer()
+          if !statusLine.isEmpty {
+            Text(statusLine).font(.caption).foregroundStyle(.secondary)
+              .lineLimit(1)
+              .accessibilityIdentifier("sync-status")
+          }
+          updateNowButton
+        }.padding(.horizontal, 20).frame(minHeight: 44)
+      }
       ScrollView {
         LazyVStack(spacing: 10) {
           ForEach(posts) { post in
             Card(reader: reader, store: store, post: post)
           }
           if failed {
-            Button(cursor == nil ? "加载失败，点此重试" : "重试下一页") {
-              Task { await fetch(cursor.map(Load.next) ?? .refresh) }
+            VStack(spacing: 8) {
+              if let reason = offlineReason, cursor == nil {
+                Text(reason).font(.footnote).foregroundStyle(.secondary)
+              }
+              Button(cursor == nil ? "加载失败，点此重试" : "重试下一页") {
+                Task { await fetch(cursor.map(Load.next) ?? .refresh) }
+              }
             }.padding()
           } else if let cursor {
             ProgressView().padding().task(id: "\(mode)-\(cursor)") { await fetch(.next(cursor)) }
@@ -344,6 +407,10 @@ struct Home: View {
       }
       .id("\(mode)-\(snapshot ?? -1)").background(Color(uiColor: .systemGroupedBackground))
         .refreshable { await fetch() }
+      StateErrorBar(store: store)
+      if let reason = offlineReason, !posts.isEmpty {
+        offlineBanner(reason: reason)
+      }
     }
     .toolbar(.hidden, for: .navigationBar)
     .task { await watch() }
@@ -354,6 +421,71 @@ struct Home: View {
       cursor = nil
       Task { await fetch(.accept) }
     }
+  }
+
+  private var modeTabsRow: some View {
+    HStack(spacing: 16) {
+      ForEach(modes, id: \.0) { value, label in
+        Button {
+          Task { await switchMode(value) }
+        } label: {
+          Text(label)
+            .font(.headline)
+            .fontWeight(mode == value ? .bold : .regular)
+            .foregroundStyle(mode == value ? Color.primary : Color.secondary)
+            .background(alignment: .bottom) {
+              if mode == value {
+                Rectangle().fill(Theme.brandYellow).frame(height: 5)
+              }
+            }
+        }
+        .buttonStyle(.plain)
+        .frame(minHeight: 44)
+        .accessibilityIdentifier("tab-\(value)")
+      }
+    }
+  }
+
+  private var updateNowButton: some View {
+    Button("立即更新") { Task { await importFeed() } }
+      .disabled(importing)
+      .opacity(importing ? 0.45 : 1.0)
+      .font(.subheadline.bold())
+  }
+
+  private func offlineBanner(reason: String) -> some View {
+    HStack(spacing: 10) {
+      Image(systemName: "wifi.slash").foregroundStyle(.orange)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(showingCache ? "\(reason) · 显示缓存" : "\(reason) · 暂保留当前列表")
+          .font(.caption.bold())
+          .foregroundStyle(.primary)
+        if !syncTimeText.isEmpty {
+          Text("最后同步 \(syncTimeText)")
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
+      }
+      Spacer()
+      Button("重试") {
+        Task {
+          await fetch()
+          if let current = snapshot {
+            try? await checkUpdates(current, for: mode, gen: generation)
+          }
+        }
+      }
+      .font(.caption.bold())
+      .foregroundStyle(.blue)
+      .frame(minWidth: 44, minHeight: 36)
+      .accessibilityIdentifier("offline-retry")
+    }
+    .padding(.horizontal, 14)
+    .padding(.vertical, 8)
+    .background(Color.orange.opacity(0.14))
+    .overlay(alignment: .top) { Divider() }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("offline-banner")
   }
 
   @ViewBuilder

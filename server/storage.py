@@ -105,6 +105,14 @@ def migrate(directory):
             topic TEXT PRIMARY KEY,
             hidden_at INTEGER NOT NULL
         )""")
+        db.execute("""CREATE TABLE IF NOT EXISTS media_cache (
+            key TEXT PRIMARY KEY,
+            url TEXT NOT NULL,
+            post_id INTEGER,
+            content_type TEXT NOT NULL,
+            size_bytes INTEGER NOT NULL,
+            accessed_at INTEGER NOT NULL
+        )""")
 
         if not db.execute(
             "SELECT 1 FROM meta WHERE key='default_source_seeded'"
