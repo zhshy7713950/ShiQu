@@ -190,14 +190,23 @@ def fixture(directory):
             db.execute("DELETE FROM saves")
             db.execute("DELETE FROM folders")
             db.execute("DELETE FROM hidden_topics")
+            db.execute("DELETE FROM ai_routing_events")
+            db.execute("DELETE FROM ai_health_state")
+            db.execute("DELETE FROM ai_jobs")
             db.execute("DELETE FROM ai_results")
             db.execute("DELETE FROM ai_ledger")
             db.execute("DELETE FROM ai_alerts")
+            db.execute("DELETE FROM ai_task_policies")
+            for feat in ("translate", "summary", "score", "comments", "events", "edition"):
+                db.execute(
+                    "INSERT OR IGNORE INTO ai_task_policies(feature, mode, primary_binding_id, fallback_binding_ids, updated_at) VALUES(?, 'auto', NULL, '[]', 0)",
+                    (feat,),
+                )
             db.execute("DELETE FROM ai_key_models")
             db.execute("DELETE FROM ai_models")
             db.execute("DELETE FROM ai_keys")
             db.execute("DELETE FROM ai_providers")
-            db.execute("UPDATE ai_settings SET enabled=0, paid_enabled=0, monthly_budget_micro_yuan=10000000, daily_request_limit=NULL, daily_token_limit=NULL WHERE id=1")
+            db.execute("UPDATE ai_settings SET enabled=0, paid_enabled=0, background_paused=0, monthly_budget_micro_yuan=10000000, daily_request_limit=NULL, daily_token_limit=NULL WHERE id=1")
             db.execute("DELETE FROM entries")
             db.execute("DELETE FROM posts")
             db.execute("DELETE FROM sources")
@@ -207,6 +216,57 @@ def fixture(directory):
                 VALUES('NASA','https://www.nasa.gov/news-release/feed/','https://nasa.gov/news-release/feed','太空',7200,0,1,4102444800)"""
             )
             seed(db)
+
+    @app.post("/fixture/m7-seed")
+    def seed_m7():
+        with database(directory) as db:
+            ts = 1798251000
+            db.execute("UPDATE ai_settings SET enabled=0, paid_enabled=0, background_paused=0, updated_at=? WHERE id=1", (ts,))
+            db.execute(
+                "INSERT INTO ai_providers(id, name, kind, base_url, enabled, priority, created_at, updated_at) VALUES(901, '火山模拟', 'volcengine', 'https://ark.example/api/v3', 1, 10, ?, ?)",
+                (ts, ts),
+            )
+            db.execute(
+                "INSERT INTO ai_models(id, provider_id, model_id, display_name, is_endpoint, capabilities, pricing_tier, input_price_micro_per_1k, output_price_micro_per_1k, enabled, priority, created_at, updated_at) VALUES(901, 901, 'doubao-free', '豆包免费', 0, '[\"title_translate\",\"translate\",\"summary\"]', 'free_verified', NULL, NULL, 1, 10, ?, ?)",
+                (ts, ts),
+            )
+            db.execute(
+                "INSERT INTO ai_models(id, provider_id, model_id, display_name, is_endpoint, capabilities, pricing_tier, input_price_micro_per_1k, output_price_micro_per_1k, enabled, priority, created_at, updated_at) VALUES(902, 901, 'doubao-paid', '豆包付费', 0, '[\"title_translate\",\"translate\",\"summary\"]', 'paid', 1000, 2000, 1, 20, ?, ?)",
+                (ts, ts),
+            )
+            # Sample jobs across all 6 statuses for Task Center UI test
+            jobs_data = [
+                (901, 25, "title_translate", "zh-Hans", "k-q", "h-q", "queued", 50, 0, 0, 3, 2, 0, "", "", "", "", 0, "{}", ts, ts),
+                (902, 24, "full_translate", "zh-Hans", "k-r", "h-r", "running", 20, 1, 1, 3, 3, 1, "火山模拟", "doubao-free", "", "", 0, "{}", ts, ts),
+                (903, 23, "title_translate", "zh-Hans", "k-s", "h-s", "succeeded", 40, 0, 1, 3, 1, 1, "火山模拟", "doubao-free", "", "", 0, "{}", ts, ts),
+                (904, 22, "title_translate", "zh-Hans", "k-f1", "h-f1", "failed", 40, 0, 1, 3, 1, 0, "火山模拟", "doubao-free", "rate_limit", "触发限流，可安全重试", 1, "{}", ts, ts),
+                (905, 21, "title_translate", "zh-Hans", "k-f2", "h-f2", "failed", 40, 0, 1, 3, 1, 0, "火山模拟", "doubao-free", "content_filtered", "内容安全拒绝，不重试", 0, "{}", ts, ts),
+                (906, 20, "title_translate", "zh-Hans", "k-c", "h-c", "cancelled", 50, 0, 0, 3, 1, 0, "", "", "", "用户已取消", 0, "{}", ts, ts),
+                (907, 19, "title_translate", "zh-Hans", "k-p", "h-p", "pending_reconcile", 40, 0, 1, 3, 1, 0, "火山模拟", "doubao-paid", "timeout", "计费不明，等待人工核账", 0, "{}", ts, ts),
+            ]
+            db.executemany(
+                """INSERT INTO ai_jobs(
+                    id, post_id, task_type, target_lang, dedupe_key, input_hash, status,
+                    priority, is_interactive, attempts, max_attempts, total_segments, completed_segments,
+                    last_provider_name, last_model_id, error_code, error_message, safe_to_retry,
+                    payload_json, created_at, updated_at
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                jobs_data,
+            )
+            db.execute(
+                """INSERT INTO ai_routing_events(
+                    job_id, task_type, attempt_no, from_binding_id, from_label,
+                    to_binding_id, to_label, action, reason_code, reason_message, created_at
+                ) VALUES(904, 'title_translate', 1, NULL, '火山模拟/Key1/doubao-a', NULL, '智谱模拟/Key2/glm-free', 'failover', 'model_quota_exhausted', '单模型额度耗尽，已自动切换', ?)""",
+                (ts,),
+            )
+            db.execute(
+                """INSERT INTO ai_health_state(
+                    scope_type, scope_id, state, cooldown_until, reason_code,
+                    reason_message, half_open_in_flight, consecutive_failures, updated_at
+                ) VALUES('binding', '999', 'cooldown', 4102444800, 'rate_limit', '模拟限流冷却中', 0, 1, ?)""",
+                (ts,),
+            )
 
     @app.post("/fixture/m2")
     def seed_m2():

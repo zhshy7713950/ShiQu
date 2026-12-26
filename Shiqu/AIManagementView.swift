@@ -3,6 +3,7 @@ import SwiftUI
 struct AISettingsModel: Decodable {
   let enabled: Bool
   let paid_enabled: Bool
+  let background_paused: Bool?
   let monthly_budget_micro_yuan: Int
   let monthly_budget_yuan: String?
   let daily_request_limit: Int?
@@ -61,6 +62,11 @@ struct AIKeyItem: Decodable, Identifiable {
   let secret_fingerprint: String
   let secret_status: String
   let key_version: Int
+  let health_state: String?
+  let cooldown_remaining_sec: Int?
+  let reason_message: String?
+  let today_requests: Int?
+  let today_tokens: Int?
 }
 
 struct AIModelItem: Decodable, Identifiable {
@@ -86,6 +92,11 @@ struct AIBindingItem: Decodable, Identifiable {
   let is_endpoint: Bool
   let enabled: Bool
   let priority: Int
+  let health_state: String?
+  let cooldown_remaining_sec: Int?
+  let reason_message: String?
+  let today_requests: Int?
+  let today_tokens: Int?
 }
 
 struct AIProviderItem: Decodable, Identifiable {
@@ -95,6 +106,11 @@ struct AIProviderItem: Decodable, Identifiable {
   let base_url: String
   let enabled: Bool
   let priority: Int
+  let balance_status: String?
+  let supports_balance_query: Bool?
+  let health_state: String?
+  let cooldown_remaining_sec: Int?
+  let reason_message: String?
   let keys: [AIKeyItem]
   let models: [AIModelItem]
   let bindings: [AIBindingItem]
@@ -106,8 +122,13 @@ struct AIOverview: Decodable {
   let day: AIDayUsage
   let secret_material: AISecretMaterial
   let next_model: AINextModel?
+  let free_exhausted: Bool?
+  let all_cooling_down: Bool?
   let alerts: [AIAlertItem]
   let providers: [AIProviderItem]
+  let recent_switches: [AIRoutingEventItem]?
+  let jobs_summary: AIJobsSummary?
+  let health: [AIHealthItem]?
 }
 
 struct AILedgerItem: Decodable, Identifiable {
@@ -179,6 +200,7 @@ struct AIManagementView: View {
   @State private var dailyReqInput = ""
   @State private var dailyTokInput = ""
   @State private var busy = false
+  @State private var confirmEnablePaid = false
 
   func reload() async {
     do {
@@ -248,9 +270,20 @@ struct AIManagementView: View {
             Text("实付 \(formatMicroYuan(ov.month.settled_micro_yuan)) · 预留 \(formatMicroYuan(ov.month.reserved_micro_yuan)) · 待核账 \(formatMicroYuan(ov.month.pending_micro_yuan))（\(ov.month.pending_count) 笔）")
               .font(.caption)
               .foregroundStyle(.secondary)
-            Text("今日：\(ov.day.requests) 次请求 · \(ov.day.tokens) Tokens")
+            Text("今日：\(ov.day.requests) / \(ov.settings.daily_request_limit.map(String.init) ?? "不限") 次 · \(ov.day.tokens) / \(ov.settings.daily_token_limit.map(String.init) ?? "不限") Tokens")
               .font(.caption)
               .foregroundStyle(.secondary)
+            if let abnormalCount = ov.health?.filter({ $0.state != "healthy" }).count, abnormalCount > 0 {
+              Text("当前有 \(abnormalCount) 项处于冷却或停用状态")
+                .font(.caption)
+                .foregroundStyle(.orange)
+            }
+            if let lastSw = ov.recent_switches?.first, !lastSw.reason_message.isEmpty {
+              Text("最近切换：\(lastSw.reason_message)")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+            }
             if let next = ov.next_model {
               Text("下次可用：\(next.provider_name) · \(next.model_id)（\(tierLabel(next.pricing_tier))）")
                 .font(.caption)
@@ -262,6 +295,29 @@ struct AIManagementView: View {
             }
           }
           .padding(.vertical, 4)
+        }
+
+        if ov.free_exhausted == true && !ov.settings.paid_enabled {
+          Section {
+            VStack(alignment: .leading, spacing: 8) {
+              Label("免费额度已耗尽，自动调用已暂停", systemImage: "exclamationmark.circle.fill")
+                .font(.subheadline.bold())
+                .foregroundStyle(.orange)
+              Text("只有在你明确同意后，才会在月预算内使用已配置价格的付费模型。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+              Button("在预算内允许付费调用") {
+                confirmEnablePaid = true
+              }
+              .buttonStyle(.borderedProminent)
+              .tint(.orange)
+              .font(.caption.bold())
+              .accessibilityIdentifier("ai-confirm-paid-button")
+            }
+            .padding(.vertical, 4)
+          }
+          .accessibilityElement(children: .contain)
+          .accessibilityIdentifier("ai-free-exhausted-banner")
         }
 
         Section("开关与预算") {
@@ -342,6 +398,43 @@ struct AIManagementView: View {
             .accessibilityIdentifier("ai-add-provider")
         }
 
+        Section("调度与任务中心") {
+          NavigationLink {
+            AIRoutingPolicyView(reader: reader, onChange: reload)
+          } label: {
+            Label("功能与调度", systemImage: "slider.horizontal.3")
+          }
+          .accessibilityIdentifier("ai-open-policies")
+
+          NavigationLink {
+            AITaskCenterView(reader: reader, onChange: reload)
+          } label: {
+            HStack {
+              Label("任务中心", systemImage: "tray.full")
+              Spacer()
+              if let js = ov.jobs_summary {
+                if js.pending_reconcile > 0 {
+                  Text("\(js.pending_reconcile) 待核账")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                } else if js.queued + js.running > 0 {
+                  Text("\(js.queued + js.running) 处理中")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+              }
+            }
+          }
+          .accessibilityIdentifier("ai-open-tasks")
+
+          NavigationLink {
+            AIRoutingEventsView(reader: reader)
+          } label: {
+            Label("切换与健康记录", systemImage: "arrow.triangle.branch")
+          }
+          .accessibilityIdentifier("ai-open-switches")
+        }
+
         Section("账单") {
           NavigationLink {
             AILedgerView(reader: reader)
@@ -369,6 +462,14 @@ struct AIManagementView: View {
         showingAddProvider = false
         Task { await reload() }
       }
+    }
+    .alert("确认开启付费调用", isPresented: $confirmEnablePaid) {
+      Button("确认开启", role: .destructive) {
+        Task { await patchSettings(["paid_enabled": true]) }
+      }
+      Button("取消", role: .cancel) {}
+    } message: {
+      Text("开启后，当免费额度耗尽时，仅会在本月预算（¥\(overview?.settings.monthly_budget_yuan ?? "10")）内调用已明确配置价格的付费模型。")
     }
   }
 }
@@ -487,6 +588,14 @@ private struct AIProviderDetailView: View {
         Section("平台信息") {
           Text(kindLabel(p.kind))
           Text(p.base_url).font(.caption).foregroundStyle(.secondary)
+          Text("余额查询：未知（平台未提供查询接口）")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+          if let hs = p.health_state, hs != "healthy" {
+            Text(hs == "disabled" ? "健康状态：已停用（\(p.reason_message ?? "")）" : "健康状态：冷却中（剩 \(p.cooldown_remaining_sec ?? 0)s）")
+              .font(.caption)
+              .foregroundStyle(hs == "disabled" ? Color.red : Color.orange)
+          }
           Toggle("启用平台", isOn: Binding(
             get: { p.enabled },
             set: { val in
@@ -512,9 +621,19 @@ private struct AIProviderDetailView: View {
                   .font(.caption)
                   .foregroundStyle(key.secret_status == "ready" ? Color.green : Color.orange)
               }
-              Text("指纹 \(key.secret_fingerprint) · 版本 v\(key.key_version)")
+              Text("指纹 \(key.secret_fingerprint) · 版本 v\(key.key_version)\(key.quota_group.isEmpty ? "" : " · 共享组 \(key.quota_group)")")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+              if let hs = key.health_state, hs != "healthy" {
+                Text(hs == "disabled" ? "密钥已停用：\(key.reason_message ?? "")" : "冷却中（剩 \(key.cooldown_remaining_sec ?? 0)s）")
+                  .font(.caption2)
+                  .foregroundStyle(hs == "disabled" ? Color.red : Color.orange)
+              }
+              if (key.today_requests ?? 0) > 0 {
+                Text("今日调用 \(key.today_requests ?? 0) 次 · \(key.today_tokens ?? 0) Tokens")
+                  .font(.caption2)
+                  .foregroundStyle(.secondary)
+              }
               Text(boundModels.isEmpty ? "暂未关联模型" : "已关联：\(boundModels.joined(separator: "、"))")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -593,6 +712,16 @@ private struct AIProviderDetailView: View {
                 }
                 Spacer()
                 Text("优先级 \(binding.priority)").font(.caption).foregroundStyle(.secondary)
+              }
+              if let hs = binding.health_state, hs != "healthy" {
+                Text(hs == "disabled" ? "已停用：\(binding.reason_message ?? "")" : "冷却中（剩 \(binding.cooldown_remaining_sec ?? 0)s）")
+                  .font(.caption2)
+                  .foregroundStyle(hs == "disabled" ? Color.red : Color.orange)
+              }
+              if (binding.today_requests ?? 0) > 0 {
+                Text("今日调用 \(binding.today_requests ?? 0) 次 · \(binding.today_tokens ?? 0) Tokens")
+                  .font(.caption2)
+                  .foregroundStyle(.secondary)
               }
               HStack(spacing: 12) {
                 Button(binding.enabled ? "停用" : "启用") {
@@ -832,6 +961,7 @@ private struct KeyFormSheet: View {
   @Environment(\.dismiss) private var dismiss
   @State private var name = ""
   @State private var secret = ""
+  @State private var quotaGroup = ""
   @State private var errorText = ""
 
   var body: some View {
@@ -845,6 +975,10 @@ private struct KeyFormSheet: View {
           .textInputAutocapitalization(.never)
           .autocorrectionDisabled()
           .accessibilityIdentifier("ai-key-secret-field")
+        TextField("共享额度组（可选，同组共跳过）", text: $quotaGroup)
+          .textInputAutocapitalization(.never)
+          .autocorrectionDisabled()
+          .accessibilityIdentifier("ai-key-quota-group-field")
         Text("密钥仅提交至 NAS 加密保存，手机不持久化。")
           .font(.caption)
           .foregroundStyle(.secondary)
@@ -853,21 +987,29 @@ private struct KeyFormSheet: View {
         }
       }
       .navigationTitle(existingKey == nil ? "添加密钥" : "替换密钥")
+      .onAppear {
+        if let existing = existingKey, quotaGroup.isEmpty {
+          quotaGroup = existing.quota_group
+        }
+      }
       .onDisappear { secret = "" }
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("取消") { secret = ""; dismiss() } }
         ToolbarItem(placement: .confirmationAction) {
           Button("保存") {
             let submittedSecret = secret
+            let submittedGroup = quotaGroup.trimmingCharacters(in: .whitespaces)
             secret = ""
             Task {
               do {
                 if let existing = existingKey {
-                  let body = try JSONSerialization.data(withJSONObject: ["api_key": submittedSecret])
+                  let body = try JSONSerialization.data(withJSONObject: [
+                    "api_key": submittedSecret, "quota_group": submittedGroup,
+                  ])
                   _ = try await reader.data("/v1/ai/keys/\(existing.id)", method: "PATCH", body: body)
                 } else {
                   let body = try JSONSerialization.data(withJSONObject: [
-                    "name": name, "api_key": submittedSecret,
+                    "name": name, "api_key": submittedSecret, "quota_group": submittedGroup,
                   ])
                   _ = try await reader.data("/v1/ai/providers/\(providerID)/keys", method: "POST", body: body)
                 }

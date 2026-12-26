@@ -976,6 +976,7 @@ final class ReadingTests: XCTestCase {
 
     // Bind Key1 -> BOTH models in one multi-select save
     let bindBtn = app.buttons["ai-add-binding"]
+    scrollTo(bindBtn)
     XCTAssertTrue(bindBtn.waitForExistence(timeout: 6))
     bindBtn.tap()
     let secondModel = app.buttons["ai-bind-model-ep-demo-01"]
@@ -1063,5 +1064,85 @@ final class ReadingTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["ai-translated-title"].waitForExistence(timeout: 6))
     XCTAssertTrue(app.staticTexts["ai-title-meta"].waitForExistence(timeout: 5))
     capture("M6-Title-Translated")
+  }
+
+  func testM7RoutingControlsAndTaskCenter() {
+    fixture("m7-seed")
+    openReader()
+
+    app.buttons["我的"].tap()
+    let aiEntry = app.buttons["manage-ai"]
+    scrollTo(aiEntry)
+    XCTAssertTrue(aiEntry.waitForExistence(timeout: 6))
+    aiEntry.tap()
+    XCTAssertTrue(app.navigationBars["AI 管理"].waitForExistence(timeout: 6))
+
+    // 1. Policies (功能与调度): verify 6 features exist and update translate policy mode
+    let policiesEntry = app.buttons["ai-open-policies"]
+    scrollTo(policiesEntry)
+    XCTAssertTrue(policiesEntry.waitForExistence(timeout: 6))
+    policiesEntry.tap()
+    XCTAssertTrue(app.navigationBars["功能与调度"].waitForExistence(timeout: 6))
+    for feat in ["translate", "summary", "score", "comments", "events", "edition"] {
+      let row = app.buttons["ai-policy-\(feat)"]
+      scrollTo(row)
+      XCTAssertTrue(row.waitForExistence(timeout: 5), "Missing policy row for \(feat)")
+    }
+    let translateRow = app.buttons["ai-policy-translate"]
+    app.swipeDown()
+    XCTAssertTrue(translateRow.waitForExistence(timeout: 5))
+    translateRow.tap()
+    XCTAssertTrue(app.buttons["ai-policy-save"].waitForExistence(timeout: 5))
+    app.buttons["ai-policy-save"].tap()
+    XCTAssertTrue(app.navigationBars["功能与调度"].waitForExistence(timeout: 5))
+    capture("M7-Policies")
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+
+    // 2. Routing & Health events (切换与健康记录)
+    let switchesEntry = app.buttons["ai-open-switches"]
+    scrollTo(switchesEntry)
+    XCTAssertTrue(switchesEntry.waitForExistence(timeout: 6))
+    switchesEntry.tap()
+    XCTAssertTrue(app.navigationBars["切换与健康记录"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.buttons["ai-health-reset-all"].waitForExistence(timeout: 5))
+    capture("M7-Health-Switches")
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+
+    // 3. Task Center (任务中心): 6 statuses, pause bg, cancel queued, retry-safe, pending blocked
+    let tasksEntry = app.buttons["ai-open-tasks"]
+    scrollTo(tasksEntry)
+    XCTAssertTrue(tasksEntry.waitForExistence(timeout: 6))
+    tasksEntry.tap()
+    XCTAssertTrue(app.navigationBars["任务中心"].waitForExistence(timeout: 6))
+    for st in ["queued", "running", "succeeded", "failed", "cancelled", "pending_reconcile"] {
+      XCTAssertTrue(app.buttons["ai-task-stat-\(st)"].waitForExistence(timeout: 5), "Missing stat tile \(st)")
+    }
+
+    // Pause background
+    let pauseBtn = app.buttons["ai-tasks-pause-toggle"]
+    XCTAssertTrue(pauseBtn.waitForExistence(timeout: 5))
+    pauseBtn.tap()
+    XCTAssertTrue(app.descendants(matching: .any)["ai-tasks-notice"].waitForExistence(timeout: 5))
+
+    // Cancel queued job #901
+    let cancelBtn = app.buttons["ai-job-cancel-901"]
+    scrollTo(cancelBtn)
+    XCTAssertTrue(cancelBtn.waitForExistence(timeout: 6))
+    cancelBtn.tap()
+    XCTAssertTrue(cancelBtn.waitForNonExistence(timeout: 6))
+
+    // Pending reconcile warning exists
+    let pendingLabel = app.staticTexts["ai-job-pending-907"]
+    scrollTo(pendingLabel)
+    XCTAssertTrue(pendingLabel.waitForExistence(timeout: 5))
+
+    // Batch retry-safe
+    app.swipeDown()
+    let retrySafeBtn = app.buttons["ai-tasks-retry-safe"]
+    scrollTo(retrySafeBtn)
+    XCTAssertTrue(retrySafeBtn.waitForExistence(timeout: 5))
+    retrySafeBtn.tap()
+    XCTAssertTrue(app.descendants(matching: .any)["ai-tasks-notice"].waitForExistence(timeout: 5))
+    capture("M7-Task-Center")
   }
 }

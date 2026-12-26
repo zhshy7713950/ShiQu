@@ -1,0 +1,6 @@
+V29_PASS: dedupe=ok interactive_first=ok single_concurrency=ok restart_recovery=ok
+V30_PASS: model_key_shared_provider_failover=ok safety_stop=ok
+V31_PASS: four_provider_specs=ok balance_unknown=ok error_mapping=ok
+V32_PASS: policy_control=ok master_switch_zero_outbound=ok
+V33_PASS: pause_cancel_retry_safe=ok pending_blocked=ok
+M7_DRILL_OK

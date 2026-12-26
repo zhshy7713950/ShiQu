@@ -72,8 +72,12 @@ def run_drill() -> int:
         with TestClient(create_app(live_dir, now=lambda: clock["ts"] + 60, ai_transport=mock_transport, secret_key_path=key_file)) as c:
             _login(c, device="AdminPhone")
             with database(live_dir) as db:
-                mig_rows = db.execute("SELECT version, applied_at FROM schema_migrations").fetchall()
-                assert len(mig_rows) == 1 and mig_rows[0]["applied_at"] == clock["ts"]
+                mig_rows = {
+                    r["version"]: r["applied_at"]
+                    for r in db.execute("SELECT version, applied_at FROM schema_migrations").fetchall()
+                }
+                assert set(mig_rows.keys()) == {"m6_v1", "m7_v1"}
+                assert mig_rows["m6_v1"] == clock["ts"] and mig_rows["m7_v1"] == clock["ts"]
                 settings = db.execute("SELECT * FROM ai_settings WHERE id=1").fetchone()
                 assert settings["enabled"] == 0 and settings["paid_enabled"] == 0
                 assert db.execute("SELECT count(*) FROM ai_jobs").fetchone()[0] == 0

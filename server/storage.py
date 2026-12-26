@@ -27,7 +27,7 @@ def _ensure_column(db, table, column, definition):
         db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
 
-def migrate(directory, *, now=time, _on_m6_step=None):
+def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None):
     with database(directory) as db:
         db.execute(
             "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
@@ -129,6 +129,7 @@ def migrate(directory, *, now=time, _on_m6_step=None):
             )
 
     _migrate_m6(directory, now=now, _on_m6_step=_on_m6_step)
+    _migrate_m7(directory, now=now, _on_m7_step=_on_m7_step)
 
 
 def _migrate_m6(directory, *, now=time, _on_m6_step=None):
@@ -302,6 +303,140 @@ def _migrate_m6(directory, *, now=time, _on_m6_step=None):
                 _on_m6_step(conn)
             conn.execute(
                 "INSERT INTO schema_migrations(version, applied_at) VALUES('m6_v1', ?)",
+                (ts,),
+            )
+            conn.execute("COMMIT")
+        except BaseException:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
+    finally:
+        conn.close()
+
+
+M7_DEFAULT_FEATURES = ("translate", "summary", "score", "comments", "events", "edition")
+
+
+def _migrate_m7(directory, *, now=time, _on_m7_step=None):
+    db_path = Path(directory) / "reader.sqlite"
+    conn = sqlite3.connect(db_path, timeout=10.0, isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA busy_timeout=5000")
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)"
+        )
+        if conn.execute(
+            "SELECT 1 FROM schema_migrations WHERE version='m7_v1'"
+        ).fetchone():
+            return
+
+        ts = int(now())
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            settings_cols = {
+                row["name"] for row in conn.execute("PRAGMA table_info(ai_settings)")
+            }
+            if "background_paused" not in settings_cols:
+                conn.execute(
+                    "ALTER TABLE ai_settings ADD COLUMN background_paused INTEGER NOT NULL DEFAULT 0"
+                )
+
+            job_cols = {
+                row["name"] for row in conn.execute("PRAGMA table_info(ai_jobs)")
+            }
+            m7_job_columns = [
+                ("dedupe_key", "TEXT NOT NULL DEFAULT ''"),
+                ("target_lang", "TEXT NOT NULL DEFAULT 'zh-Hans'"),
+                ("input_hash", "TEXT NOT NULL DEFAULT ''"),
+                ("priority", "INTEGER NOT NULL DEFAULT 50"),
+                ("is_interactive", "INTEGER NOT NULL DEFAULT 0"),
+                ("attempts", "INTEGER NOT NULL DEFAULT 0"),
+                ("max_attempts", "INTEGER NOT NULL DEFAULT 3"),
+                ("total_segments", "INTEGER NOT NULL DEFAULT 1"),
+                ("completed_segments", "INTEGER NOT NULL DEFAULT 0"),
+                ("last_provider_id", "INTEGER"),
+                ("last_provider_name", "TEXT NOT NULL DEFAULT ''"),
+                ("last_key_id", "INTEGER"),
+                ("last_model_id", "TEXT NOT NULL DEFAULT ''"),
+                ("last_binding_id", "INTEGER"),
+                ("last_ledger_id", "INTEGER"),
+                ("error_code", "TEXT NOT NULL DEFAULT ''"),
+                ("error_message", "TEXT NOT NULL DEFAULT ''"),
+                ("safe_to_retry", "INTEGER NOT NULL DEFAULT 0"),
+                ("payload_json", "TEXT NOT NULL DEFAULT '{}'"),
+                ("result_id", "INTEGER"),
+                ("started_at", "INTEGER"),
+                ("finished_at", "INTEGER"),
+                ("next_retry_at", "INTEGER"),
+            ]
+            for col_name, col_def in m7_job_columns:
+                if col_name not in job_cols:
+                    conn.execute(f"ALTER TABLE ai_jobs ADD COLUMN {col_name} {col_def}")
+
+            conn.execute(
+                """CREATE UNIQUE INDEX IF NOT EXISTS idx_ai_jobs_active_dedupe
+                ON ai_jobs(dedupe_key)
+                WHERE dedupe_key != '' AND status IN ('queued', 'running')"""
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_ai_jobs_queue ON ai_jobs(status, is_interactive DESC, priority ASC, id ASC)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_ai_jobs_dedupe ON ai_jobs(dedupe_key, status)"
+            )
+
+            conn.execute("""CREATE TABLE IF NOT EXISTS ai_task_policies (
+                feature TEXT PRIMARY KEY,
+                mode TEXT NOT NULL DEFAULT 'auto',
+                primary_binding_id INTEGER REFERENCES ai_key_models(id) ON DELETE SET NULL,
+                fallback_binding_ids TEXT NOT NULL DEFAULT '[]',
+                updated_at INTEGER NOT NULL DEFAULT 0
+            )""")
+            for feat in M7_DEFAULT_FEATURES:
+                conn.execute(
+                    """INSERT OR IGNORE INTO ai_task_policies(
+                        feature, mode, primary_binding_id, fallback_binding_ids, updated_at
+                    ) VALUES(?, 'auto', NULL, '[]', ?)""",
+                    (feat, ts),
+                )
+
+            conn.execute("""CREATE TABLE IF NOT EXISTS ai_health_state (
+                scope_type TEXT NOT NULL,
+                scope_id TEXT NOT NULL,
+                state TEXT NOT NULL DEFAULT 'healthy',
+                cooldown_until INTEGER,
+                reason_code TEXT NOT NULL DEFAULT '',
+                reason_message TEXT NOT NULL DEFAULT '',
+                half_open_in_flight INTEGER NOT NULL DEFAULT 0,
+                consecutive_failures INTEGER NOT NULL DEFAULT 0,
+                updated_at INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY(scope_type, scope_id)
+            )""")
+
+            conn.execute("""CREATE TABLE IF NOT EXISTS ai_routing_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                job_id INTEGER REFERENCES ai_jobs(id) ON DELETE SET NULL,
+                task_type TEXT NOT NULL,
+                attempt_no INTEGER NOT NULL DEFAULT 1,
+                from_binding_id INTEGER,
+                from_label TEXT NOT NULL DEFAULT '',
+                to_binding_id INTEGER,
+                to_label TEXT NOT NULL DEFAULT '',
+                action TEXT NOT NULL,
+                reason_code TEXT NOT NULL DEFAULT '',
+                reason_message TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL
+            )""")
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_ai_routing_events_created ON ai_routing_events(created_at DESC, id DESC)"
+            )
+
+            if _on_m7_step is not None:
+                _on_m7_step(conn)
+            conn.execute(
+                "INSERT INTO schema_migrations(version, applied_at) VALUES('m7_v1', ?)",
                 (ts,),
             )
             conn.execute("COMMIT")

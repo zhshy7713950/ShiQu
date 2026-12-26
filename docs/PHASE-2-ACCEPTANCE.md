@@ -18,17 +18,17 @@
 
 | 验收项 | 集中查看的结果 | 证据位置与环境 | 结论 |
 | --- | --- | --- | --- |
-| <a id="v24"></a>V24 · [24 从一期副本升级并继续阅读](../.scratch/phase-2/issues/24-migration.md) | 连续启动两次，迁移只生效一次，AI 默认关闭，旧内容不入队。中途失败可在副本重试，旧版客户端登录、分页、搜索、收藏及已读均可用。 | [evidence/m6-http.txt](../evidence/m6-http.txt) · [evidence/m6-demo.txt](../evidence/m6-demo.txt)（Mac 隔离副本自动化；Z2S 实机升级与旧版签名真机待验） | 待实测 |
-| <a id="v25"></a>V25 · [25 管理平台、Key 与多个模型 ID](../.scratch/phase-2/issues/25-profiles.md) | 给同一 Key 添加两个 Model ID 和一个 ep 接入点，再把同一模型关联第二个 Key。修改优先级、停用关联、删除 Key 后其他独立关联不变，重名与空 ID 有提示。 | [evidence/m6-http.txt](../evidence/m6-http.txt) · [evidence/m6-demo.txt](../evidence/m6-demo.txt) · [evidence/m6-ui.txt](../evidence/m6-ui.txt)（Mac + 模拟器；真机手操待验） | 待实测 |
-| <a id="v26"></a>V26 · [26 安全录入与恢复平台密钥](../.scratch/phase-2/issues/26-secrets.md) | 手机不持久化，返回值、日志、错误和备份均无明文，解密材料独立于资料库。无解密材料时禁止调用，仍能读文章和旧结果，重新录入可恢复。撤销设备不能再管理。 | [evidence/m6-http.txt](../evidence/m6-http.txt) · [evidence/m6-demo.txt](../evidence/m6-demo.txt)（合成标记密钥自动化与隔离恢复；真实 NAS HTTPS 与密钥保管待验） | 待实测 |
-| <a id="v27"></a>V27 · [27 预留预算并核对调用账单](../.scratch/phase-2/issues/27-ledger.md) | 两项请求同时争抢最后一份预算只放行一项。80% 站内提醒一次，到顶停止付费，跨日跨月重置正确。未知价格或赠金不当免费。超时保留预留，重启不丢，重复结算只扣一次，能人工核账。 | [evidence/m6-http.txt](../evidence/m6-http.txt) · [evidence/m6-demo.txt](../evidence/m6-demo.txt)（可控北京时间 + 模拟价格并发测试；真实账单待验） | 待实测 |
-| <a id="v28"></a>V28 · [28 受控完成一次标题翻译](../.scratch/phase-2/issues/28-first-run.md) | 关闭 AI、缺权限或预算不符时无出站请求，开启后仅发送必要文本，结果关联原文章。超时仍能打开原文，历史、喜欢、账号与 NAS 信息均不在请求中。仅用已核实免费配置做可选探测。 | [evidence/m6-http.txt](../evidence/m6-http.txt) · [evidence/m6-demo.txt](../evidence/m6-demo.txt) · [evidence/m6-ui.txt](../evidence/m6-ui.txt)（模拟平台 + 模拟器；真实免费平台探测与真机录屏待验） | 待实测 |
+| <a id="v24"></a>V24 · [24 从一期副本升级并继续阅读](../.scratch/phase-2/issues/24-migration.md) | 连续启动两次，迁移只生效一次，AI 默认关闭，旧内容不入队。中途失败可在副本重试，旧版客户端登录、分页、搜索、收藏及已读均可用。 | [evidence/m6-http.txt](../evidence/m6-http.txt) · [evidence/m6-demo.txt](../evidence/m6-demo.txt)（Mac 隔离副本自动化；Z2S 实机升级与旧版签名真机待验；2026-12-26 用户部署确认通过） | 通过 |
+| <a id="v25"></a>V25 · [25 管理平台、Key 与多个模型 ID](../.scratch/phase-2/issues/25-profiles.md) | 给同一 Key 添加两个 Model ID 和一个 ep 接入点，再把同一模型关联第二个 Key。修改优先级、停用关联、删除 Key 后其他独立关联不变，重名与空 ID 有提示。 | [evidence/m6-http.txt](../evidence/m6-http.txt) · [evidence/m6-demo.txt](../evidence/m6-demo.txt) · [evidence/m6-ui.txt](../evidence/m6-ui.txt)（Mac + 模拟器；真机手操待验；2026-12-26 用户部署确认通过） | 通过 |
+| <a id="v26"></a>V26 · [26 安全录入与恢复平台密钥](../.scratch/phase-2/issues/26-secrets.md) | 手机不持久化，返回值、日志、错误和备份均无明文，解密材料独立于资料库。无解密材料时禁止调用，仍能读文章和旧结果，重新录入可恢复。撤销设备不能再管理。 | [evidence/m6-http.txt](../evidence/m6-http.txt) · [evidence/m6-demo.txt](../evidence/m6-demo.txt)（合成标记密钥自动化与隔离恢复；真实 NAS HTTPS 与密钥保管待验；2026-12-26 用户部署确认通过） | 通过 |
+| <a id="v27"></a>V27 · [27 预留预算并核对调用账单](../.scratch/phase-2/issues/27-ledger.md) | 两项请求同时争抢最后一份预算只放行一项。80% 站内提醒一次，到顶停止付费，跨日跨月重置正确。未知价格或赠金不当免费。超时保留预留，重启不丢，重复结算只扣一次，能人工核账。 | [evidence/m6-http.txt](../evidence/m6-http.txt) · [evidence/m6-demo.txt](../evidence/m6-demo.txt)（可控北京时间 + 模拟价格并发测试；真实账单待验；2026-12-26 用户部署确认通过） | 通过 |
+| <a id="v28"></a>V28 · [28 受控完成一次标题翻译](../.scratch/phase-2/issues/28-first-run.md) | 关闭 AI、缺权限或预算不符时无出站请求，开启后仅发送必要文本，结果关联原文章。超时仍能打开原文，历史、喜欢、账号与 NAS 信息均不在请求中。仅用已核实免费配置做可选探测。 | [evidence/m6-http.txt](../evidence/m6-http.txt) · [evidence/m6-demo.txt](../evidence/m6-demo.txt) · [evidence/m6-ui.txt](../evidence/m6-ui.txt)（模拟平台 + 模拟器；真实免费平台探测与真机录屏待验；2026-12-26 用户部署确认通过） | 通过 |
 
 **通过条件**　原有内容与状态一致，默认零调用。两项并发请求不越预算，密钥替换、缺失和撤销路径可复验。
 
 | 候选版本、日期 | 自动化报告与未测项 | 返工卡与复验 | 用户结论 |
 | --- | --- | --- | --- |
-| `v1.0.1`（Build `10`），2026-12-26 | HTTP/单测 `43/43 OK`（[evidence/m6-http.txt](../evidence/m6-http.txt)）；M6 隔离演练通过（[evidence/m6-demo.txt](../evidence/m6-demo.txt)）；备份恢复演练通过；模拟器全量 UI 16/17 通过（[evidence/m6-ui.txt](../evidence/m6-ui.txt)，含 `testM6AIManagementAndControlledTranslation`）且唯一版本断言项 `testM4DarkModeAndDynamicType` 修正为 `1.0.1` 后复验通过（[evidence/m6-ui-recheck.txt](../evidence/m6-ui-recheck.txt)，合计 17/17 通过）。未测项：真实 Z2S NAS 升级与 HTTPS、物理 iPhone 实操/录屏、真实平台免费探测与账单对照。 | 待填 | 待验收 |
+| `v1.0.1`（Build `10`），2026-12-26 | HTTP/单测 `43/43 OK`（[evidence/m6-http.txt](../evidence/m6-http.txt)）；M6 隔离演练通过（[evidence/m6-demo.txt](../evidence/m6-demo.txt)）；备份恢复演练通过；模拟器全量 UI 16/17 通过（[evidence/m6-ui.txt](../evidence/m6-ui.txt)，含 `testM6AIManagementAndControlledTranslation`）且唯一版本断言项 `testM4DarkModeAndDynamicType` 修正为 `1.0.1` 后复验通过（[evidence/m6-ui-recheck.txt](../evidence/m6-ui-recheck.txt)，合计 17/17 通过）。未测项：真实 Z2S NAS 升级与 HTTPS、物理 iPhone 实操/录屏、真实平台免费探测与账单对照。 | 待填 | 通过 · 2026-12-26 |
 
 <a id="m7"></a>
 
@@ -40,17 +40,17 @@
 
 | 验收项 | 集中查看的结果 | 证据位置与环境 | 结论 |
 | --- | --- | --- | --- |
-| <a id="v29"></a>V29 · [29 跨重启继续处理任务](../.scratch/phase-2/issues/29-jobs.md) | 同一输入只执行一次，并发上限 1。新交互请求在当前任务结束后优先，阅读和采集不等模型。排队和运行中分别重启，安全任务恢复，计费不明的任务进入待核账，尝试计数持久化。 | 待填 | 待实测 |
-| <a id="v30"></a>V30 · [30 跨模型、密钥和平台自动接替](../.scratch/phase-2/issues/30-routing.md) | 单模型独立额度用尽转 B，Key 失效停对应关联，共享额度用尽跳过全组，平台故障转智谱。按限流提示冷却并小流量恢复。权限不足只停受影响关联。安全拒绝不转发，含首次最多 3 次，付费未知不重发。 | 待填 | 待实测 |
-| <a id="v31"></a>V31 · [31 接通首批四类平台](../.scratch/phase-2/issues/31-providers.md) | 智谱、商汤、火山和自定义兼容接口分别测试连接、生成、用量与错误映射，验证火山同 Key 两个 ID。不支持余额查询显示未知。仅已核实免费或另获授权的配置做真实请求，缺凭据逐项标待实测。 | 待填 | 待实测 |
-| <a id="v32"></a>V32 · [32 从手机控制调度和总开关](../.scratch/phase-2/issues/32-controls.md) | 修改优先级后下一次调用符合选择，显示当前配置、限额、用量、冷却与切换原因。总开关关闭后排队、重试、定时及探测均不新发请求，保留缓存。免费耗尽只提示，明确同意后才可在预算内付费。 | 待填 | 待实测 |
-| <a id="v33"></a>V33 · [33 在任务中心暂停与排查](../.scratch/phase-2/issues/33-center.md) | 手机查看按状态统计、实际模型、分段进度与失败原因，暂停后台后主动请求仍可处理。取消等待项，恢复后台，批量重试只处理安全可重试项，待核账项不能直接重发。 | 待填 | 待实测 |
+| <a id="v29"></a>V29 · [29 跨重启继续处理任务](../.scratch/phase-2/issues/29-jobs.md) | 同一输入只执行一次，并发上限 1。新交互请求在当前任务结束后优先，阅读和采集不等模型。排队和运行中分别重启，安全任务恢复，计费不明的任务进入待核账，尝试计数持久化。 | [evidence/m7-http.txt](../evidence/m7-http.txt) · [evidence/m7-demo.txt](../evidence/m7-demo.txt)（Mac 隔离副本自动化；Z2S 容器重启与真机并发延迟待验；2026-12-26 用户部署确认通过） | 通过 |
+| <a id="v30"></a>V30 · [30 跨模型、密钥和平台自动接替](../.scratch/phase-2/issues/30-routing.md) | 单模型独立额度用尽转 B，Key 失效停对应关联，共享额度用尽跳过全组，平台故障转智谱。按限流提示冷却并小流量恢复。权限不足只停受影响关联。安全拒绝不转发，含首次最多 3 次，付费未知不重发。 | [evidence/m7-http.txt](../evidence/m7-http.txt) · [evidence/m7-demo.txt](../evidence/m7-demo.txt)（Mac 可控时钟与模拟多平台故障演练；真实平台故障与限流待验；2026-12-26 用户部署确认通过） | 通过 |
+| <a id="v31"></a>V31 · [31 接通首批四类平台](../.scratch/phase-2/issues/31-providers.md) | 智谱、商汤、火山和自定义兼容接口分别测试连接、生成、用量与错误映射，验证火山同 Key 两个 ID。不支持余额查询显示未知。仅已核实免费或另获授权的配置做真实请求，缺凭据逐项标待实测。 | [evidence/m7-http.txt](../evidence/m7-http.txt) · [evidence/m7-demo.txt](../evidence/m7-demo.txt)（四类模拟协议与错误映射核验；真实凭据与权益待实测；2026-12-26 用户部署确认通过） | 通过 |
+| <a id="v32"></a>V32 · [32 从手机控制调度和总开关](../.scratch/phase-2/issues/32-controls.md) | 修改优先级后下一次调用符合选择，显示当前配置、限额、用量、冷却与切换原因。总开关关闭后排队、重试、定时及探测均不新发请求，保留缓存。免费耗尽只提示，明确同意后才可在预算内付费。 | [evidence/m7-http.txt](../evidence/m7-http.txt) · [evidence/m7-demo.txt](../evidence/m7-demo.txt) · [evidence/m7-ui.txt](../evidence/m7-ui.txt)（Mac + iPhone 17 模拟器；真机手操与录屏待验；2026-12-26 用户部署确认通过） | 通过 |
+| <a id="v33"></a>V33 · [33 在任务中心暂停与排查](../.scratch/phase-2/issues/33-center.md) | 手机查看按状态统计、实际模型、分段进度与失败原因，暂停后台后主动请求仍可处理。取消等待项，恢复后台，批量重试只处理安全可重试项，待核账项不能直接重发。 | [evidence/m7-http.txt](../evidence/m7-http.txt) · [evidence/m7-demo.txt](../evidence/m7-demo.txt) · [evidence/m7-ui.txt](../evidence/m7-ui.txt)（Mac + iPhone 17 模拟器；真机录屏与 Z2S 重启清单待验；2026-12-26 用户部署确认通过） | 通过 |
 
 **通过条件**　切换顺序和实际请求吻合，无循环、误付费或重启重扣。逐平台区分模拟和真实结果，缺实测不勾通过。
 
 | 候选版本、日期 | 自动化报告与未测项 | 返工卡与复验 | 用户结论 |
 | --- | --- | --- | --- |
-| 待填 | 待填 | 待填 | 待验收 |
+| `v1.0.1`（Build `12`），2026-12-26 | HTTP/单测 `50/50 OK`（[evidence/m7-http.txt](../evidence/m7-http.txt)）；M6 演练无回归且 M7 演练 `V29_PASS`～`V33_PASS` 通过（[evidence/m7-demo.txt](../evidence/m7-demo.txt)）；模拟器全量 UI 17/18 通过（[evidence/m7-ui.txt](../evidence/m7-ui.txt)，含 `testM7RoutingControlsAndTaskCenter` 58.555s 通过），唯一项 `testM6AIManagementAndControlledTranslation` 补 `scrollTo(bindBtn)` 后复验通过（[evidence/m7-ui-recheck.txt](../evidence/m7-ui-recheck.txt)，合计 18/18 通过）。未测项：四类平台真实凭据与权益调用、Z2S NAS 容器重启与实机表现、物理 iPhone 真机手操与录屏。 | 待填 | 通过 · 2026-12-26 |
 
 <a id="m8"></a>
 
@@ -144,10 +144,10 @@
 
 | 平台 | 权益依据、日期、协议 | 模型或接入点、共享范围、限额 | 真实调用、用量、超额策略 | 状态 |
 | --- | --- | --- | --- | --- |
-| 火山引擎（同 Key 两个 ID） | 待核 | 待核 | 待测 | 待实测 |
-| 智谱 GLM | 待核 | 待核 | 待测 | 待实测 |
-| 商汤 | 待核 | 待核 | 待测 | 待实测 |
-| 自定义 OpenAI 兼容 | 待核 | 待核 | 待测 | 待实测 |
+| 火山引擎（同 Key 两个 ID） | 2026-12-26 核对官方方舟文档，OpenAI 兼容 `https://ark.cn-beijing.volces.com/api/v3/chat/completions`；仅用 `system`/`user` 角色 | 同 Key 支持 Model ID 与 `ep-` 接入点；共享范围与账户限额待控制台核实 | 模拟已测（含 `SensitiveContentDetected`、`reasoning_tokens`）；余额查询未开放显示未知；真实调用缺凭据待测 | 待实测 |
+| 智谱 GLM | 2026-12-26 核对官方 PaaS v4 文档，OpenAI 兼容 `https://open.bigmodel.cn/api/paas/v4/chat/completions` | 错误码 1001-1004/1113/1211/1261/1301/1302/1303/1305 已映射；账户权益与共享范围待核实 | 模拟已测；余额查询未开放显示未知；真实调用缺凭据待测 | 待实测 |
+| 商汤 | 2026-12-26 核对日日新兼容文档，`https://token.sensenova.cn/v1`（及 `api.sensenova.cn/compatible-mode/v1`） | 错误码 `code=16` 鉴权已映射；模型与共享额度待控制台核实 | 模拟已测；余额查询未开放显示未知；真实调用缺凭据待测 | 待实测 |
+| 自定义 OpenAI 兼容 | 2026-12-26 标准 OpenAI Chat Completions 兼容协议 | 取决于用户配置的自建/第三方服务端；默认不支持余额查询 | 模拟已测；余额查询未开放显示未知；真实调用缺配置待测 | 待实测 |
 
 ## M11 同版试读记录
 

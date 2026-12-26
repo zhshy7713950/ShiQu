@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, SecretStr
 
+from . import ai_providers, ai_runtime
 from .net import FetchError, FetchResponse, safe_post_json
 from .storage import database
 
@@ -27,7 +28,16 @@ MICRO_PER_YUAN = 1_000_000
 
 VALID_PROVIDER_KINDS = {"volcengine", "zhipu", "sensetime", "openai_compat"}
 VALID_PRICING_TIERS = {"free_verified", "paid", "grant", "unknown"}
-VALID_CAPABILITIES = {"title_translate"}
+VALID_CAPABILITIES = {
+    "title_translate",
+    "full_translate",
+    "translate",
+    "summary",
+    "score",
+    "comments",
+    "events",
+    "edition",
+}
 
 DEFAULT_MONTHLY_BUDGET_MICRO_YUAN = 10_000_000  # ¥10.00
 DEFAULT_ALERT_THRESHOLD_PCT = 80
@@ -221,9 +231,11 @@ def _secret_state(master_key: bytes | None, row) -> str:
 
 
 def _settings_dict(row) -> dict:
+    keys = set(row.keys())
     return {
         "enabled": bool(row["enabled"]),
         "paid_enabled": bool(row["paid_enabled"]),
+        "background_paused": bool(row["background_paused"]) if "background_paused" in keys else False,
         "monthly_budget_micro_yuan": int(row["monthly_budget_micro_yuan"]),
         "monthly_budget_yuan": _micro_to_yuan_str(row["monthly_budget_micro_yuan"]),
         "daily_request_limit": row["daily_request_limit"],
@@ -233,24 +245,73 @@ def _settings_dict(row) -> dict:
     }
 
 
-def _provider_dict(row, keys: list[dict], models: list[dict], bindings: list[dict]) -> dict:
+def _scope_health_dict(health_map: dict, scope_type: str, scope_id: str, now_ts: int) -> dict:
+    h = health_map.get((scope_type, str(scope_id)))
+    if not h:
+        return {"health_state": "healthy", "cooldown_until": None, "cooldown_remaining_sec": 0, "reason_code": "", "reason_message": ""}
+    until = h["cooldown_until"]
+    rem = max(0, int(until) - now_ts) if until and h["state"] in ("cooldown", "half_open") else 0
     return {
+        "health_state": h["state"],
+        "cooldown_until": until,
+        "cooldown_remaining_sec": rem,
+        "reason_code": h["reason_code"],
+        "reason_message": h["reason_message"],
+    }
+
+
+def _day_usage_by_scope(db, day_key: str) -> tuple[dict[int, dict], dict[int, dict]]:
+    by_key: dict[int, dict] = {}
+    by_binding: dict[int, dict] = {}
+    rows = db.execute(
+        """SELECT key_id, binding_id, count(*) AS requests,
+            coalesce(sum(CASE WHEN status IN ('settled','reconciled')
+                THEN input_tokens + output_tokens + reasoning_tokens
+                ELSE reserved_tokens END), 0) AS tokens
+        FROM ai_ledger
+        WHERE day_key = ? AND status IN ('reserved','pending_reconcile','settled','reconciled')
+        GROUP BY key_id, binding_id""",
+        (day_key,),
+    ).fetchall()
+    for r in rows:
+        req = int(r["requests"])
+        tok = int(r["tokens"])
+        if r["key_id"] is not None:
+            k = by_key.setdefault(int(r["key_id"]), {"requests": 0, "tokens": 0})
+            k["requests"] += req
+            k["tokens"] += tok
+        if r["binding_id"] is not None:
+            b = by_binding.setdefault(int(r["binding_id"]), {"requests": 0, "tokens": 0})
+            b["requests"] += req
+            b["tokens"] += tok
+    return by_key, by_binding
+
+
+def _provider_dict(row, keys: list[dict], models: list[dict], bindings: list[dict], health_info: dict | None = None) -> dict:
+    spec = ai_providers.PROVIDER_SPECS.get(row["kind"], {})
+    data = {
         "id": int(row["id"]),
         "name": row["name"],
         "kind": row["kind"],
         "base_url": row["base_url"],
         "enabled": bool(row["enabled"]),
         "priority": int(row["priority"]),
+        "balance_status": "unknown",
+        "supports_balance_query": bool(spec.get("supports_balance_query", False)),
+        "docs_url": spec.get("docs_url", ""),
         "created_at": int(row["created_at"]),
         "updated_at": int(row["updated_at"]),
         "keys": keys,
         "models": models,
         "bindings": bindings,
     }
+    if health_info:
+        data.update(health_info)
+    return data
 
 
-def _key_dict(row, master_key: bytes | None) -> dict:
-    return {
+def _key_dict(row, master_key: bytes | None, health_info: dict | None = None, day_usage: dict | None = None) -> dict:
+    data = {
         "id": int(row["id"]),
         "provider_id": int(row["provider_id"]),
         "name": row["name"],
@@ -261,9 +322,15 @@ def _key_dict(row, master_key: bytes | None) -> dict:
         "secret_fingerprint": row["secret_fingerprint"],
         "secret_status": _secret_state(master_key, row),
         "key_version": int(row["key_version"]),
+        "balance_status": "unknown",
+        "today_requests": int(day_usage["requests"]) if day_usage else 0,
+        "today_tokens": int(day_usage["tokens"]) if day_usage else 0,
         "created_at": int(row["created_at"]),
         "updated_at": int(row["updated_at"]),
     }
+    if health_info:
+        data.update(health_info)
+    return data
 
 
 def _model_dict(row) -> dict:
@@ -288,8 +355,8 @@ def _model_dict(row) -> dict:
     }
 
 
-def _binding_dict(row) -> dict:
-    return {
+def _binding_dict(row, health_info: dict | None = None, day_usage: dict | None = None) -> dict:
+    data = {
         "id": int(row["id"]),
         "key_id": int(row["key_id"]),
         "model_row_id": int(row["model_id"]),
@@ -299,12 +366,22 @@ def _binding_dict(row) -> dict:
         "is_endpoint": bool(row["is_endpoint"]) if "is_endpoint" in row.keys() else False,
         "enabled": bool(row["enabled"]),
         "priority": int(row["priority"]),
+        "today_requests": int(day_usage["requests"]) if day_usage else 0,
+        "today_tokens": int(day_usage["tokens"]) if day_usage else 0,
         "created_at": int(row["created_at"]),
         "updated_at": int(row["updated_at"]),
     }
+    if health_info:
+        data.update(health_info)
+    return data
 
 
-def _load_providers_tree(db, master_key: bytes | None) -> list[dict]:
+def _load_providers_tree(db, master_key: bytes | None, *, now_ts: int | None = None, day_key: str | None = None) -> list[dict]:
+    ts = int(now_ts if now_ts is not None else time())
+    dkey = day_key or _period_keys(ts)[0]
+    health_map = ai_runtime._load_health_map(db)
+    usage_by_key, usage_by_binding = _day_usage_by_scope(db, dkey)
+
     provs = db.execute("SELECT * FROM ai_providers ORDER BY priority ASC, id ASC").fetchall()
     keys_rows = db.execute("SELECT * FROM ai_keys ORDER BY priority ASC, id ASC").fetchall()
     model_rows = db.execute("SELECT * FROM ai_models ORDER BY priority ASC, id ASC").fetchall()
@@ -320,7 +397,15 @@ def _load_providers_tree(db, master_key: bytes | None) -> list[dict]:
 
     keys_by_p: dict[int, list[dict]] = {}
     for r in keys_rows:
-        keys_by_p.setdefault(int(r["provider_id"]), []).append(_key_dict(r, master_key))
+        kid = int(r["id"])
+        keys_by_p.setdefault(int(r["provider_id"]), []).append(
+            _key_dict(
+                r,
+                master_key,
+                _scope_health_dict(health_map, "key", str(kid), ts),
+                usage_by_key.get(kid),
+            )
+        )
 
     models_by_p: dict[int, list[dict]] = {}
     for r in model_rows:
@@ -328,7 +413,14 @@ def _load_providers_tree(db, master_key: bytes | None) -> list[dict]:
 
     bindings_by_p: dict[int, list[dict]] = {}
     for r in binding_rows:
-        bindings_by_p.setdefault(int(r["provider_id"]), []).append(_binding_dict(r))
+        bid = int(r["id"])
+        bindings_by_p.setdefault(int(r["provider_id"]), []).append(
+            _binding_dict(
+                r,
+                _scope_health_dict(health_map, "binding", str(bid), ts),
+                usage_by_binding.get(bid),
+            )
+        )
 
     return [
         _provider_dict(
@@ -336,6 +428,7 @@ def _load_providers_tree(db, master_key: bytes | None) -> list[dict]:
             keys_by_p.get(int(p["id"]), []),
             models_by_p.get(int(p["id"]), []),
             bindings_by_p.get(int(p["id"]), []),
+            _scope_health_dict(health_map, "provider", str(int(p["id"])), ts),
         )
         for p in provs
     ]
@@ -355,46 +448,13 @@ def _get_settings(db) -> sqlite3.Row:
     return db.execute("SELECT * FROM ai_settings WHERE id=1").fetchone()
 
 
-def _select_next_candidate(db, master_key: bytes | None, task_type: str = "title_translate"):
+def _select_next_candidate(db, master_key: bytes | None, task_type: str = "title_translate", *, now_ts: int | None = None):
     """Select the highest-priority eligible (provider, key, model, binding) candidate."""
-    settings = _get_settings(db)
-    paid_allowed = bool(settings["paid_enabled"])
-    rows = db.execute(
-        """SELECT
-            b.id AS binding_id, b.priority AS binding_priority,
-            p.id AS provider_id, p.name AS provider_name, p.kind AS provider_kind,
-            p.base_url AS base_url, p.priority AS provider_priority,
-            k.id AS key_id, k.name AS key_name, k.provider_id AS k_provider_id,
-            k.secret_ciphertext, k.secret_nonce, k.secret_tag, k.secret_key_id,
-            k.key_version, k.priority AS key_priority,
-            m.id AS model_row_id, m.model_id AS model_code, m.display_name,
-            m.is_endpoint, m.capabilities, m.pricing_tier,
-            m.input_price_micro_per_1k, m.output_price_micro_per_1k,
-            m.reasoning_price_micro_per_1k, m.max_context_tokens,
-            m.max_output_tokens, m.thinking_supported, m.priority AS model_priority
-        FROM ai_key_models b
-        JOIN ai_keys k ON k.id = b.key_id
-        JOIN ai_models m ON m.id = b.model_id
-        JOIN ai_providers p ON p.id = k.provider_id AND p.id = m.provider_id
-        WHERE b.enabled = 1 AND k.enabled = 1 AND m.enabled = 1 AND p.enabled = 1
-        ORDER BY
-            CASE WHEN m.pricing_tier = 'free_verified' THEN 0 ELSE 1 END ASC,
-            b.priority ASC, m.priority ASC, k.priority ASC, p.priority ASC, b.id ASC"""
-    ).fetchall()
-
-    for r in rows:
-        caps = _parse_capabilities(r["capabilities"])
-        if task_type not in caps:
-            continue
-        tier = r["pricing_tier"]
-        if tier != "free_verified" and not paid_allowed:
-            continue
-        if tier == "unknown":
-            continue
-        if _secret_state(master_key, r) != "ready":
-            continue
-        return r
-    return None
+    ts = int(now_ts if now_ts is not None else time())
+    candidates, _diag = ai_runtime.select_candidates(
+        db, master_key, task_type, now_ts=ts, secret_state_fn=_secret_state
+    )
+    return candidates[0] if candidates else None
 
 
 def _month_usage(db, month_key: str) -> dict:
@@ -766,6 +826,7 @@ def release_ledger(directory, ledger_id: int, error_code: str, note: str, now=ti
 class SettingsUpdate(BaseModel):
     enabled: bool | None = None
     paid_enabled: bool | None = None
+    background_paused: bool | None = None
     monthly_budget_micro_yuan: int | None = Field(default=None, ge=0)
     monthly_budget_yuan: str | float | int | None = None
     daily_request_limit: int | None = Field(default=None, ge=0)
@@ -773,6 +834,32 @@ class SettingsUpdate(BaseModel):
     daily_token_limit: int | None = Field(default=None, ge=0)
     clear_daily_token_limit: bool = False
     alert_threshold_pct: int | None = Field(default=None, ge=1, le=100)
+
+
+class PolicyUpdate(BaseModel):
+    mode: str = Field(max_length=32)
+    primary_binding_id: int | None = None
+    fallback_binding_ids: list[int] = Field(default_factory=list)
+
+
+class HealthResetPayload(BaseModel):
+    scope_type: str | None = None
+    scope_id: str | None = None
+
+
+class JobCreatePayload(BaseModel):
+    post_id: int | None = None
+    task_type: str = Field(default="title_translate", max_length=32)
+    target_lang: str = Field(default="zh-Hans", max_length=16)
+    text: str | None = Field(default=None, max_length=20000)
+    interactive: bool = False
+    priority: int | None = Field(default=None, ge=1, le=1000)
+    total_segments: int = Field(default=1, ge=1, le=20)
+    force: bool = False
+
+
+class ProbePayload(BaseModel):
+    confirm_paid: bool = False
 
 
 class ProviderCreate(BaseModel):
@@ -910,6 +997,7 @@ def _load_binding_full(db, binding_id: int):
             p.id AS provider_id, p.name AS provider_name, p.kind AS provider_kind,
             p.base_url AS base_url, p.enabled AS provider_enabled,
             k.id AS key_id, k.name AS key_name, k.enabled AS key_enabled,
+            k.quota_group AS quota_group,
             k.secret_ciphertext, k.secret_nonce, k.secret_tag, k.secret_key_id,
             k.key_version,
             m.id AS model_row_id, m.model_id AS model_code, m.display_name,
@@ -924,6 +1012,23 @@ def _load_binding_full(db, binding_id: int):
         WHERE b.id = ?""",
         (binding_id,),
     ).fetchone()
+
+
+def _routing_event_dict(row) -> dict:
+    return {
+        "id": int(row["id"]),
+        "job_id": row["job_id"],
+        "task_type": row["task_type"],
+        "attempt_no": int(row["attempt_no"]),
+        "from_binding_id": row["from_binding_id"],
+        "from_label": row["from_label"],
+        "to_binding_id": row["to_binding_id"],
+        "to_label": row["to_label"],
+        "action": row["action"],
+        "reason_code": row["reason_code"],
+        "reason_message": row["reason_message"],
+        "created_at": int(row["created_at"]),
+    }
 
 
 def register(
@@ -958,7 +1063,10 @@ def register(
             month = _month_usage(db, month_key)
             day = _day_usage(db, day_key)
             secret_mat = _secret_material_summary(db, master_key)
-            candidate = _select_next_candidate(db, master_key, "title_translate")
+            candidates, diag = ai_runtime.select_candidates(
+                db, master_key, "title_translate", now_ts=ts, secret_state_fn=_secret_state
+            )
+            candidate = candidates[0] if candidates else None
             alerts = [
                 _alert_dict(r)
                 for r in db.execute(
@@ -966,7 +1074,21 @@ def register(
                     (month_key,),
                 ).fetchall()
             ]
-            providers = _load_providers_tree(db, master_key)
+            providers = _load_providers_tree(db, master_key, now_ts=ts, day_key=day_key)
+            policies = ai_runtime.list_policies(db)
+            health_rows = [
+                dict(r)
+                for r in db.execute(
+                    "SELECT * FROM ai_health_state WHERE state!='healthy' ORDER BY updated_at DESC"
+                ).fetchall()
+            ]
+            recent_switches = [
+                _routing_event_dict(r)
+                for r in db.execute(
+                    "SELECT * FROM ai_routing_events ORDER BY id DESC LIMIT 10"
+                ).fetchall()
+            ]
+            jobs_sum = ai_runtime.jobs_summary(db)
         next_model = None
         if settings["enabled"] and candidate is not None:
             next_model = {
@@ -982,9 +1104,20 @@ def register(
             "day": day,
             "secret_material": secret_mat,
             "next_model": next_model,
+            "free_exhausted": bool(diag.get("free_exhausted")),
+            "all_cooling_down": bool(diag.get("all_cooling_down")),
+            "routing_diagnostic": diag,
             "alerts": alerts,
             "providers": providers,
+            "policies": policies,
+            "health": health_rows,
+            "recent_switches": recent_switches,
+            "jobs_summary": jobs_sum,
         }
+
+    @routes.get("/v1/ai/provider-specs")
+    def provider_specs():
+        return list(ai_providers.PROVIDER_SPECS.values())
 
     @routes.put("/v1/ai/settings")
     def update_settings(payload: SettingsUpdate):
@@ -994,6 +1127,11 @@ def register(
             row = _get_settings(db)
             enabled = int(payload.enabled) if payload.enabled is not None else int(row["enabled"])
             paid_enabled = int(payload.paid_enabled) if payload.paid_enabled is not None else int(row["paid_enabled"])
+            bg_paused = (
+                int(payload.background_paused)
+                if payload.background_paused is not None
+                else int(row["background_paused"]) if "background_paused" in row.keys() else 0
+            )
             if payload.monthly_budget_yuan is not None:
                 budget = _yuan_to_micro(payload.monthly_budget_yuan)
             elif payload.monthly_budget_micro_yuan is not None:
@@ -1014,13 +1152,262 @@ def register(
                 daily_tok = row["daily_token_limit"]
             threshold = int(payload.alert_threshold_pct) if payload.alert_threshold_pct is not None else int(row["alert_threshold_pct"])
             db.execute(
-                """UPDATE ai_settings SET enabled=?, paid_enabled=?, monthly_budget_micro_yuan=?,
-                    daily_request_limit=?, daily_token_limit=?, alert_threshold_pct=?, updated_at=?
+                """UPDATE ai_settings SET enabled=?, paid_enabled=?, background_paused=?,
+                    monthly_budget_micro_yuan=?, daily_request_limit=?, daily_token_limit=?,
+                    alert_threshold_pct=?, updated_at=?
                 WHERE id=1""",
-                (enabled, paid_enabled, budget, daily_req, daily_tok, threshold, ts),
+                (enabled, paid_enabled, bg_paused, budget, daily_req, daily_tok, threshold, ts),
             )
             updated = db.execute("SELECT * FROM ai_settings WHERE id=1").fetchone()
         return _settings_dict(updated)
+
+    @routes.get("/v1/ai/policies")
+    def get_policies():
+        ts = int(now())
+        master_key = _current_master_key()
+        with database(directory) as db:
+            policies = ai_runtime.list_policies(db)
+            out = []
+            for p in policies:
+                feat = p["feature"]
+                cands, diag = ai_runtime.select_candidates(
+                    db, master_key, feat, now_ts=ts, secret_state_fn=_secret_state
+                )
+                effective = None
+                if cands:
+                    c = cands[0]
+                    effective = {
+                        "binding_id": int(c["binding_id"]),
+                        "provider_name": c["provider_name"],
+                        "key_name": c["key_name"],
+                        "model_id": c["model_code"],
+                        "pricing_tier": c["pricing_tier"],
+                    }
+                out.append({**p, "effective_model": effective, "diagnostic": diag})
+            return out
+
+    @routes.put("/v1/ai/policies/{feature}")
+    def update_policy(feature: str, payload: PolicyUpdate):
+        if feature not in ai_runtime.VALID_FEATURES:
+            raise HTTPException(400, "不支持的功能项")
+        mode = payload.mode.strip()
+        if mode not in ai_runtime.VALID_POLICY_MODES:
+            raise HTTPException(400, "不支持的调度模式")
+        ts = int(now())
+        with database(directory) as db:
+            db.execute("BEGIN IMMEDIATE")
+            primary = payload.primary_binding_id
+            fallbacks = [int(x) for x in payload.fallback_binding_ids if int(x) != primary]
+            all_ids = ([primary] if primary is not None else []) + fallbacks
+            if all_ids:
+                placeholders = ",".join("?" for _ in all_ids)
+                found = {
+                    int(r["id"])
+                    for r in db.execute(
+                        f"SELECT id FROM ai_key_models WHERE id IN ({placeholders})", all_ids
+                    ).fetchall()
+                }
+                if any(bid not in found for bid in all_ids):
+                    raise HTTPException(404, "指定的模型关联不存在")
+            db.execute(
+                """INSERT INTO ai_task_policies(feature, mode, primary_binding_id, fallback_binding_ids, updated_at)
+                VALUES(?,?,?,?,?)
+                ON CONFLICT(feature) DO UPDATE SET
+                    mode=excluded.mode,
+                    primary_binding_id=excluded.primary_binding_id,
+                    fallback_binding_ids=excluded.fallback_binding_ids,
+                    updated_at=excluded.updated_at""",
+                (feature, mode, primary, json.dumps(fallbacks), ts),
+            )
+            row = ai_runtime._get_policy_row(db, feature)
+        return row
+
+    @routes.get("/v1/ai/health")
+    def get_health():
+        ts = int(now())
+        with database(directory) as db:
+            rows = db.execute("SELECT * FROM ai_health_state ORDER BY updated_at DESC").fetchall()
+            out = []
+            for r in rows:
+                until = r["cooldown_until"]
+                rem = max(0, int(until) - ts) if until and r["state"] in ("cooldown", "half_open") else 0
+                out.append(
+                    {
+                        "scope_type": r["scope_type"],
+                        "scope_id": str(r["scope_id"]),
+                        "state": r["state"],
+                        "cooldown_until": until,
+                        "cooldown_remaining_sec": rem,
+                        "reason_code": r["reason_code"],
+                        "reason_message": r["reason_message"],
+                        "half_open_in_flight": int(r["half_open_in_flight"]),
+                        "consecutive_failures": int(r["consecutive_failures"]),
+                        "updated_at": int(r["updated_at"]),
+                    }
+                )
+            return out
+
+    @routes.post("/v1/ai/health/reset")
+    def reset_health_route(payload: HealthResetPayload):
+        ts = int(now())
+        with database(directory) as db:
+            count = ai_runtime.reset_health(db, payload.scope_type, payload.scope_id, ts=ts)
+        return {"ok": True, "reset_count": count}
+
+    @routes.get("/v1/ai/routing-events")
+    def list_routing_events(limit: int = 50):
+        lim = max(1, min(int(limit), 200))
+        with database(directory) as db:
+            rows = db.execute(
+                "SELECT * FROM ai_routing_events ORDER BY id DESC LIMIT ?", (lim,)
+            ).fetchall()
+            return [_routing_event_dict(r) for r in rows]
+
+    @routes.post("/v1/ai/jobs")
+    def create_job(payload: JobCreatePayload):
+        job, deduped = ai_runtime.enqueue_job(
+            directory,
+            post_id=payload.post_id,
+            task_type=payload.task_type.strip(),
+            target_lang=payload.target_lang.strip() or "zh-Hans",
+            text=payload.text,
+            interactive=payload.interactive,
+            priority=payload.priority,
+            total_segments=payload.total_segments,
+            force=payload.force,
+            now=now,
+        )
+        return {"job": job, "deduplicated": deduped}
+
+    @routes.get("/v1/ai/jobs")
+    def list_jobs(status: str | None = None, limit: int = 100):
+        lim = max(1, min(int(limit), 200))
+        with database(directory) as db:
+            clauses = []
+            params: list = []
+            if status:
+                clauses.append("j.status = ?")
+                params.append(status)
+            where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+            rows = db.execute(
+                f"""SELECT j.*, coalesce(p.title, '') AS post_title
+                FROM ai_jobs j LEFT JOIN posts p ON p.id = j.post_id
+                {where}
+                ORDER BY CASE j.status
+                    WHEN 'running' THEN 0
+                    WHEN 'queued' THEN 1
+                    WHEN 'pending_reconcile' THEN 2
+                    WHEN 'failed' THEN 3
+                    WHEN 'cancelled' THEN 4
+                    ELSE 5 END ASC,
+                    j.is_interactive DESC, j.priority ASC, j.id DESC
+                LIMIT ?""",
+                [*params, lim],
+            ).fetchall()
+            summary = ai_runtime.jobs_summary(db)
+            settings = _get_settings(db)
+            paused = bool(settings["background_paused"]) if "background_paused" in settings.keys() else False
+        return {
+            "items": [ai_runtime._job_dict(r) for r in rows],
+            "summary": summary,
+            "background_paused": paused,
+        }
+
+    @routes.get("/v1/ai/jobs/{job_id}")
+    def get_job(job_id: int):
+        with database(directory) as db:
+            row = db.execute(
+                "SELECT j.*, coalesce(p.title, '') AS post_title FROM ai_jobs j LEFT JOIN posts p ON p.id = j.post_id WHERE j.id=?",
+                (job_id,),
+            ).fetchone()
+            if not row:
+                raise HTTPException(404, "找不到任务")
+            return ai_runtime._job_dict(row)
+
+    @routes.post("/v1/ai/jobs/{job_id}/cancel")
+    def cancel_job(job_id: int):
+        ts = int(now())
+        with database(directory) as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT status FROM ai_jobs WHERE id=?", (job_id,)).fetchone()
+            if not row:
+                raise HTTPException(404, "找不到任务")
+            if row["status"] != "queued":
+                raise HTTPException(409, "仅支持取消等待中的任务")
+            db.execute(
+                "UPDATE ai_jobs SET status='cancelled', safe_to_retry=0, finished_at=?, updated_at=? WHERE id=?",
+                (ts, ts, job_id),
+            )
+            updated = db.execute(
+                "SELECT j.*, coalesce(p.title, '') AS post_title FROM ai_jobs j LEFT JOIN posts p ON p.id = j.post_id WHERE j.id=?",
+                (job_id,),
+            ).fetchone()
+        return ai_runtime._job_dict(updated)
+
+    @routes.post("/v1/ai/jobs/pause")
+    def pause_background_jobs():
+        ts = int(now())
+        with database(directory) as db:
+            _get_settings(db)
+            db.execute("UPDATE ai_settings SET background_paused=1, updated_at=? WHERE id=1", (ts,))
+        return {"ok": True, "background_paused": True}
+
+    @routes.post("/v1/ai/jobs/resume")
+    def resume_background_jobs():
+        ts = int(now())
+        with database(directory) as db:
+            _get_settings(db)
+            db.execute("UPDATE ai_settings SET background_paused=0, updated_at=? WHERE id=1", (ts,))
+        return {"ok": True, "background_paused": False}
+
+    @routes.post("/v1/ai/jobs/retry-safe")
+    def retry_safe_jobs():
+        ts = int(now())
+        with database(directory) as db:
+            db.execute("BEGIN IMMEDIATE")
+            cur = db.execute(
+                """UPDATE ai_jobs SET status='queued', attempts=0, error_code='', error_message='',
+                    finished_at=NULL, updated_at=?
+                WHERE status='failed' AND safe_to_retry=1""",
+                (ts,),
+            )
+            retried = int(cur.rowcount)
+            skipped_pending = int(
+                db.execute("SELECT count(*) FROM ai_jobs WHERE status='pending_reconcile'").fetchone()[0]
+            )
+            skipped_unsafe = int(
+                db.execute("SELECT count(*) FROM ai_jobs WHERE status='failed' AND safe_to_retry=0").fetchone()[0]
+            )
+        return {
+            "ok": True,
+            "retried": retried,
+            "skipped_pending_reconcile": skipped_pending,
+            "skipped_unsafe": skipped_unsafe,
+        }
+
+    @routes.post("/v1/ai/jobs/{job_id}/retry")
+    def retry_single_job(job_id: int):
+        ts = int(now())
+        with database(directory) as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT * FROM ai_jobs WHERE id=?", (job_id,)).fetchone()
+            if not row:
+                raise HTTPException(404, "找不到任务")
+            if row["status"] == "pending_reconcile":
+                raise HTTPException(409, "待核账任务计费状态不明，禁止直接重发")
+            if row["status"] != "failed" or not bool(row["safe_to_retry"]):
+                raise HTTPException(409, "该任务不可安全重试")
+            db.execute(
+                """UPDATE ai_jobs SET status='queued', attempts=0, error_code='', error_message='',
+                    finished_at=NULL, updated_at=?
+                WHERE id=?""",
+                (ts, job_id),
+            )
+            updated = db.execute(
+                "SELECT j.*, coalesce(p.title, '') AS post_title FROM ai_jobs j LEFT JOIN posts p ON p.id = j.post_id WHERE j.id=?",
+                (job_id,),
+            ).fetchone()
+        return ai_runtime._job_dict(updated)
 
     @routes.get("/v1/ai/providers")
     def list_providers():
@@ -1167,6 +1554,8 @@ def register(
                 WHERE id=?""",
                 (name, quota_group, enabled, priority, key_version, ct, nonce, tag, mk_id, fp, ts, key_id),
             )
+            if raw_secret is not None:
+                ai_runtime.reset_key_health(db, key_id, ts)
             updated = db.execute("SELECT * FROM ai_keys WHERE id=?", (key_id,)).fetchone()
         return _key_dict(updated, master_key)
 
@@ -1424,7 +1813,8 @@ def register(
         return {"ok": True}
 
     @routes.post("/v1/ai/bindings/{binding_id}/probe")
-    def probe_binding(binding_id: int):
+    def probe_binding(binding_id: int, payload: ProbePayload | None = None):
+        confirm_paid = bool(payload.confirm_paid) if payload is not None else False
         master_key = _current_master_key()
         with database(directory) as db:
             settings = _get_settings(db)
@@ -1436,7 +1826,8 @@ def register(
             if not (row["binding_enabled"] and row["provider_enabled"] and row["key_enabled"] and row["model_enabled"]):
                 raise HTTPException(409, "当前关联或其上级已停用")
             if row["pricing_tier"] != "free_verified":
-                raise HTTPException(403, "连接探测仅允许已核实的免费配置")
+                if not (confirm_paid and bool(settings["paid_enabled"]) and row["pricing_tier"] != "unknown"):
+                    raise HTTPException(403, "连接探测仅允许已核实的免费配置")
         try:
             api_key = _decrypt_secret(master_key, row)
         except SecretMaterialUnavailableError as exc:
@@ -1451,42 +1842,45 @@ def register(
             est_output_tokens=32,
             now=now,
         )
-        req_payload = {
-            "model": row["model_code"],
-            "messages": [{"role": "user", "content": "Reply with OK."}],
-            "max_tokens": 32,
-            "temperature": 0,
-        }
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        }
         try:
-            resp = _call_chat_no_thinking(transport, _chat_endpoint(row["base_url"]), req_payload, headers)
-        except (TimeoutError, OSError, FetchError):
-            mark_pending_reconcile(directory, ledger["id"], "timeout", "探测超时，保留预留", now=now)
-            raise HTTPException(504, "探测超时，请稍后核账")
-        if resp.status != 200:
-            mark_pending_reconcile(directory, ledger["id"], f"http_{resp.status}", "探测返回异常状态", now=now)
-            raise HTTPException(502, f"平台返回异常状态（HTTP {resp.status}）")
-        try:
-            reply, in_tok, out_tok, reason_tok = _extract_chat_completion(resp.body)
-        except ValueError as exc:
-            mark_pending_reconcile(directory, ledger["id"], "bad_response", str(exc), now=now)
-            raise HTTPException(502, str(exc)) from exc
+            result = ai_providers.call_provider(
+                transport,
+                provider_kind=row["provider_kind"],
+                base_url=row["base_url"],
+                api_key=api_key,
+                model_code=row["model_code"],
+                messages=[{"role": "user", "content": "Reply with OK."}],
+                max_tokens=32,
+                temperature=0,
+                disable_thinking=True,
+                quota_group=(row["quota_group"] or "").strip(),
+            )
+        except ai_providers.ProviderError as err:
+            if err.billing_uncertain:
+                mark_pending_reconcile(directory, ledger["id"], err.error_code, err.message, now=now)
+                raise HTTPException(504 if err.error_code == "timeout" else 502, err.message) from err
+            release_ledger(directory, ledger["id"], err.category, err.message, now=now)
+            with database(directory) as db:
+                ai_runtime.record_failure_health(db, row, err, int(now()))
+            raise HTTPException(err.http_status or 502, err.message) from err
+
         settled = settle_ledger(
             directory,
             ledger["id"],
-            input_tokens=in_tok,
-            output_tokens=out_tok,
-            reasoning_tokens=reason_tok,
+            input_tokens=result.input_tokens,
+            output_tokens=result.output_tokens,
+            reasoning_tokens=result.reasoning_tokens,
             now=now,
         )
+        with database(directory) as db:
+            ai_runtime.record_success_health(db, row, int(now()), task_type="probe", attempt_no=1)
         return {
             "ok": True,
-            "reply": reply,
+            "reply": result.text,
             "provider_name": row["provider_name"],
+            "provider_kind": row["provider_kind"],
             "model_id": row["model_code"],
+            "balance_status": "unknown",
             "ledger_id": settled["id"],
             "usage": {
                 "input_tokens": settled["input_tokens"],
@@ -1511,7 +1905,6 @@ def register(
             title_text = (post["title"] or "").strip()
             if not title_text:
                 raise HTTPException(400, "文章标题为空")
-            # Check source AI permission (both via entries.source_id and sources.name fallback)
             src_row = db.execute(
                 """SELECT s.allow_ai FROM entries e
                 JOIN sources s ON s.id = e.source_id
@@ -1526,88 +1919,31 @@ def register(
             if src_row is not None and not bool(src_row["allow_ai"]):
                 raise HTTPException(403, "该来源未允许 AI 处理，当前保留原文")
 
-            # Check secret material state before selecting candidate to give clear 503
-            sec_summary = _secret_material_summary(db, master_key)
-            candidate = _select_next_candidate(db, master_key, "title_translate")
-            if candidate is None:
-                if sec_summary["unreadable_keys"] > 0 and sec_summary["ready_keys"] == 0:
-                    raise HTTPException(503, "缺少解密材料，无法调用模型，请重新录入密钥")
-                raise HTTPException(402, "当前没有可用的免费或已授权模型配置")
-
-        try:
-            api_key = _decrypt_secret(master_key, candidate)
-        except SecretMaterialUnavailableError as exc:
-            raise HTTPException(503, str(exc)) from exc
-
-        est_in = _estimate_input_tokens(title_text)
-        est_out = min(DEFAULT_TITLE_MAX_OUTPUT_TOKENS, int(candidate["max_output_tokens"]))
-        ledger = reserve_budget(
-            directory,
-            binding_row=candidate,
-            post_id=post_id,
-            task_type="title_translate",
-            est_input_tokens=est_in,
-            est_output_tokens=est_out,
-            now=now,
-        )
-
         # Strict minimal outbound payload: ONLY the public title text, zero user/NAS/account fields.
-        req_payload = {
-            "model": candidate["model_code"],
-            "messages": [
-                {
-                    "role": "system",
-                    "content": "Translate the given news headline into concise, natural Simplified Chinese. Return only the translated headline.",
-                },
-                {"role": "user", "content": title_text},
-            ],
-            "max_tokens": est_out,
-            "temperature": 0.2,
-        }
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        }
+        messages = [
+            {
+                "role": "system",
+                "content": "Translate the given news headline into concise, natural Simplified Chinese. Return only the translated headline.",
+            },
+            {"role": "user", "content": title_text},
+        ]
         try:
-            resp = _call_chat_no_thinking(
-                transport, _chat_endpoint(candidate["base_url"]), req_payload, headers
-            )
-        except (TimeoutError, OSError, FetchError):
-            mark_pending_reconcile(
+            result, settled, meta = ai_runtime.execute_routed_call(
                 directory,
-                ledger["id"],
-                "timeout",
-                "标题翻译超时，保留预算预留等待核账",
+                task_type="title_translate",
+                post_id=post_id,
+                messages=messages,
+                max_tokens=DEFAULT_TITLE_MAX_OUTPUT_TOKENS,
+                est_input_tokens=_estimate_input_tokens(title_text),
+                transport=transport,
+                master_key=master_key,
                 now=now,
+                temperature=0.2,
             )
-            raise HTTPException(504, "翻译请求超时，已保留原文与预算预留")
+        except ai_providers.ProviderError as err:
+            status = err.http_status or (504 if err.error_code == "timeout" else 502)
+            raise HTTPException(status, err.message) from err
 
-        if resp.status != 200:
-            mark_pending_reconcile(
-                directory,
-                ledger["id"],
-                f"http_{resp.status}",
-                "平台返回异常状态，保留预留等待核账",
-                now=now,
-            )
-            raise HTTPException(502, f"翻译服务异常（HTTP {resp.status}），已保留原文")
-
-        try:
-            translated, in_tok, out_tok, reason_tok = _extract_chat_completion(resp.body)
-        except ValueError as exc:
-            mark_pending_reconcile(
-                directory, ledger["id"], "bad_response", str(exc), now=now
-            )
-            raise HTTPException(502, f"翻译响应无效：{exc}") from exc
-
-        settled = settle_ledger(
-            directory,
-            ledger["id"],
-            input_tokens=in_tok,
-            output_tokens=out_tok,
-            reasoning_tokens=reason_tok,
-            now=now,
-        )
         content_hash = hashlib.sha256(title_text.encode("utf-8")).hexdigest()[:16]
         ts = int(now())
         with database(directory) as db:
@@ -1622,9 +1958,9 @@ def register(
                     "zh-Hans",
                     content_hash,
                     title_text,
-                    translated,
-                    candidate["provider_name"],
-                    candidate["model_code"],
+                    result.text,
+                    meta["provider_name"],
+                    meta["model_id"],
                     settled["id"],
                     ts,
                 ),
@@ -1632,9 +1968,9 @@ def register(
         return {
             "post_id": post_id,
             "original_title": title_text,
-            "translated_title": translated,
-            "provider_name": candidate["provider_name"],
-            "model_id": candidate["model_code"],
+            "translated_title": result.text,
+            "provider_name": meta["provider_name"],
+            "model_id": meta["model_id"],
             "pricing_tier": settled["pricing_tier"],
             "ledger_id": settled["id"],
             "created_at": ts,

@@ -8,7 +8,7 @@ from time import time
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 
-from . import ai, library, maintenance, source
+from . import ai, ai_runtime, library, maintenance, source
 from .auth import protected_routes
 from .net import FetchError
 from .storage import database, migrate
@@ -32,6 +32,7 @@ def create_app(
     *,
     background=False,
     poll_interval=15.0,
+    ai_poll_interval=1.0,
     media_max_bytes: int | None = None,
     ai_transport=None,
     secret_key=None,
@@ -39,6 +40,14 @@ def create_app(
 ):
     Path(directory).mkdir(mode=0o700, parents=True, exist_ok=True)
     migrate(directory, now=now)
+    ai_worker = ai_runtime.AIJobWorker(
+        directory,
+        now=now,
+        ai_transport=ai_transport,
+        secret_key=secret_key,
+        secret_key_path=secret_key_path,
+    )
+    ai_worker.recover_on_startup()
     with database(directory) as db:
         if demo:
             from .samples import seed
@@ -48,6 +57,7 @@ def create_app(
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):
         task = None
+        ai_task = None
         if background:
 
             async def loop():
@@ -62,14 +72,24 @@ def create_app(
                         print("Scheduler cycle failed", type(error).__name__, flush=True)
                     await asyncio.sleep(poll_interval)
 
+            async def ai_loop():
+                while True:
+                    try:
+                        await asyncio.to_thread(app.state.ai_worker.step)
+                    except Exception as error:
+                        print("AI worker cycle failed", type(error).__name__, flush=True)
+                    await asyncio.sleep(ai_poll_interval)
+
             task = asyncio.create_task(loop())
+            ai_task = asyncio.create_task(ai_loop())
         try:
             yield
         finally:
-            if task is not None:
-                task.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await task
+            for t in (task, ai_task):
+                if t is not None:
+                    t.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await t
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
@@ -158,6 +178,7 @@ def create_app(
         secret_key_path=secret_key_path,
     )
     app.state.scheduler = scheduler
+    app.state.ai_worker = ai_worker
 
     icon_lock = threading.Lock()
     icon_origin_locks: dict[str, threading.Lock] = {}

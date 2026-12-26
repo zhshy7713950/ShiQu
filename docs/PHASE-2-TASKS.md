@@ -2,12 +2,12 @@
 
 [二期规格](PHASE-2.md) · [集中验收](PHASE-2-ACCEPTANCE.md) · [一期 M5](M5.md) · [A 版原型](../prototype/Shiqu-v4.html)
 
-**开发自测 5/30，集中验收 0/6。当前停在 M6 集中验收（分支 `v1.0.1`）。** 任务从 24 号接续一期。全部为二期必交项，批次和直接依赖决定顺序。
+**开发自测 10/30，集中验收 2/6。M6、M7 已集中通过（分支 `v1.0.1`），下一步可启动 M8（卡 34～38）。** 任务从 24 号接续一期。全部为二期必交项，批次和直接依赖决定顺序。
 
 | 批次 | 用户集中查看 | 卡号 | 初估 | 结论 |
 | --- | --- | --- | ---: | --- |
-| [M6](#m6) | 安全完成首次调用 | 24～28 | 5.5 人日 | 待验 |
-| [M7](#m7) | 自动切换与任务中心 | 29～33 | 7 人日 | 待验 |
+| [M6](#m6) | 安全完成首次调用 | 24～28 | 5.5 人日 | 通过 |
+| [M7](#m7) | 自动切换与任务中心 | 29～33 | 7 人日 | 通过 |
 | [M8](#m8) | 中文阅读与速读 | 34～38 | 5.5 人日 | 待验 |
 | [M9](#m9) | 推荐、讨论与事件 | 39～43 | 6.5 人日 | 待验 |
 | [M10](#m10) | A 版每日精选 | 44～48 | 5.5 人日 | 待验 |
@@ -56,11 +56,11 @@
 
 | 状态 | 开发卡 | 直接依赖 | 估算 | 验收 |
 | --- | --- | --- | ---: | --- |
-| 待开发 | [29 跨重启继续处理任务](../.scratch/phase-2/issues/29-jobs.md) | 28 | 1.5 人日 | [V29](PHASE-2-ACCEPTANCE.md#v29) |
-| 待开发 | [30 跨模型、密钥和平台自动接替](../.scratch/phase-2/issues/30-routing.md) | 29 | 1.5 人日 | [V30](PHASE-2-ACCEPTANCE.md#v30) |
-| 待开发 | [31 接通首批四类平台](../.scratch/phase-2/issues/31-providers.md) | 30 | 2 人日 | [V31](PHASE-2-ACCEPTANCE.md#v31) |
-| 待开发 | [32 从手机控制调度和总开关](../.scratch/phase-2/issues/32-controls.md) | 30 | 1 人日 | [V32](PHASE-2-ACCEPTANCE.md#v32) |
-| 待开发 | [33 在任务中心暂停与排查](../.scratch/phase-2/issues/33-center.md) | 29、32 | 1 人日 | [V33](PHASE-2-ACCEPTANCE.md#v33) |
+| 自测通过 | [29 跨重启继续处理任务](../.scratch/phase-2/issues/29-jobs.md) | 28 | 1.5 人日 | [V29](PHASE-2-ACCEPTANCE.md#v29) |
+| 自测通过 | [30 跨模型、密钥和平台自动接替](../.scratch/phase-2/issues/30-routing.md) | 29 | 1.5 人日 | [V30](PHASE-2-ACCEPTANCE.md#v30) |
+| 自测通过 | [31 接通首批四类平台](../.scratch/phase-2/issues/31-providers.md) | 30 | 2 人日 | [V31](PHASE-2-ACCEPTANCE.md#v31) |
+| 自测通过 | [32 从手机控制调度和总开关](../.scratch/phase-2/issues/32-controls.md) | 30 | 1 人日 | [V32](PHASE-2-ACCEPTANCE.md#v32) |
+| 自测通过 | [33 在任务中心暂停与排查](../.scratch/phase-2/issues/33-center.md) | 29、32 | 1 人日 | [V33](PHASE-2-ACCEPTANCE.md#v33) |
 
 <a id="m8"></a>
 

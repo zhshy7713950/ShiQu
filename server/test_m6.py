@@ -207,12 +207,15 @@ class TestCard24Migration(unittest.TestCase):
             app2 = create_app(directory, now=lambda: 1798259999)
             with TestClient(app2) as c2:
                 with database(directory) as db:
-                    rows = db.execute(
-                        "SELECT version, applied_at FROM schema_migrations"
-                    ).fetchall()
-                    self.assertEqual(len(rows), 1)
-                    self.assertEqual(rows[0]["version"], "m6_v1")
-                    self.assertEqual(rows[0]["applied_at"], 1798250000)
+                    rows = {
+                        r["version"]: r["applied_at"]
+                        for r in db.execute(
+                            "SELECT version, applied_at FROM schema_migrations"
+                        ).fetchall()
+                    }
+                    self.assertEqual(set(rows.keys()), {"m6_v1", "m7_v1"})
+                    self.assertEqual(rows["m6_v1"], 1798250000)
+                    self.assertEqual(rows["m7_v1"], 1798250000)
 
                     settings = db.execute("SELECT * FROM ai_settings WHERE id=1").fetchone()
                     self.assertEqual(settings["enabled"], 0)
