@@ -491,15 +491,25 @@ class Scheduler:
             )
 
     def _store_items(self, source_row, items: list[dict]) -> int:
+        new_post_ids: list[int] = []
         if source_row["allow_extract"]:
             # Extraction may perform HTTP between reads and writes.
-            return self._store_batch(source_row, items, lambda: database(self.directory))
-        # One transaction per feed avoids rebuilding the WAL for every entry on NAS.
-        with database(self.directory) as db:
-            db.execute("BEGIN IMMEDIATE")
-            return self._store_batch(source_row, items, lambda: nullcontext(db))
+            added = self._store_batch(source_row, items, lambda: database(self.directory), new_post_ids)
+        else:
+            # One transaction per feed avoids rebuilding the WAL for every entry on NAS.
+            with database(self.directory) as db:
+                db.execute("BEGIN IMMEDIATE")
+                added = self._store_batch(source_row, items, lambda: nullcontext(db), new_post_ids)
+        if new_post_ids:
+            from . import ai_reading
 
-    def _store_batch(self, source_row, items, connection):
+            allow_ai = bool(source_row["allow_ai"]) if "allow_ai" in source_row.keys() else True
+            ai_reading.maybe_enqueue_auto_translations(
+                self.directory, new_post_ids, source_allow_ai=allow_ai, now=self.now
+            )
+        return added
+
+    def _store_batch(self, source_row, items, connection, new_post_ids: list[int] | None = None):
         source_id = source_row["id"]
         source_name = source_row["name"]
         topic = source_row["topic"]
@@ -695,6 +705,8 @@ class Scheduler:
                         item.get("score"),
                     ),
                 )
+                if new_post_ids is not None:
+                    new_post_ids.append(int(cur.lastrowid))
                 added += 1
         return added
 

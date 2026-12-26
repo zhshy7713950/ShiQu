@@ -9,12 +9,19 @@ struct ServiceStatus: Decodable {
   let usable: Int?
 }
 
+struct BlockLink: Codable, Hashable {
+  let text: String
+  let url: String
+}
+
 struct ContentBlock: Codable {
   let type: String
   let text: String?
   let level: Int?
   let url: String?
   let alt: String?
+  let language: String?
+  let links: [BlockLink]?
 }
 
 struct Discussion: Codable {
@@ -25,14 +32,97 @@ struct Discussion: Codable {
 }
 
 struct AITitleResult: Codable {
+  let id: Int?
   let original_title: String
   let translated_title: String
+  let original_excerpt: String?
+  let translated_excerpt: String?
   let provider_name: String
   let model_id: String
-  let input_tokens: Int
-  let output_tokens: Int
+  let input_tokens: Int?
+  let output_tokens: Int?
   let actual_micro_yuan: Int?
   let pricing_tier: String
+  let content_hash: String?
+  let is_stale: Bool?
+  let cached: Bool?
+  let created_at: Int
+}
+
+struct AISummaryPoint: Codable, Hashable {
+  let kind: String?
+  let text: String
+}
+
+struct AISummaryResult: Codable {
+  let id: Int?
+  let post_id: Int?
+  let basis: String
+  let basis_label: String
+  let short_summary: String
+  let key_points: [AISummaryPoint]
+  let short_post_original: String?
+  let preserve_original: Bool?
+  let notice: String?
+  let provider_name: String
+  let model_id: String
+  let is_stale: Bool?
+  let cached: Bool?
+  let created_at: Int
+}
+
+struct AIFullSegment: Codable, Hashable {
+  let block_index: Int
+  let segment_index: Int?
+  let original: String?
+  let translated: String
+}
+
+struct AIFullTranslationResult: Codable {
+  let id: Int?
+  let post_id: Int?
+  let target_lang: String?
+  let status: String
+  let segments: [AIFullSegment]
+  let total_segments: Int
+  let completed_segments: Int
+  let can_resume: Bool?
+  let error_code: String?
+  let error_message: String?
+  let provider_name: String
+  let model_id: String
+  let is_stale: Bool?
+  let cached: Bool?
+  let created_at: Int
+}
+
+struct AIFullJobInfo: Decodable {
+  let id: Int
+  let status: String
+  let total_segments: Int
+  let completed_segments: Int
+  let error_code: String?
+  let error_message: String?
+  let safe_to_retry: Bool?
+}
+
+struct AIFullTranslateStatusResponse: Decodable {
+  let result: AIFullTranslationResult?
+  let job: AIFullJobInfo?
+  let deduplicated: Bool?
+}
+
+struct AIFeedbackItem: Decodable, Identifiable {
+  let id: Int
+  let post_id: Int
+  let post_title: String?
+  let result_id: Int?
+  let target_type: String
+  let issue_type: String
+  let note: String
+  let result_model_id: String?
+  let result_content_hash: String?
+  let result_rule_version: String?
   let created_at: Int
 }
 
@@ -58,6 +148,8 @@ struct Post: Codable, Identifiable {
   let reply_count: Int?
   let score: Int?
   let ai_title: AITitleResult?
+  let ai_summary: AISummaryResult?
+  let ai_full_translation: AIFullTranslationResult?
   var date: Date { Date(timeIntervalSince1970: Double(published ?? collected ?? 0)) }
 }
 

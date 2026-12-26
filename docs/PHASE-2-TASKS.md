@@ -2,7 +2,7 @@
 
 [二期规格](PHASE-2.md) · [集中验收](PHASE-2-ACCEPTANCE.md) · [一期 M5](M5.md) · [A 版原型](../prototype/Shiqu-v4.html)
 
-**开发自测 10/30，集中验收 2/6。M6、M7 已集中通过（分支 `v1.0.1`），下一步可启动 M8（卡 34～38）。** 任务从 24 号接续一期。全部为二期必交项，批次和直接依赖决定顺序。
+**开发自测 15/30，集中验收 2/6。M8（卡 34～38）开发自测已完成，待用户集中验收。** 任务从 24 号接续一期。全部为二期必交项，批次和直接依赖决定顺序。
 
 | 批次 | 用户集中查看 | 卡号 | 初估 | 结论 |
 | --- | --- | --- | ---: | --- |
@@ -70,11 +70,11 @@
 
 | 状态 | 开发卡 | 直接依赖 | 估算 | 验收 |
 | --- | --- | --- | ---: | --- |
-| 待开发 | [34 复用结果并识别原文变化](../.scratch/phase-2/issues/34-cache.md) | 29 | 1 人日 | [V34](PHASE-2-ACCEPTANCE.md#v34) |
-| 待开发 | [35 新外文标题和短摘录自动汉化](../.scratch/phase-2/issues/35-titles.md) | 31、32、34 | 1 人日 | [V35](PHASE-2-ACCEPTANCE.md#v35) |
-| 待开发 | [36 按需翻译长文并逐段对照](../.scratch/phase-2/issues/36-bilingual.md) | 34、35 | 1.5 人日 | [V36](PHASE-2-ACCEPTANCE.md#v36) |
-| 待开发 | [37 卡片摘要和详情速读](../.scratch/phase-2/issues/37-summary.md) | 34、35 | 1.5 人日 | [V37](PHASE-2-ACCEPTANCE.md#v37) |
-| 待开发 | [38 反馈错误并安全重新生成](../.scratch/phase-2/issues/38-feedback.md) | 36、37 | 0.5 人日 | [V38](PHASE-2-ACCEPTANCE.md#v38) |
+| 自测通过 | [34 复用结果并识别原文变化](../.scratch/phase-2/issues/34-cache.md) | 29 | 1 人日 | [V34](PHASE-2-ACCEPTANCE.md#v34) |
+| 自测通过 | [35 新外文标题和短摘录自动汉化](../.scratch/phase-2/issues/35-titles.md) | 31、32、34 | 1 人日 | [V35](PHASE-2-ACCEPTANCE.md#v35) |
+| 自测通过 | [36 按需翻译长文并逐段对照](../.scratch/phase-2/issues/36-bilingual.md) | 34、35 | 1.5 人日 | [V36](PHASE-2-ACCEPTANCE.md#v36) |
+| 自测通过 | [37 卡片摘要和详情速读](../.scratch/phase-2/issues/37-summary.md) | 34、35 | 1.5 人日 | [V37](PHASE-2-ACCEPTANCE.md#v37) |
+| 自测通过 | [38 反馈错误并安全重新生成](../.scratch/phase-2/issues/38-feedback.md) | 36、37 | 0.5 人日 | [V38](PHASE-2-ACCEPTANCE.md#v38) |
 
 <a id="m9"></a>
 

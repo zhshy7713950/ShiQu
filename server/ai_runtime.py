@@ -989,7 +989,7 @@ def enqueue_job(
                 ).fetchone()
             return _job_dict(existing), True
 
-        payload_json = json.dumps({"text": source_text}, ensure_ascii=False)
+        payload_json = json.dumps({"text": source_text, "force": bool(force)}, ensure_ascii=False)
         cur = db.execute(
             """INSERT INTO ai_jobs(
                 post_id, task_type, target_lang, dedupe_key, input_hash, status,
@@ -1040,6 +1040,18 @@ class AIJobWorker:
         self.secret_key = secret_key
         self.secret_key_path = secret_key_path
         self._lock = threading.Lock()
+        self._wake_callback = None
+
+    def set_wake_callback(self, fn) -> None:
+        self._wake_callback = fn
+
+    def wake(self) -> None:
+        fn = self._wake_callback
+        if fn is not None:
+            try:
+                fn()
+            except Exception:
+                pass
 
     def _transport(self):
         from .ai import _default_transport
@@ -1171,6 +1183,7 @@ class AIJobWorker:
             except ValueError:
                 payload = {}
             source_text = str(payload.get("text") or "").strip()
+            force_flag = bool(payload.get("force"))
 
         def is_cancelled() -> bool:
             with database(self.directory) as db:
@@ -1224,6 +1237,134 @@ class AIJobWorker:
 
         master_key = self._master_key()
         transport = self._transport()
+
+        # Delegate M8 reading tasks (title_translate / full_translate / summary) so caching,
+        # partial resume, dual-layer summary, and local-rule handling stay unified across sync & async paths.
+        if post_id is not None and task_type in ("title_translate", "full_translate", "summary"):
+            from fastapi import HTTPException
+            from . import ai_reading
+
+            try:
+                if task_type == "title_translate":
+                    res_dict = ai_reading.run_title_translate(
+                        self.directory,
+                        int(post_id),
+                        target_lang=target_lang,
+                        force=force_flag,
+                        transport=transport,
+                        master_key=master_key,
+                        now=self.now,
+                        job_id=job_id,
+                        check_cancel=is_cancelled,
+                    )
+                elif task_type == "full_translate":
+                    res_dict = ai_reading.run_full_translate(
+                        self.directory,
+                        int(post_id),
+                        target_lang=target_lang,
+                        force=force_flag,
+                        transport=transport,
+                        master_key=master_key,
+                        now=self.now,
+                        job_id=job_id,
+                        check_cancel=is_cancelled,
+                    )
+                else:
+                    res_dict = ai_reading.run_summary(
+                        self.directory,
+                        int(post_id),
+                        target_lang=target_lang,
+                        force=force_flag,
+                        transport=transport,
+                        master_key=master_key,
+                        now=self.now,
+                        job_id=job_id,
+                        check_cancel=is_cancelled,
+                    )
+            except HTTPException as exc:
+                finish_ts = int(self.now())
+                with database(self.directory) as db:
+                    if is_cancelled():
+                        pass
+                    elif exc.status_code == 409 and "已关闭" in str(exc.detail):
+                        db.execute(
+                            """UPDATE ai_jobs SET status='queued', safe_to_retry=1,
+                                error_code='ai_disabled', error_message='AI 已关闭，任务已暂停等待恢复',
+                                updated_at=? WHERE id=? AND status='running'""",
+                            (finish_ts, job_id),
+                        )
+                    else:
+                        ledger_row = db.execute(
+                            "SELECT last_ledger_id FROM ai_jobs WHERE id=?", (job_id,)
+                        ).fetchone()
+                        is_pending = False
+                        if ledger_row and ledger_row["last_ledger_id"] is not None:
+                            lrow = db.execute(
+                                "SELECT status FROM ai_ledger WHERE id=?",
+                                (ledger_row["last_ledger_id"],),
+                            ).fetchone()
+                            is_pending = bool(lrow and lrow["status"] == "pending_reconcile")
+                        if is_pending:
+                            db.execute(
+                                """UPDATE ai_jobs SET status='pending_reconcile', safe_to_retry=0,
+                                    error_code='pending_reconcile', error_message=?,
+                                    finished_at=?, updated_at=? WHERE id=?""",
+                                (str(exc.detail)[:240], finish_ts, finish_ts, job_id),
+                            )
+                        else:
+                            safe_retry = exc.status_code not in (403, 422)
+                            db.execute(
+                                """UPDATE ai_jobs SET status='failed', safe_to_retry=?,
+                                    error_code=?, error_message=?, finished_at=?, updated_at=?
+                                WHERE id=?""",
+                                (
+                                    int(safe_retry),
+                                    f"http_{exc.status_code}",
+                                    str(exc.detail)[:240],
+                                    finish_ts,
+                                    finish_ts,
+                                    job_id,
+                                ),
+                            )
+                    row = db.execute(
+                        "SELECT j.*, coalesce(p.title, '') AS post_title FROM ai_jobs j LEFT JOIN posts p ON p.id = j.post_id WHERE j.id=?",
+                        (job_id,),
+                    ).fetchone()
+                    return _job_dict(row)
+
+            done_ts = int(self.now())
+            with database(self.directory) as db:
+                if task_type == "full_translate" and res_dict.get("status") == "partial":
+                    db.execute(
+                        """UPDATE ai_jobs SET status='failed', safe_to_retry=1,
+                            completed_segments=?, total_segments=?, result_id=?,
+                            error_code=?, error_message=?, finished_at=?, updated_at=?
+                        WHERE id=?""",
+                        (
+                            int(res_dict.get("completed_segments") or 0),
+                            int(res_dict.get("total_segments") or 1),
+                            res_dict.get("id"),
+                            str(res_dict.get("error_code") or "partial_failed")[:64],
+                            str(res_dict.get("error_message") or "部分段落翻译失败，可续译")[:240],
+                            done_ts,
+                            done_ts,
+                            job_id,
+                        ),
+                    )
+                else:
+                    db.execute(
+                        """UPDATE ai_jobs SET status='succeeded', safe_to_retry=0,
+                            completed_segments=total_segments, result_id=?,
+                            error_code='', error_message='', finished_at=?, updated_at=?
+                        WHERE id=?""",
+                        (res_dict.get("id"), done_ts, done_ts, job_id),
+                    )
+                row = db.execute(
+                    "SELECT j.*, coalesce(p.title, '') AS post_title FROM ai_jobs j LEFT JOIN posts p ON p.id = j.post_id WHERE j.id=?",
+                    (job_id,),
+                ).fetchone()
+                return _job_dict(row)
+
         segments_text = [source_text] if total_segments == 1 else _split_segments(source_text, total_segments)
         actual_total = len(segments_text)
         if actual_total != total_segments:

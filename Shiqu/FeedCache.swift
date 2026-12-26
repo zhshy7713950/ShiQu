@@ -30,6 +30,10 @@ enum FeedCache {
     cacheDirectory.appendingPathComponent("feed.json")
   }
 
+  private static var detailsDirectory: URL {
+    cacheDirectory.appendingPathComponent("details", isDirectory: true)
+  }
+
   fileprivate static var imagesDirectory: URL {
     cacheDirectory.appendingPathComponent("images", isDirectory: true)
   }
@@ -89,6 +93,49 @@ enum FeedCache {
     return readEnvelope(expectedHash: hash)?.modes[mode]
   }
 
+  private struct DetailEnvelope: Codable {
+    let scopeHash: String
+    let post: Post
+    let savedAt: Int
+  }
+
+  static func saveDetail(_ post: Post, server: String, token: String?) {
+    let hash = scopeHash(server: server, token: token)
+    let dir = detailsDirectory
+    do {
+      try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+      let url = dir.appendingPathComponent("\(post.id).json")
+      let env = DetailEnvelope(scopeHash: hash, post: post, savedAt: Int(Date().timeIntervalSince1970))
+      let data = try JSONEncoder().encode(env)
+      try data.write(to: url, options: .atomic)
+      // Bound cached details to the 30 most recent files.
+      if let files = try? FileManager.default.contentsOfDirectory(
+        at: dir, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles]
+      ), files.count > 30 {
+        let sorted = files.sorted { a, b in
+          let da = (try? a.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+          let db = (try? b.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+          return da < db
+        }
+        for old in sorted.prefix(files.count - 30) {
+          try? FileManager.default.removeItem(at: old)
+        }
+      }
+    } catch {
+      // Cache write failure must never disrupt reading
+    }
+  }
+
+  static func loadDetail(id: Int, server: String, token: String?) -> Post? {
+    let hash = scopeHash(server: server, token: token)
+    let url = detailsDirectory.appendingPathComponent("\(id).json")
+    guard let data = try? Data(contentsOf: url),
+      let env = try? JSONDecoder().decode(DetailEnvelope.self, from: data),
+      env.scopeHash == hash
+    else { return nil }
+    return env.post
+  }
+
   private static func removeDirectory() {
     try? FileManager.default.removeItem(at: cacheDirectory)
   }
@@ -96,7 +143,35 @@ enum FeedCache {
   @MainActor
   static func clearAll() {
     ImageCache.shared.clearAll()
+    ReadingPositionStore.clearAll()
     removeDirectory()
+  }
+}
+
+enum ReadingPositionStore {
+  private static let key = "shiqu.reading_positions.v1"
+  private static let maxEntries = 100
+
+  static func save(postID: Int, blockIndex: Int) {
+    guard blockIndex >= 0 else { return }
+    var dict = (UserDefaults.standard.dictionary(forKey: key) as? [String: Int]) ?? [:]
+    dict[String(postID)] = blockIndex
+    if dict.count > maxEntries {
+      let dropKeys = Array(dict.keys.sorted().prefix(dict.count - maxEntries))
+      for k in dropKeys { dict.removeValue(forKey: k) }
+    }
+    UserDefaults.standard.set(dict, forKey: key)
+  }
+
+  static func load(postID: Int) -> Int? {
+    guard let dict = UserDefaults.standard.dictionary(forKey: key) as? [String: Int] else {
+      return nil
+    }
+    return dict[String(postID)]
+  }
+
+  static func clearAll() {
+    UserDefaults.standard.removeObject(forKey: key)
   }
 }
 

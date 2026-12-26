@@ -1,0 +1,26 @@
+Z2S shiqu · 2026-12-26 16:42–16:46 (UTC+8) · 最新工作树部署记录
+
+本地工作树打包（含未提交的 M8 修复）
+  包路径: .build/m8/shiqu-src.tar.gz
+  SHA-256: 308f3ff44bce7a6e844a466f809fd813556ccdbcd2c8f3da63e59721917321e9
+  内容: server/*.py（含 ai_reading.py）、requirements.txt、m5-catalog.json、checks/verify_restore.py、checks/verify_m8.py
+  校验: 包内文件与当前工作树逐文件一致
+  覆盖前远程包备份: .build/backup/shiqu-src-before-m8fix.tar.gz
+  备份 SHA-256: 7f2fef9ee6317ed9cc7e7e85425657a3834ddd17b512bb20cb3074f1fbfc2eb0
+
+上传与重启
+  远程目标: /sata1/my/data/shiqu/shiqu-src.tar.gz
+  远程文件大小: 132268 bytes
+  远程文件 SHA-256 与本地一致
+  极空间 Docker → shiqu → 重启；容器运行中，开启时间已归零
+  新启动观察指纹: fb2dd431357f（旧 6cd780e9e526）
+  data/m5.jsonl: boot=1798274726, release=fb2dd431357f
+  新生成标记: data/m5-start-fb2dd431357f、data/m5-restore-ok-fb2dd431357f
+
+健康检查
+  GET http://127.0.0.1:10002/healthz -> {"ok":true,"version":"1.0.1","arch":"aarch64"}
+  GET http://127.0.0.1:10002/v1/posts -> HTTP 401（未登录拒绝正常）
+
+说明
+  部署仅覆盖源码归档并重启容器，/shiqu/data 数据卷保持原样。
+  极空间「我的文件/shiqu/shiqu-src.tar.gz」现为上述最新包。

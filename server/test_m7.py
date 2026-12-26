@@ -120,7 +120,8 @@ class TestCard29Jobs(unittest.TestCase):
             release_first = threading.Event()
 
             def mock_transport(url, payload, headers):
-                text = payload["messages"][-1]["content"]
+                raw = payload["messages"][-1]["content"]
+                text = json.loads(raw)["title"] if raw.startswith("{") else raw
                 with guard:
                     in_flight["cur"] += 1
                     in_flight["max"] = max(in_flight["max"], in_flight["cur"])
@@ -339,10 +340,10 @@ class TestCard30Routing(unittest.TestCase):
                 self.assertEqual(b_a1_h["state"], "cooldown")
                 self.assertEqual(b_a1_h["cooldown_remaining_sec"], 45)
 
-                # Advance past Retry-After -> half-open probe succeeds and recovers to healthy
+                # Advance past Retry-After -> half-open probe succeeds on a fresh post and recovers to healthy
                 clock["ts"] += 46
                 behavior["fn"] = lambda url, model, auth: _ok_resp(url, "小流量恢复成功")
-                r5_rec = c.post("/v1/posts/11/ai/title-translate")
+                r5_rec = c.post("/v1/posts/11/ai/title-translate", json={"force": True})
                 self.assertEqual(r5_rec.status_code, 200)
                 self.assertEqual(r5_rec.json()["model_id"], "doubao-a")
                 health_after = c.get("/v1/ai/health").json()

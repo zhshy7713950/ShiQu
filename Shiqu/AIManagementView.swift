@@ -160,6 +160,12 @@ struct AILedgerResponse: Decodable {
 private func formatMicroYuan(_ micro: Int?) -> String {
   guard let micro else { return "—" }
   let yuan = Double(micro) / 1_000_000.0
+  return String(format: "¥%.2f", yuan)
+}
+
+private func formatMicroYuanExact(_ micro: Int?) -> String {
+  guard let micro else { return "—" }
+  let yuan = Double(micro) / 1_000_000.0
   return String(format: "¥%.4f", yuan)
 }
 
@@ -191,24 +197,282 @@ private struct ProbeResponse: Decodable {
   let reply: String?
 }
 
+private struct AIFeedbackListView: View {
+  let reader: Reader
+  @State private var items: [AIFeedbackItem] = []
+  @State private var message = ""
+  @State private var errorText = ""
+  @Environment(\.colorScheme) private var scheme
+
+  func reload() async {
+    do {
+      items = try await reader.load("/v1/ai/feedback")
+      errorText = ""
+    } catch {
+      errorText = Session.describeNetworkError(error)
+    }
+  }
+
+  private func deleteItem(_ id: Int) async {
+    _ = try? await reader.data("/v1/ai/feedback/\(id)", method: "DELETE")
+    await reload()
+  }
+
+  private func clearAll() async {
+    _ = try? await reader.data("/v1/ai/feedback", method: "DELETE")
+    message = "已清空本地反馈记录"
+    await reload()
+  }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 12) {
+        if !errorText.isEmpty {
+          Text(errorText)
+            .font(.footnote)
+            .foregroundStyle(Theme.statusDanger)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.statusDanger.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+        }
+        if !message.isEmpty {
+          Text(message)
+            .font(.footnote)
+            .foregroundStyle(Theme.noteForeground(scheme))
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.noteBackground(scheme), in: RoundedRectangle(cornerRadius: 12))
+        }
+        Text("所有反馈仅存储在 NAS 本地，绝不发送给任何第三方模型平台。")
+          .font(.caption)
+          .foregroundStyle(Theme.noteForeground(scheme))
+          .padding(12)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(Theme.noteBackground(scheme), in: RoundedRectangle(cornerRadius: 12))
+
+        if items.isEmpty {
+          ShiquCard {
+            Text("暂无反馈记录")
+              .font(.subheadline)
+              .foregroundStyle(.secondary)
+              .frame(maxWidth: .infinity, alignment: .center)
+              .padding(.vertical, 24)
+          }
+        } else {
+          ShiquSectionHeader("本地记录（\(items.count)）")
+          ShiquCard(padding: 0) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
+              VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                  Text(item.post_title?.isEmpty == false ? item.post_title! : "文章 #\(item.post_id)")
+                    .font(.subheadline.bold())
+                    .lineLimit(1)
+                  Spacer()
+                  Button("删除", role: .destructive) {
+                    Task { await deleteItem(item.id) }
+                  }
+                  .font(.caption.weight(.medium))
+                  .padding(.horizontal, 10)
+                  .padding(.vertical, 4)
+                  .background(Theme.statusDanger.opacity(0.1), in: Capsule())
+                  .foregroundStyle(Theme.statusDanger)
+                }
+                Text("\(item.target_type) · \(item.issue_type)")
+                  .font(.caption)
+                  .foregroundStyle(.secondary)
+                if !item.note.isEmpty {
+                  Text(item.note).font(.footnote)
+                }
+                Text("模型：\(item.result_model_id ?? "—") · 版本：\(item.result_content_hash ?? "—")")
+                  .font(.caption2)
+                  .foregroundStyle(.secondary)
+              }
+              .padding(.horizontal, 16)
+              .padding(.vertical, 12)
+              if idx < items.count - 1 {
+                Divider().padding(.leading, 16)
+              }
+            }
+          }
+
+          Button {
+            Task { await clearAll() }
+          } label: {
+            Text("清空全部反馈")
+              .font(.subheadline.bold())
+              .foregroundStyle(Theme.statusDanger)
+              .frame(maxWidth: .infinity)
+              .padding(.vertical, 14)
+              .background(Theme.cardSurface, in: RoundedRectangle(cornerRadius: 16))
+          }
+          .accessibilityIdentifier("ai-feedback-clear-all")
+        }
+      }
+      .padding(14)
+    }
+    .background(Theme.pageBackground)
+    .navigationTitle("反馈记录")
+    .navigationBarTitleDisplayMode(.inline)
+    .task { await reload() }
+  }
+}
+
+private struct AIBudgetUsageView: View {
+  let reader: Reader
+  let overview: AIOverview?
+  let onSaved: () async -> Void
+  @State private var budgetInput = "10"
+  @State private var dailyReqInput = ""
+  @State private var dailyTokInput = ""
+  @State private var busy = false
+  @State private var message = ""
+  @State private var errorText = ""
+  @Environment(\.colorScheme) private var scheme
+
+  private func saveBudget() async {
+    busy = true
+    message = ""
+    errorText = ""
+    defer { busy = false }
+    var body: [String: Any] = ["monthly_budget_yuan": budgetInput]
+    if let req = Int(dailyReqInput.trimmingCharacters(in: .whitespaces)), req >= 0 {
+      body["daily_request_limit"] = req
+    } else {
+      body["clear_daily_request_limit"] = true
+    }
+    if let tok = Int(dailyTokInput.trimmingCharacters(in: .whitespaces)), tok >= 0 {
+      body["daily_token_limit"] = tok
+    } else {
+      body["clear_daily_token_limit"] = true
+    }
+    do {
+      let data = try JSONSerialization.data(withJSONObject: body)
+      _ = try await reader.data("/v1/ai/settings", method: "PUT", body: data)
+      message = "预算设置已保存"
+      await onSaved()
+    } catch {
+      errorText = Session.describeNetworkError(error)
+    }
+  }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 14) {
+        if let ov = overview {
+          let budgetNum = Double(ov.settings.monthly_budget_yuan ?? "10") ?? 10.0
+          VStack(alignment: .leading, spacing: 6) {
+            Text("本月费用 · \(ov.month.month_key)")
+              .font(.caption)
+              .foregroundStyle(Theme.aiTraySecondary(scheme))
+            Text("\(formatMicroYuan(ov.month.committed_micro_yuan)) / ¥\(ov.settings.monthly_budget_yuan ?? "10")")
+              .font(.title.bold())
+              .monospacedDigit()
+              .foregroundStyle(Theme.aiTrayPrimary(scheme))
+            Text("实付 \(formatMicroYuanExact(ov.month.settled_micro_yuan)) · 预留 \(formatMicroYuanExact(ov.month.reserved_micro_yuan)) · 待核账 \(formatMicroYuanExact(ov.month.pending_micro_yuan))")
+              .font(.caption2)
+              .foregroundStyle(Theme.aiTraySecondary(scheme))
+            Divider().background(Theme.aiTraySecondary(scheme).opacity(0.25)).padding(.vertical, 2)
+            Text("提醒阈值（\(ov.settings.alert_threshold_pct)%）：¥\(String(format: "%.2f", budgetNum * Double(ov.settings.alert_threshold_pct) / 100.0))")
+              .font(.caption)
+              .foregroundStyle(Theme.aiTraySecondary(scheme))
+            Text("今日：\(ov.day.requests) / \(ov.settings.daily_request_limit.map(String.init) ?? "不限") 次 · \(ov.day.tokens) / \(ov.settings.daily_token_limit.map(String.init) ?? "不限") Tokens")
+              .font(.caption)
+              .foregroundStyle(Theme.aiTraySecondary(scheme))
+          }
+          .padding(18)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(Theme.aiTrayBackground(scheme), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+
+        if !message.isEmpty {
+          Text(message)
+            .font(.footnote)
+            .foregroundStyle(Theme.noteForeground(scheme))
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.noteBackground(scheme), in: RoundedRectangle(cornerRadius: 12))
+        }
+        if !errorText.isEmpty {
+          Text(errorText)
+            .font(.footnote)
+            .foregroundStyle(Theme.statusDanger)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.statusDanger.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+        }
+
+        ShiquSectionHeader("预算上限")
+        ShiquCard {
+          VStack(alignment: .leading, spacing: 12) {
+            labeledInput("每月预算（元）", placeholder: "10", text: $budgetInput)
+            labeledInput("日请求上限（留空不限）", placeholder: "不限", text: $dailyReqInput)
+            labeledInput("日 Token 上限（留空不限）", placeholder: "不限", text: $dailyTokInput)
+          }
+        }
+
+        Button {
+          Task { await saveBudget() }
+        } label: {
+          Text(busy ? "保存中…" : "保存预算设置")
+            .font(.subheadline.bold())
+            .foregroundStyle(Theme.inkPrimaryText(scheme))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .background(Theme.inkPrimary(scheme), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .disabled(busy)
+        .accessibilityIdentifier("ai-budget-save")
+
+        Text("免费额度耗尽后暂停调用，付费需另行开启确认。NAS 估算费用不等于平台实际账单。")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+          .padding(.horizontal, 4)
+      }
+      .padding(14)
+    }
+    .background(Theme.pageBackground)
+    .navigationTitle("预算与用量")
+    .navigationBarTitleDisplayMode(.inline)
+    .onAppear {
+      if let ov = overview {
+        budgetInput = ov.settings.monthly_budget_yuan ?? "10"
+        dailyReqInput = ov.settings.daily_request_limit.map(String.init) ?? ""
+        dailyTokInput = ov.settings.daily_token_limit.map(String.init) ?? ""
+      }
+    }
+  }
+
+  private func labeledInput(_ label: String, placeholder: String, text: Binding<String>) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text(label)
+        .font(.caption.weight(.medium))
+        .foregroundStyle(.secondary)
+      TextField(placeholder, text: text)
+        .keyboardType(.numbersAndPunctuation)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(
+          RoundedRectangle(cornerRadius: 10)
+            .stroke(Color.primary.opacity(0.12), lineWidth: 1)
+        )
+    }
+  }
+}
+
 struct AIManagementView: View {
   let reader: Reader
   @State private var overview: AIOverview?
   @State private var errorText = ""
   @State private var showingAddProvider = false
-  @State private var budgetInput = "10"
-  @State private var dailyReqInput = ""
-  @State private var dailyTokInput = ""
   @State private var busy = false
   @State private var confirmEnablePaid = false
+  @Environment(\.colorScheme) private var scheme
 
   func reload() async {
     do {
       let ov: AIOverview = try await reader.load("/v1/ai/overview")
       overview = ov
-      budgetInput = ov.settings.monthly_budget_yuan ?? "10"
-      dailyReqInput = ov.settings.daily_request_limit.map(String.init) ?? ""
-      dailyTokInput = ov.settings.daily_token_limit.map(String.init) ?? ""
       errorText = ""
     } catch {
       errorText = Session.describeNetworkError(error)
@@ -227,29 +491,109 @@ struct AIManagementView: View {
     }
   }
 
-  var body: some View {
-    List {
-      if !errorText.isEmpty {
-        Section {
-          Text(errorText).foregroundStyle(.red).font(.footnote)
-        }
-      }
+  private func providerDotColor(_ p: AIProviderItem) -> Color {
+    if !p.enabled { return Theme.statusWarning }
+    if p.health_state == "disabled" { return Theme.statusDanger }
+    if p.health_state == "cooldown" { return Theme.statusWarning }
+    let hasReadyKey = p.keys.contains { $0.enabled && $0.secret_status == "ready" }
+    let hasEnabledBinding = p.bindings.contains { $0.enabled && $0.health_state != "disabled" }
+    return (hasReadyKey && hasEnabledBinding) ? Theme.statusHealthy : Theme.statusWarning
+  }
 
-      if let ov = overview {
-        if !ov.secret_material.available && ov.secret_material.unreadable_keys > 0 {
-          Section {
+  private func providerRightText(_ p: AIProviderItem) -> String {
+    if p.keys.isEmpty && p.models.isEmpty { return "配置" }
+    return "\(p.keys.count) Key · \(p.models.count) 模型"
+  }
+
+  private func menuRow(_ title: String, icon: String, trailing: String = "", trailingColor: Color = .secondary) -> some View {
+    HStack(spacing: 12) {
+      Image(systemName: icon)
+        .font(.subheadline)
+        .foregroundStyle(Theme.accentText(scheme))
+        .frame(width: 22)
+      Text(title)
+        .font(.body)
+        .foregroundStyle(.primary)
+      Spacer()
+      if !trailing.isEmpty {
+        Text(trailing)
+          .font(.caption)
+          .foregroundStyle(trailingColor)
+      }
+      Image(systemName: "chevron.right")
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(Color(uiColor: .tertiaryLabel))
+    }
+    .padding(.horizontal, 16)
+    .padding(.vertical, 14)
+    .contentShape(Rectangle())
+  }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 14) {
+        if !errorText.isEmpty {
+          Text(errorText)
+            .font(.footnote)
+            .foregroundStyle(Theme.statusDanger)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.statusDanger.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+        }
+
+        if let ov = overview {
+          // Hero yellow summary tray matching prototype/tour-v4.png
+          VStack(alignment: .leading, spacing: 6) {
+            Text("本月费用 · \(ov.settings.paid_enabled ? "自动付费已开" : "自动付费关闭")")
+              .font(.caption)
+              .foregroundStyle(Theme.aiTraySecondary(scheme))
+            Text("\(formatMicroYuan(ov.month.committed_micro_yuan)) / ¥\(ov.settings.monthly_budget_yuan ?? "10")")
+              .font(.system(size: 28, weight: .bold))
+              .monospacedDigit()
+              .foregroundStyle(Theme.aiTrayPrimary(scheme))
+            Text("实付 \(formatMicroYuanExact(ov.month.settled_micro_yuan)) · 预留 \(formatMicroYuanExact(ov.month.reserved_micro_yuan)) · 今日 \(ov.day.requests) 次")
+              .font(.caption2)
+              .foregroundStyle(Theme.aiTraySecondary(scheme))
+            Spacer().frame(height: 6)
+            Text("下一次自动调用")
+              .font(.caption)
+              .foregroundStyle(Theme.aiTraySecondary(scheme))
+            if let next = ov.next_model {
+              Text("\(next.provider_name) · \(next.model_id)")
+                .font(.subheadline.bold())
+                .foregroundStyle(Theme.aiTrayPrimary(scheme))
+            } else {
+              Text(ov.settings.enabled ? "暂无可用免费或已授权模型" : "已暂停 · 保留原文")
+                .font(.subheadline.bold())
+                .foregroundStyle(Theme.aiTrayPrimary(scheme))
+            }
+            if let lastSw = ov.recent_switches?.first, !lastSw.reason_message.isEmpty {
+              Text("最近切换：\(lastSw.reason_message)")
+                .font(.caption2)
+                .foregroundStyle(Theme.aiTraySecondary(scheme))
+                .lineLimit(1)
+            }
+          }
+          .padding(18)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(Theme.aiTrayBackground(scheme), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+
+          if !ov.secret_material.available && ov.secret_material.unreadable_keys > 0 {
             Label("缺少解密材料，已禁用模型调用；文章与旧结果仍可读，请重新录入密钥。", systemImage: "key.slash")
               .font(.footnote)
-              .foregroundStyle(.orange)
+              .foregroundStyle(Theme.statusWarning)
+              .padding(12)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .background(Theme.statusWarning.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
           }
-        }
 
-        ForEach(ov.alerts.filter { $0.acknowledged_at == nil }) { alert in
-          Section {
-            HStack {
-              Label(alert.message, systemImage: "exclamationmark.triangle.fill")
+          ForEach(ov.alerts.filter { $0.acknowledged_at == nil }) { alert in
+            HStack(alignment: .top, spacing: 8) {
+              Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(Theme.statusWarning)
+              Text(alert.message)
                 .font(.footnote)
-                .foregroundStyle(.orange)
+                .foregroundStyle(.primary)
               Spacer()
               Button("知道了") {
                 Task {
@@ -257,205 +601,216 @@ struct AIManagementView: View {
                   await reload()
                 }
               }
-              .buttonStyle(.borderless)
               .font(.caption.bold())
+              .foregroundStyle(Theme.accentText(scheme))
             }
+            .padding(12)
+            .background(Theme.statusWarning.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
           }
-        }
 
-        Section("本月概览（\(ov.month.month_key)）") {
-          VStack(alignment: .leading, spacing: 6) {
-            Text("已占用 \(formatMicroYuan(ov.month.committed_micro_yuan)) / 预算 ¥\(ov.settings.monthly_budget_yuan ?? "10")")
-              .font(.headline)
-            Text("实付 \(formatMicroYuan(ov.month.settled_micro_yuan)) · 预留 \(formatMicroYuan(ov.month.reserved_micro_yuan)) · 待核账 \(formatMicroYuan(ov.month.pending_micro_yuan))（\(ov.month.pending_count) 笔）")
-              .font(.caption)
-              .foregroundStyle(.secondary)
-            Text("今日：\(ov.day.requests) / \(ov.settings.daily_request_limit.map(String.init) ?? "不限") 次 · \(ov.day.tokens) / \(ov.settings.daily_token_limit.map(String.init) ?? "不限") Tokens")
-              .font(.caption)
-              .foregroundStyle(.secondary)
-            if let abnormalCount = ov.health?.filter({ $0.state != "healthy" }).count, abnormalCount > 0 {
-              Text("当前有 \(abnormalCount) 项处于冷却或停用状态")
-                .font(.caption)
-                .foregroundStyle(.orange)
-            }
-            if let lastSw = ov.recent_switches?.first, !lastSw.reason_message.isEmpty {
-              Text("最近切换：\(lastSw.reason_message)")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
-            }
-            if let next = ov.next_model {
-              Text("下次可用：\(next.provider_name) · \(next.model_id)（\(tierLabel(next.pricing_tier))）")
-                .font(.caption)
-                .foregroundStyle(.green)
-            } else {
-              Text(ov.settings.enabled ? "下次可用：暂无可用免费或已授权模型" : "AI 已关闭 · 保留原文")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
-          }
-          .padding(.vertical, 4)
-        }
-
-        if ov.free_exhausted == true && !ov.settings.paid_enabled {
-          Section {
+          if ov.free_exhausted == true && !ov.settings.paid_enabled {
             VStack(alignment: .leading, spacing: 8) {
               Label("免费额度已耗尽，自动调用已暂停", systemImage: "exclamationmark.circle.fill")
                 .font(.subheadline.bold())
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.statusWarning)
               Text("只有在你明确同意后，才会在月预算内使用已配置价格的付费模型。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
               Button("在预算内允许付费调用") {
                 confirmEnablePaid = true
               }
-              .buttonStyle(.borderedProminent)
-              .tint(.orange)
               .font(.caption.bold())
+              .foregroundStyle(Theme.inkPrimaryText(scheme))
+              .padding(.horizontal, 14)
+              .padding(.vertical, 8)
+              .background(Theme.inkPrimary(scheme), in: Capsule())
               .accessibilityIdentifier("ai-confirm-paid-button")
             }
-            .padding(.vertical, 4)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.statusWarning.opacity(0.14), in: RoundedRectangle(cornerRadius: 16))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("ai-free-exhausted-banner")
           }
-          .accessibilityElement(children: .contain)
-          .accessibilityIdentifier("ai-free-exhausted-banner")
-        }
 
-        Section("开关与预算") {
-          Toggle("AI 功能", isOn: Binding(
-            get: { ov.settings.enabled },
-            set: { newVal in Task { await patchSettings(["enabled": newVal]) } }
-          ))
-          .accessibilityIdentifier("ai-master-toggle")
-
-          Toggle("允许付费调用", isOn: Binding(
-            get: { ov.settings.paid_enabled },
-            set: { newVal in Task { await patchSettings(["paid_enabled": newVal]) } }
-          ))
-          .accessibilityIdentifier("ai-paid-toggle")
-
-          HStack {
-            Text("月预算（元）")
-            Spacer()
-            TextField("10", text: $budgetInput)
-              .keyboardType(.numbersAndPunctuation)
-              .multilineTextAlignment(.trailing)
-              .frame(width: 90)
-          }
-          HStack {
-            Text("日请求上限")
-            Spacer()
-            TextField("不限", text: $dailyReqInput)
-              .keyboardType(.numbersAndPunctuation)
-              .multilineTextAlignment(.trailing)
-              .frame(width: 90)
-          }
-          HStack {
-            Text("日 Token 上限")
-            Spacer()
-            TextField("不限", text: $dailyTokInput)
-              .keyboardType(.numbersAndPunctuation)
-              .multilineTextAlignment(.trailing)
-              .frame(width: 90)
-          }
-          Button("保存预算设置") {
-            var body: [String: Any] = ["monthly_budget_yuan": budgetInput]
-            if let req = Int(dailyReqInput.trimmingCharacters(in: .whitespaces)), req >= 0 {
-              body["daily_request_limit"] = req
-            } else {
-              body["clear_daily_request_limit"] = true
-            }
-            if let tok = Int(dailyTokInput.trimmingCharacters(in: .whitespaces)), tok >= 0 {
-              body["daily_token_limit"] = tok
-            } else {
-              body["clear_daily_token_limit"] = true
-            }
-            Task { await patchSettings(body) }
-          }
-          .disabled(busy)
-        }
-
-        Section("模型平台") {
-          ForEach(ov.providers) { provider in
-            NavigationLink {
-              AIProviderDetailView(reader: reader, providerID: provider.id, onChange: reload)
-            } label: {
+          // Master toggles card
+          ShiquCard(padding: 0) {
+            Toggle(isOn: Binding(
+              get: { ov.settings.enabled },
+              set: { newVal in Task { await patchSettings(["enabled": newVal]) } }
+            )) {
               HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                  Text(provider.name).font(.body)
-                  Text("\(kindLabel(provider.kind)) · \(provider.keys.count) Key · \(provider.models.count) 模型")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
+                Text("AI 功能").font(.body)
                 Spacer()
-                if !provider.enabled {
-                  Text("已停用").font(.caption).foregroundStyle(.secondary)
-                }
+                Text(ov.settings.enabled ? "已开启" : "已关闭")
+                  .font(.caption)
+                  .foregroundStyle(.secondary)
               }
             }
-            .accessibilityIdentifier("ai-provider-\(provider.name)")
-          }
-          Button("添加平台") { showingAddProvider = true }
-            .accessibilityIdentifier("ai-add-provider")
-        }
+            .tint(Theme.statusHealthy)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .accessibilityIdentifier("ai-master-toggle")
 
-        Section("调度与任务中心") {
-          NavigationLink {
-            AIRoutingPolicyView(reader: reader, onChange: reload)
-          } label: {
-            Label("功能与调度", systemImage: "slider.horizontal.3")
-          }
-          .accessibilityIdentifier("ai-open-policies")
+            Divider().padding(.leading, 16)
 
-          NavigationLink {
-            AITaskCenterView(reader: reader, onChange: reload)
-          } label: {
-            HStack {
-              Label("任务中心", systemImage: "tray.full")
-              Spacer()
-              if let js = ov.jobs_summary {
-                if js.pending_reconcile > 0 {
-                  Text("\(js.pending_reconcile) 待核账")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                } else if js.queued + js.running > 0 {
-                  Text("\(js.queued + js.running) 处理中")
+            Toggle(isOn: Binding(
+              get: { ov.settings.paid_enabled },
+              set: { newVal in Task { await patchSettings(["paid_enabled": newVal]) } }
+            )) {
+              HStack {
+                Text("允许付费调用").font(.body)
+                Spacer()
+                Text(ov.settings.paid_enabled ? "已开启" : "关闭")
+                  .font(.caption)
+                  .foregroundStyle(.secondary)
+              }
+            }
+            .tint(Theme.statusWarning)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .accessibilityIdentifier("ai-paid-toggle")
+          }
+
+          // Providers section matching tour-v4.png
+          ShiquSectionHeader("模型平台")
+          ShiquCard(padding: 0) {
+            ForEach(Array(ov.providers.enumerated()), id: \.element.id) { idx, provider in
+              NavigationLink {
+                AIProviderDetailView(reader: reader, providerID: provider.id, onChange: reload)
+              } label: {
+                HStack(spacing: 11) {
+                  StatusDot(color: providerDotColor(provider))
+                  Text(provider.name)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.primary)
+                  Spacer()
+                  Text(providerRightText(provider))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                  Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color(uiColor: .tertiaryLabel))
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+                .contentShape(Rectangle())
               }
+              .buttonStyle(.plain)
+              .accessibilityIdentifier("ai-provider-\(provider.name)")
+              Divider().padding(.leading, 36)
             }
-          }
-          .accessibilityIdentifier("ai-open-tasks")
-
-          NavigationLink {
-            AIRoutingEventsView(reader: reader)
-          } label: {
-            Label("切换与健康记录", systemImage: "arrow.triangle.branch")
-          }
-          .accessibilityIdentifier("ai-open-switches")
-        }
-
-        Section("账单") {
-          NavigationLink {
-            AILedgerView(reader: reader)
-          } label: {
-            HStack {
-              Label("调用账本与核账", systemImage: "list.bullet.rectangle")
-              Spacer()
-              if ov.month.pending_count > 0 {
-                Text("\(ov.month.pending_count) 待核账")
-                  .font(.caption)
-                  .foregroundStyle(.orange)
+            Button {
+              showingAddProvider = true
+            } label: {
+              HStack(spacing: 8) {
+                Image(systemName: "plus")
+                  .font(.caption.bold())
+                Text("添加平台")
+                  .font(.body.weight(.medium))
+                Spacer()
               }
+              .foregroundStyle(Theme.accentText(scheme))
+              .padding(.horizontal, 16)
+              .padding(.vertical, 14)
+              .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("ai-add-provider")
           }
-          .accessibilityIdentifier("ai-open-ledger")
+
+          // Management links card matching tour-v4.png bottom group
+          ShiquCard(padding: 0) {
+            NavigationLink {
+              AIRoutingPolicyView(reader: reader, onChange: reload)
+            } label: {
+              menuRow("功能与调度", icon: "slider.horizontal.3")
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("ai-open-policies")
+
+            Divider().padding(.leading, 50)
+
+            NavigationLink {
+              AIBudgetUsageView(reader: reader, overview: ov, onSaved: reload)
+            } label: {
+              menuRow("预算与用量", icon: "chart.bar", trailing: "¥\(ov.settings.monthly_budget_yuan ?? "10")")
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("ai-open-budget")
+
+            Divider().padding(.leading, 50)
+
+            NavigationLink {
+              AITaskCenterView(reader: reader, onChange: reload)
+            } label: {
+              let taskTrailing: (String, Color) = {
+                if let js = ov.jobs_summary {
+                  if js.pending_reconcile > 0 { return ("\(js.pending_reconcile) 待核账", Theme.statusWarning) }
+                  if js.queued + js.running > 0 { return ("\(js.queued + js.running) 处理中", .secondary) }
+                }
+                return ("", .secondary)
+              }()
+              menuRow("任务中心", icon: "tray.full", trailing: taskTrailing.0, trailingColor: taskTrailing.1)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("ai-open-tasks")
+
+            Divider().padding(.leading, 50)
+
+            NavigationLink {
+              AIRoutingEventsView(reader: reader)
+            } label: {
+              let abnormalCount = ov.health?.filter { $0.state != "healthy" }.count ?? 0
+              menuRow(
+                "切换与健康记录",
+                icon: "arrow.triangle.branch",
+                trailing: abnormalCount > 0 ? "\(abnormalCount) 异常" : "",
+                trailingColor: Theme.statusWarning
+              )
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("ai-open-switches")
+
+            Divider().padding(.leading, 50)
+
+            NavigationLink {
+              AILedgerView(reader: reader)
+            } label: {
+              menuRow(
+                "调用账本与核账",
+                icon: "list.bullet.rectangle",
+                trailing: ov.month.pending_count > 0 ? "\(ov.month.pending_count) 待核账" : "",
+                trailingColor: Theme.statusWarning
+              )
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("ai-open-ledger")
+
+            Divider().padding(.leading, 50)
+
+            NavigationLink {
+              AIFeedbackListView(reader: reader)
+            } label: {
+              menuRow("反馈记录", icon: "exclamationmark.bubble")
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("ai-open-feedback")
+          }
+
+          Text("密钥经 HTTPS 加密保存于 NAS，手机不持久化明文。")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 4)
+        } else if errorText.isEmpty {
+          ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
         }
-      } else if errorText.isEmpty {
-        ProgressView().frame(maxWidth: .infinity)
       }
+      .padding(14)
     }
+    .background(Theme.pageBackground)
     .navigationTitle("AI 管理")
+    .navigationBarTitleDisplayMode(.inline)
     .task { await reload() }
     .sheet(isPresented: $showingAddProvider) {
       AddAIProviderSheet(reader: reader) {
@@ -566,6 +921,7 @@ private struct AIProviderDetailView: View {
   @State private var deleteKeyTarget: AIKeyItem?
   @State private var probingBindingIDs: Set<Int> = []
   @State private var probeFeedbacks: [Int: ProbeFeedback] = [:]
+  @Environment(\.colorScheme) private var scheme
 
   func reload() async {
     do {
@@ -577,251 +933,340 @@ private struct AIProviderDetailView: View {
     }
   }
 
-  var body: some View {
-    List {
-      if !errorText.isEmpty {
-        Section {
-          Text(errorText).foregroundStyle(.red).font(.footnote)
-        }
-      }
-      if let p = provider {
-        Section("平台信息") {
-          Text(kindLabel(p.kind))
-          Text(p.base_url).font(.caption).foregroundStyle(.secondary)
-          Text("余额查询：未知（平台未提供查询接口）")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-          if let hs = p.health_state, hs != "healthy" {
-            Text(hs == "disabled" ? "健康状态：已停用（\(p.reason_message ?? "")）" : "健康状态：冷却中（剩 \(p.cooldown_remaining_sec ?? 0)s）")
-              .font(.caption)
-              .foregroundStyle(hs == "disabled" ? Color.red : Color.orange)
-          }
-          Toggle("启用平台", isOn: Binding(
-            get: { p.enabled },
-            set: { val in
-              Task {
-                if let body = try? JSONSerialization.data(withJSONObject: ["enabled": val]) {
-                  _ = try? await reader.data("/v1/ai/providers/\(p.id)", method: "PATCH", body: body)
-                  await reload()
-                  await onChange()
-                }
-              }
-            }
-          ))
-        }
+  private func actionPill(_ title: String, tint: Color, fill: Color) -> some View {
+    Text(title)
+      .font(.caption.weight(.medium))
+      .foregroundStyle(tint)
+      .padding(.horizontal, 10)
+      .padding(.vertical, 5)
+      .background(fill, in: Capsule())
+  }
 
-        Section("密钥（手机不保存明文）") {
-          ForEach(p.keys) { key in
-            let boundModels = p.bindings.filter { $0.key_id == key.id }.map(\.model_code)
-            VStack(alignment: .leading, spacing: 6) {
-              HStack {
-                Text(key.name).font(.body.bold())
-                Spacer()
-                Text(key.secret_status == "ready" ? "已加密" : (key.secret_status == "unreadable" ? "需重录" : "缺失"))
-                  .font(.caption)
-                  .foregroundStyle(key.secret_status == "ready" ? Color.green : Color.orange)
-              }
-              Text("指纹 \(key.secret_fingerprint) · 版本 v\(key.key_version)\(key.quota_group.isEmpty ? "" : " · 共享组 \(key.quota_group)")")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-              if let hs = key.health_state, hs != "healthy" {
-                Text(hs == "disabled" ? "密钥已停用：\(key.reason_message ?? "")" : "冷却中（剩 \(key.cooldown_remaining_sec ?? 0)s）")
-                  .font(.caption2)
-                  .foregroundStyle(hs == "disabled" ? Color.red : Color.orange)
-              }
-              if (key.today_requests ?? 0) > 0 {
-                Text("今日调用 \(key.today_requests ?? 0) 次 · \(key.today_tokens ?? 0) Tokens")
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 14) {
+        if !errorText.isEmpty {
+          Text(errorText)
+            .font(.footnote)
+            .foregroundStyle(Theme.statusDanger)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.statusDanger.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+        }
+        if let p = provider {
+          // Card 1: Keys (matches tour-v4.png right screen top card)
+          ShiquCard(padding: 0) {
+            ForEach(p.keys) { key in
+              let boundModels = p.bindings.filter { $0.key_id == key.id }.map(\.model_code)
+              VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                  StatusDot(color: key.secret_status == "ready" && key.health_state != "disabled" ? Theme.statusHealthy : Theme.statusWarning)
+                  Text("\(key.name) · •••• \(key.secret_fingerprint.uppercased())")
+                    .font(.body.weight(.medium))
+                  Spacer()
+                  Text(key.secret_status == "ready" ? "已加密" : (key.secret_status == "unreadable" ? "需重录" : "缺失"))
+                    .font(.caption2.bold())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(
+                      (key.secret_status == "ready" ? Theme.statusHealthy : Theme.statusWarning).opacity(0.14),
+                      in: Capsule()
+                    )
+                    .foregroundStyle(key.secret_status == "ready" ? Theme.statusHealthy : Theme.statusWarning)
+                }
+                Text("版本 v\(key.key_version)\(key.quota_group.isEmpty ? "" : " · 共享组 \(key.quota_group)") · \(boundModels.isEmpty ? "暂未关联模型" : "已关联 \(boundModels.joined(separator: "、"))")")
                   .font(.caption2)
                   .foregroundStyle(.secondary)
-              }
-              Text(boundModels.isEmpty ? "暂未关联模型" : "已关联：\(boundModels.joined(separator: "、"))")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-              HStack(spacing: 12) {
-                Button("替换密钥") { activeSheet = .replaceKey(key) }
-                  .buttonStyle(.borderless)
-                  .font(.caption.weight(.medium))
-                  .accessibilityIdentifier("ai-key-replace-\(key.name)")
-                if !p.models.isEmpty {
-                  Button("关联模型") {
-                    activeSheet = .addBinding(key.id)
+                if let hs = key.health_state, hs != "healthy" {
+                  Text(hs == "disabled" ? "密钥已停用：\(key.reason_message ?? "")" : "冷却中（剩 \(key.cooldown_remaining_sec ?? 0)s）")
+                    .font(.caption2)
+                    .foregroundStyle(hs == "disabled" ? Theme.statusDanger : Theme.statusWarning)
+                }
+                if (key.today_requests ?? 0) > 0 {
+                  Text("今日调用 \(key.today_requests ?? 0) 次 · \(key.today_tokens ?? 0) Tokens")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                }
+                HStack(spacing: 8) {
+                  Button { activeSheet = .replaceKey(key) } label: {
+                    actionPill("替换密钥", tint: .primary, fill: Color.primary.opacity(0.07))
                   }
-                  .buttonStyle(.borderless)
-                  .font(.caption.weight(.medium))
-                  .accessibilityIdentifier("ai-key-bind-\(key.name)")
+                  .buttonStyle(.plain)
+                  .accessibilityIdentifier("ai-key-replace-\(key.name)")
+                  if !p.models.isEmpty {
+                    Button { activeSheet = .addBinding(key.id) } label: {
+                      actionPill("关联模型", tint: Theme.accentText(scheme), fill: Theme.tagBackground(scheme))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("ai-key-bind-\(key.name)")
+                  }
+                  Spacer()
+                  Button(role: .destructive) { deleteKeyTarget = key } label: {
+                    actionPill("删除", tint: Theme.statusDanger, fill: Theme.statusDanger.opacity(0.1))
+                  }
+                  .buttonStyle(.plain)
+                  .accessibilityIdentifier("ai-key-delete-\(key.name)")
                 }
-                Spacer()
-                Button("删除", role: .destructive) {
-                  deleteKeyTarget = key
-                }
-                .buttonStyle(.borderless)
-                .font(.caption.weight(.medium))
-                .accessibilityIdentifier("ai-key-delete-\(key.name)")
               }
-              .padding(.top, 2)
+              .padding(.horizontal, 16)
+              .padding(.vertical, 14)
+              Divider().padding(.leading, 16)
             }
-            .padding(.vertical, 4)
-          }
-          Button("添加密钥") { activeSheet = .addKey }
-            .accessibilityIdentifier("ai-add-key")
-        }
-
-        Section("模型与接入点") {
-          ForEach(p.models) { model in
-            VStack(alignment: .leading, spacing: 4) {
-              HStack {
-                Text(model.model_id).font(.body)
+            Button { activeSheet = .addKey } label: {
+              HStack(spacing: 8) {
+                Image(systemName: "plus").font(.caption.bold())
+                Text("添加密钥").font(.body.weight(.medium))
                 Spacer()
-                if model.is_endpoint {
-                  Text("ep 接入点").font(.caption2).foregroundStyle(.secondary)
-                }
               }
-              HStack {
-                Text(tierLabel(model.pricing_tier)).font(.caption).foregroundStyle(.secondary)
+              .foregroundStyle(Theme.accentText(scheme))
+              .padding(.horizontal, 16)
+              .padding(.vertical, 14)
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("ai-add-key")
+          }
+
+          // Card 2: Models & Endpoints
+          ShiquSectionHeader("模型与接入点")
+          ShiquCard(padding: 0) {
+            ForEach(p.models) { model in
+              HStack(spacing: 10) {
+                StatusDot(color: model.enabled ? Theme.statusHealthy : Theme.statusWarning)
+                VStack(alignment: .leading, spacing: 2) {
+                  HStack(spacing: 6) {
+                    Text(model.model_id).font(.body.weight(.medium))
+                    if model.is_endpoint {
+                      Text("ep")
+                        .font(.caption2.bold())
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background(Color.primary.opacity(0.08), in: Capsule())
+                        .foregroundStyle(.secondary)
+                    }
+                  }
+                  Text(tierLabel(model.pricing_tier)).font(.caption2).foregroundStyle(.secondary)
+                }
                 Spacer()
-                Button("删除", role: .destructive) {
+                Button(role: .destructive) {
                   Task {
                     _ = try? await reader.data("/v1/ai/models/\(model.id)", method: "DELETE")
                     await reload()
                     await onChange()
                   }
+                } label: {
+                  actionPill("删除", tint: Theme.statusDanger, fill: Theme.statusDanger.opacity(0.1))
                 }
-                .buttonStyle(.borderless)
-                .font(.caption.weight(.medium))
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("ai-model-delete-\(model.model_id)")
               }
+              .padding(.horizontal, 16)
+              .padding(.vertical, 12)
+              Divider().padding(.leading, 36)
             }
-            .padding(.vertical, 2)
-          }
-          Button("添加模型 ID / ep") { activeSheet = .addModel }
-            .accessibilityIdentifier("ai-add-model")
-        }
-
-        Section("密钥与模型关联") {
-          ForEach(p.bindings) { binding in
-            VStack(alignment: .leading, spacing: 6) {
-              HStack {
-                Text("\(binding.key_name) → \(binding.model_code)").font(.subheadline)
-                if !binding.enabled {
-                  Text("已停用")
-                    .font(.caption2.bold())
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.orange.opacity(0.16), in: Capsule())
-                    .foregroundStyle(.orange)
-                }
+            Button { activeSheet = .addModel } label: {
+              HStack(spacing: 8) {
+                Image(systemName: "plus").font(.caption.bold())
+                Text("添加模型 ID / ep").font(.body.weight(.medium))
                 Spacer()
-                Text("优先级 \(binding.priority)").font(.caption).foregroundStyle(.secondary)
               }
-              if let hs = binding.health_state, hs != "healthy" {
-                Text(hs == "disabled" ? "已停用：\(binding.reason_message ?? "")" : "冷却中（剩 \(binding.cooldown_remaining_sec ?? 0)s）")
-                  .font(.caption2)
-                  .foregroundStyle(hs == "disabled" ? Color.red : Color.orange)
+              .foregroundStyle(Theme.accentText(scheme))
+              .padding(.horizontal, 16)
+              .padding(.vertical, 14)
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("ai-add-model")
+          }
+
+          // Card 3: Bindings & inline probe
+          ShiquSectionHeader("模型关联与探测")
+          ShiquCard(padding: 0) {
+            ForEach(p.bindings) { binding in
+              VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) {
+                  StatusDot(color: binding.enabled && binding.health_state != "disabled" ? (binding.health_state == "cooldown" ? Theme.statusWarning : Theme.statusHealthy) : Theme.statusWarning)
+                  VStack(alignment: .leading, spacing: 2) {
+                    Text("\(binding.key_name) → \(binding.model_code)")
+                      .font(.subheadline.weight(.semibold))
+                    if let hs = binding.health_state, hs != "healthy" {
+                      Text(hs == "disabled" ? "已停用：\(binding.reason_message ?? "")" : "冷却中（剩 \(binding.cooldown_remaining_sec ?? 0)s）")
+                        .font(.caption2)
+                        .foregroundStyle(hs == "disabled" ? Theme.statusDanger : Theme.statusWarning)
+                    } else if (binding.today_requests ?? 0) > 0 {
+                      Text("今日调用 \(binding.today_requests ?? 0) 次 · \(binding.today_tokens ?? 0) Tokens")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    }
+                  }
+                  Spacer()
+                  if !binding.enabled {
+                    Text("已停用")
+                      .font(.caption2.bold())
+                      .padding(.horizontal, 7)
+                      .padding(.vertical, 2)
+                      .background(Theme.statusWarning.opacity(0.16), in: Capsule())
+                      .foregroundStyle(Theme.statusWarning)
+                  }
+                  Text("优先级 \(binding.priority)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                }
+
+                HStack(spacing: 8) {
+                  Button {
+                    Task {
+                      if let body = try? JSONSerialization.data(withJSONObject: ["enabled": !binding.enabled]) {
+                        _ = try? await reader.data("/v1/ai/bindings/\(binding.id)", method: "PATCH", body: body)
+                        await reload()
+                        await onChange()
+                      }
+                    }
+                  } label: {
+                    actionPill(binding.enabled ? "停用" : "启用", tint: .primary, fill: Color.primary.opacity(0.07))
+                  }
+                  .buttonStyle(.plain)
+                  .accessibilityIdentifier("ai-binding-toggle-\(binding.model_code)")
+
+                  Button {
+                    activeSheet = .editPriority(binding)
+                  } label: {
+                    actionPill("改优先级", tint: .primary, fill: Color.primary.opacity(0.07))
+                  }
+                  .buttonStyle(.plain)
+                  .accessibilityIdentifier("ai-binding-priority-\(binding.model_code)")
+
+                  if binding.pricing_tier == "free_verified" {
+                    let isProbing = probingBindingIDs.contains(binding.id)
+                    Button {
+                      probingBindingIDs.insert(binding.id)
+                      Task {
+                        defer { probingBindingIDs.remove(binding.id) }
+                        do {
+                          let data = try await reader.data("/v1/ai/bindings/\(binding.id)/probe", method: "POST")
+                          let parsed = try? JSONDecoder().decode(ProbeResponse.self, from: data)
+                          let rawReply = (parsed?.reply ?? "")
+                            .replacingOccurrences(of: "\n", with: " ")
+                            .trimmingCharacters(in: .whitespacesAndNewlines)
+                          let reply = rawReply.count > 40 ? String(rawReply.prefix(40)) + "…" : rawReply
+                          probeFeedbacks[binding.id] = ProbeFeedback(
+                            ok: true,
+                            message: reply.isEmpty ? "探测成功" : "探测成功：\(reply)"
+                          )
+                        } catch {
+                          probeFeedbacks[binding.id] = ProbeFeedback(
+                            ok: false,
+                            message: "探测失败：\(Session.describeNetworkError(error))"
+                          )
+                        }
+                      }
+                    } label: {
+                      actionPill(isProbing ? "探测中…" : "免费探测", tint: Theme.accentText(scheme), fill: Theme.tagBackground(scheme))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isProbing)
+                    .accessibilityIdentifier("ai-binding-probe-\(binding.model_code)")
+                  }
+
+                  Spacer()
+
+                  Button(role: .destructive) {
+                    Task {
+                      _ = try? await reader.data("/v1/ai/bindings/\(binding.id)", method: "DELETE")
+                      await reload()
+                      await onChange()
+                    }
+                  } label: {
+                    actionPill("移除", tint: Theme.statusDanger, fill: Theme.statusDanger.opacity(0.1))
+                  }
+                  .buttonStyle(.plain)
+                  .accessibilityIdentifier("ai-binding-remove-\(binding.model_code)")
+                }
+
+                if probingBindingIDs.contains(binding.id) {
+                  HStack(spacing: 6) {
+                    ProgressView().controlSize(.mini)
+                    Text("正在探测连接…")
+                      .font(.caption2)
+                      .foregroundStyle(.secondary)
+                  }
+                  .accessibilityIdentifier("ai-binding-probe-loading-\(binding.model_code)")
+                } else if let fb = probeFeedbacks[binding.id] {
+                  Label(fb.message, systemImage: fb.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    .font(.caption2)
+                    .foregroundStyle(fb.ok ? Theme.noteForeground(scheme) : Theme.statusDanger)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                      fb.ok ? Theme.noteBackground(scheme) : Theme.statusDanger.opacity(0.1),
+                      in: RoundedRectangle(cornerRadius: 10)
+                    )
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("ai-binding-probe-result-\(binding.model_code)")
+                }
               }
-              if (binding.today_requests ?? 0) > 0 {
-                Text("今日调用 \(binding.today_requests ?? 0) 次 · \(binding.today_tokens ?? 0) Tokens")
-                  .font(.caption2)
-                  .foregroundStyle(.secondary)
+              .padding(.horizontal, 16)
+              .padding(.vertical, 12)
+              Divider().padding(.leading, 16)
+            }
+            if !p.keys.isEmpty && !p.models.isEmpty {
+              Button { activeSheet = .addBinding(nil) } label: {
+                HStack(spacing: 8) {
+                  Image(systemName: "plus").font(.caption.bold())
+                  Text("新增关联（单密钥多选模型）").font(.body.weight(.medium))
+                  Spacer()
+                }
+                .foregroundStyle(Theme.accentText(scheme))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+                .contentShape(Rectangle())
               }
-              HStack(spacing: 12) {
-                Button(binding.enabled ? "停用" : "启用") {
+              .buttonStyle(.plain)
+              .accessibilityIdentifier("ai-add-binding")
+            } else if p.bindings.isEmpty {
+              Text("请先添加密钥和模型后再关联")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(16)
+            }
+          }
+
+          // Card 4: Provider meta
+          ShiquSectionHeader("平台信息")
+          ShiquCard {
+            VStack(alignment: .leading, spacing: 8) {
+              Text(kindLabel(p.kind)).font(.subheadline.bold())
+              Text(p.base_url).font(.caption).foregroundStyle(.secondary)
+              Text("余额查询：未知（平台未提供查询接口）").font(.caption).foregroundStyle(.secondary)
+              if let hs = p.health_state, hs != "healthy" {
+                Text(hs == "disabled" ? "健康状态：已停用（\(p.reason_message ?? "")）" : "健康状态：冷却中（剩 \(p.cooldown_remaining_sec ?? 0)s）")
+                  .font(.caption)
+                  .foregroundStyle(hs == "disabled" ? Theme.statusDanger : Theme.statusWarning)
+              }
+              Divider().padding(.vertical, 4)
+              Toggle("启用平台", isOn: Binding(
+                get: { p.enabled },
+                set: { val in
                   Task {
-                    if let body = try? JSONSerialization.data(withJSONObject: ["enabled": !binding.enabled]) {
-                      _ = try? await reader.data("/v1/ai/bindings/\(binding.id)", method: "PATCH", body: body)
+                    if let body = try? JSONSerialization.data(withJSONObject: ["enabled": val]) {
+                      _ = try? await reader.data("/v1/ai/providers/\(p.id)", method: "PATCH", body: body)
                       await reload()
                       await onChange()
                     }
                   }
                 }
-                .buttonStyle(.borderless)
-                .font(.caption.weight(.medium))
-                .accessibilityIdentifier("ai-binding-toggle-\(binding.model_code)")
-
-                Button("改优先级") {
-                  activeSheet = .editPriority(binding)
-                }
-                .buttonStyle(.borderless)
-                .font(.caption.weight(.medium))
-                .accessibilityIdentifier("ai-binding-priority-\(binding.model_code)")
-
-                if binding.pricing_tier == "free_verified" {
-                  let isProbing = probingBindingIDs.contains(binding.id)
-                  Button(isProbing ? "探测中…" : "免费探测") {
-                    probingBindingIDs.insert(binding.id)
-                    Task {
-                      defer { probingBindingIDs.remove(binding.id) }
-                      do {
-                        let data = try await reader.data("/v1/ai/bindings/\(binding.id)/probe", method: "POST")
-                        let parsed = try? JSONDecoder().decode(ProbeResponse.self, from: data)
-                        let rawReply = (parsed?.reply ?? "")
-                          .replacingOccurrences(of: "\n", with: " ")
-                          .trimmingCharacters(in: .whitespacesAndNewlines)
-                        let reply = rawReply.count > 40 ? String(rawReply.prefix(40)) + "…" : rawReply
-                        probeFeedbacks[binding.id] = ProbeFeedback(
-                          ok: true,
-                          message: reply.isEmpty ? "探测成功" : "探测成功：\(reply)"
-                        )
-                      } catch {
-                        probeFeedbacks[binding.id] = ProbeFeedback(
-                          ok: false,
-                          message: "探测失败：\(Session.describeNetworkError(error))"
-                        )
-                      }
-                    }
-                  }
-                  .buttonStyle(.borderless)
-                  .disabled(isProbing)
-                  .font(.caption.weight(.medium))
-                  .accessibilityIdentifier("ai-binding-probe-\(binding.model_code)")
-                }
-
-                Spacer()
-
-                Button("移除", role: .destructive) {
-                  Task {
-                    _ = try? await reader.data("/v1/ai/bindings/\(binding.id)", method: "DELETE")
-                    await reload()
-                    await onChange()
-                  }
-                }
-                .buttonStyle(.borderless)
-                .font(.caption.weight(.medium))
-                .accessibilityIdentifier("ai-binding-remove-\(binding.model_code)")
-              }
-              .padding(.top, 2)
-
-              if probingBindingIDs.contains(binding.id) {
-                HStack(spacing: 6) {
-                  ProgressView().controlSize(.mini)
-                  Text("正在探测连接…")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                }
-                .accessibilityIdentifier("ai-binding-probe-loading-\(binding.model_code)")
-              } else if let fb = probeFeedbacks[binding.id] {
-                Label(fb.message, systemImage: fb.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                  .font(.caption2)
-                  .foregroundStyle(fb.ok ? Color.green : Color.red)
-                  .fixedSize(horizontal: false, vertical: true)
-                  .accessibilityIdentifier("ai-binding-probe-result-\(binding.model_code)")
-              }
+              ))
+              .tint(Theme.statusHealthy)
             }
-            .padding(.vertical, 2)
-          }
-          if !p.keys.isEmpty && !p.models.isEmpty {
-            Button("新增关联（单密钥多选模型）") {
-              activeSheet = .addBinding(nil)
-            }
-            .accessibilityIdentifier("ai-add-binding")
-          } else if p.bindings.isEmpty {
-            Text("请先添加密钥和模型后再关联")
-              .font(.caption)
-              .foregroundStyle(.secondary)
           }
         }
       }
+      .padding(14)
     }
+    .background(Theme.pageBackground)
     .navigationTitle(provider?.name ?? "平台详情")
+    .navigationBarTitleDisplayMode(.inline)
     .task { await reload() }
     .alert("删除密钥", isPresented: Binding(
       get: { deleteKeyTarget != nil },
@@ -1210,38 +1655,72 @@ private struct AILedgerView: View {
   }
 
   var body: some View {
-    List {
-      if !errorText.isEmpty {
-        Text(errorText).foregroundStyle(.red).font(.footnote)
-      }
-      if items.isEmpty {
-        Text("本月暂无调用记录").foregroundStyle(.secondary)
-      }
-      ForEach(items) { row in
-        VStack(alignment: .leading, spacing: 4) {
-          HStack {
-            Text(row.model_id).font(.subheadline.bold())
-            Spacer()
-            Text(row.status)
-              .font(.caption)
-              .foregroundStyle(row.status == "pending_reconcile" ? Color.orange : Color.secondary)
+    ScrollView {
+      VStack(alignment: .leading, spacing: 12) {
+        if !errorText.isEmpty {
+          Text(errorText)
+            .font(.footnote)
+            .foregroundStyle(Theme.statusDanger)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.statusDanger.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+        }
+        if items.isEmpty {
+          ShiquCard {
+            Text("本月暂无调用记录")
+              .font(.subheadline)
+              .foregroundStyle(.secondary)
+              .frame(maxWidth: .infinity, alignment: .center)
+              .padding(.vertical, 24)
           }
-          Text("预留 \(formatMicroYuan(row.reserved_micro_yuan)) · 实付 \(formatMicroYuan(row.actual_micro_yuan)) · Tokens \(row.input_tokens + row.output_tokens + row.reasoning_tokens)")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-          if row.status == "pending_reconcile" {
-            Button("人工核账") {
-              actualYuan = String(format: "%.4f", Double(row.reserved_micro_yuan) / 1_000_000.0)
-              reconcileTarget = row
+        } else {
+          ShiquCard(padding: 0) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { idx, row in
+              VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 8) {
+                  StatusDot(
+                    color: row.status == "pending_reconcile" ? Theme.statusWarning : (row.status == "released" ? .gray : Theme.statusHealthy),
+                    size: 8
+                  )
+                  Text(row.model_id).font(.subheadline.bold())
+                  Spacer()
+                  Text(row.status)
+                    .font(.caption2.bold())
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(
+                      (row.status == "pending_reconcile" ? Theme.statusWarning : Color.secondary).opacity(0.14),
+                      in: Capsule()
+                    )
+                    .foregroundStyle(row.status == "pending_reconcile" ? Theme.statusWarning : Color.secondary)
+                }
+                Text("预留 \(formatMicroYuanExact(row.reserved_micro_yuan)) · 实付 \(formatMicroYuanExact(row.actual_micro_yuan)) · Tokens \(row.input_tokens + row.output_tokens + row.reasoning_tokens)")
+                  .font(.caption)
+                  .foregroundStyle(.secondary)
+                if row.status == "pending_reconcile" {
+                  Button("人工核账") {
+                    actualYuan = String(format: "%.4f", Double(row.reserved_micro_yuan) / 1_000_000.0)
+                    reconcileTarget = row
+                  }
+                  .font(.caption.bold())
+                  .foregroundStyle(Theme.statusWarning)
+                  .padding(.top, 2)
+                }
+              }
+              .padding(.horizontal, 16)
+              .padding(.vertical, 12)
+              if idx < items.count - 1 {
+                Divider().padding(.leading, 16)
+              }
             }
-            .buttonStyle(.borderless)
-            .font(.caption.bold())
           }
         }
-        .padding(.vertical, 2)
       }
+      .padding(14)
     }
+    .background(Theme.pageBackground)
     .navigationTitle("调用账本")
+    .navigationBarTitleDisplayMode(.inline)
     .task { await reload() }
     .alert("人工核账", isPresented: Binding(
       get: { reconcileTarget != nil },

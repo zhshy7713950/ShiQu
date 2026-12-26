@@ -59,6 +59,11 @@ def create_app(
         task = None
         ai_task = None
         if background:
+            wake_event = asyncio.Event()
+            event_loop = asyncio.get_running_loop()
+            app.state.ai_worker.set_wake_callback(
+                lambda: event_loop.call_soon_threadsafe(wake_event.set)
+            )
 
             async def loop():
                 while True:
@@ -74,17 +79,23 @@ def create_app(
 
             async def ai_loop():
                 while True:
+                    wake_event.clear()
+                    ran = None
                     try:
-                        await asyncio.to_thread(app.state.ai_worker.step)
+                        ran = await asyncio.to_thread(app.state.ai_worker.step)
                     except Exception as error:
                         print("AI worker cycle failed", type(error).__name__, flush=True)
-                    await asyncio.sleep(ai_poll_interval)
+                    if ran is not None:
+                        continue
+                    with contextlib.suppress(asyncio.TimeoutError):
+                        await asyncio.wait_for(wake_event.wait(), timeout=ai_poll_interval)
 
             task = asyncio.create_task(loop())
             ai_task = asyncio.create_task(ai_loop())
         try:
             yield
         finally:
+            app.state.ai_worker.set_wake_callback(None)
             for t in (task, ai_task):
                 if t is not None:
                     t.cancel()
@@ -162,9 +173,6 @@ def create_app(
                 raise HTTPException(404, "找不到文章")
             item = library.hydrate_posts(db, [row], include_blocks=True)[0]
         item["discussions"] = source.discussions_for_post(directory, post_id)
-        ai_title = ai.latest_title_result(directory, post_id)
-        if ai_title is not None:
-            item["ai_title"] = ai_title
         return item
 
     library.register(routes, directory, now)
@@ -176,6 +184,7 @@ def create_app(
         ai_transport=ai_transport,
         secret_key=secret_key,
         secret_key_path=secret_key_path,
+        on_enqueue=ai_worker.wake,
     )
     app.state.scheduler = scheduler
     app.state.ai_worker = ai_worker

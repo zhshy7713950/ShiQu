@@ -181,6 +181,9 @@ def hydrate_posts(db, rows: list, *, include_blocks: bool = False) -> list[dict]
         sid = source_by_name.get(item.get("source") or "") or entry_source_by_post.get(pid)
         item["source_icon"] = f"/v1/sources/{sid}/icon" if sid is not None else None
         out.append(item)
+    from . import ai_reading
+
+    ai_reading.attach_ai_results(db, out, rows, include_full=include_blocks)
     return out
 
 

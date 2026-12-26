@@ -1145,4 +1145,148 @@ final class ReadingTests: XCTestCase {
     XCTAssertTrue(app.descendants(matching: .any)["ai-tasks-notice"].waitForExistence(timeout: 5))
     capture("M7-Task-Center")
   }
+
+  func testM8ChineseReadingAndSummary() {
+    fixture("m8-seed")
+    openReader()
+
+    // 1. Card shows translated badge & original toggle
+    let cardBadge = app.staticTexts["card-translated-badge-40"]
+    XCTAssertTrue(cardBadge.waitForExistence(timeout: 6))
+    let origToggle = app.buttons["card-original-toggle-40"]
+    XCTAssertTrue(origToggle.waitForExistence(timeout: 5))
+    origToggle.tap()
+    XCTAssertEqual(origToggle.label, "看译文")
+    origToggle.tap()
+    XCTAssertEqual(origToggle.label, "看原文")
+    capture("M8-Mixed-Card")
+
+    // 2. Open long article with link, image, and code; verify viewport bounds, generate AI summary & collapsible check
+    app.buttons["post-40"].tap()
+    XCTAssertTrue(app.staticTexts["ai-translated-title"].waitForExistence(timeout: 6))
+    let win = app.frame
+    let back = app.buttons["返回"]
+    XCTAssertTrue(back.waitForExistence(timeout: 5))
+    XCTAssertGreaterThanOrEqual(back.frame.minX, 0)
+    XCTAssertLessThanOrEqual(app.buttons["reading-mode-bilingual"].frame.maxX, win.maxX + 1)
+    XCTAssertGreaterThanOrEqual(app.buttons["reading-mode-chinese"].frame.minX, -1)
+    XCTAssertGreaterThanOrEqual(app.buttons["detail-like"].frame.minX, -1)
+    XCTAssertLessThanOrEqual(app.buttons["detail-save"].frame.maxX, win.maxX + 1)
+    let genSumBtn = app.buttons["generate-summary-button"]
+    XCTAssertTrue(genSumBtn.waitForExistence(timeout: 6))
+    genSumBtn.tap()
+    XCTAssertTrue(app.staticTexts["ai-summary-short"].waitForExistence(timeout: 8))
+    XCTAssertTrue(app.staticTexts["ai-summary-meta"].exists)
+    let sumToggle = app.buttons["ai-summary-toggle"]
+    sumToggle.tap()
+    XCTAssertTrue(app.staticTexts["ai-summary-short"].waitForNonExistence(timeout: 3))
+    sumToggle.tap()
+    XCTAssertTrue(app.staticTexts["ai-summary-short"].waitForExistence(timeout: 3))
+
+    // 3. Default mode is Chinese; tapping full-text translate auto-switches to Bilingual and shows segment 0 progressively
+    let modeChinese = app.buttons["reading-mode-chinese"]
+    let modeBilingual = app.buttons["reading-mode-bilingual"]
+    XCTAssertTrue(modeChinese.isSelected)
+
+    fixture("m8-segment-delay/900")
+    fixture("m8-fail-next-segment")
+    let trFullBtn = app.buttons["translate-full-button"]
+    scrollTo(trFullBtn)
+    trFullBtn.tap()
+    XCTAssertTrue(waitForSelected(modeBilingual))
+
+    // Segment 0 translation must appear before later segments finish
+    let seg0 = app.staticTexts.matching(
+      NSPredicate(format: "label CONTAINS %@", "译文：Schema Safety")
+    ).firstMatch
+    XCTAssertTrue(seg0.waitForExistence(timeout: 5))
+
+    let resumeBtn = app.buttons["resume-full-translate-button"]
+    XCTAssertTrue(resumeBtn.waitForExistence(timeout: 10))
+    capture("M8-Partial-Resume")
+
+    // Reset delay & simulated cooldown; switch back to Chinese first, then resume -> auto-switches to Bilingual again
+    fixture("m8-segment-delay/0")
+    fixture("m8-reset-health")
+    modeChinese.tap()
+    XCTAssertTrue(waitForSelected(modeChinese))
+    resumeBtn.tap()
+    XCTAssertTrue(waitForSelected(modeBilingual))
+    XCTAssertTrue(app.staticTexts["full-translate-status"].waitForExistence(timeout: 8))
+
+    // Verify code block and link remain intact
+    let codeBlock = app.staticTexts.matching(
+      NSPredicate(format: "label CONTAINS %@", "def migrate()")
+    ).firstMatch
+    scrollTo(codeBlock)
+    XCTAssertTrue(codeBlock.exists)
+    let linkChip = app.buttons["Official Docs"]
+    scrollTo(linkChip)
+    XCTAssertTrue(linkChip.exists)
+
+    // Switch reading modes: Chinese -> Original -> Bilingual, verify persistence across app restart
+    scrollTo(modeChinese)
+    modeChinese.tap()
+    XCTAssertTrue(waitForSelected(modeChinese))
+    let modeOriginal = app.buttons["reading-mode-original"]
+    modeOriginal.tap()
+    modeBilingual.tap()
+    XCTAssertTrue(waitForSelected(modeBilingual))
+    capture("M8-Bilingual-Reader")
+
+    // 4. Submit local feedback & verify clear
+    let fbBtn = app.buttons["ai-feedback-button"]
+    scrollTo(fbBtn)
+    fbBtn.tap()
+    let noteField = app.textFields["ai-feedback-note-field"]
+    if noteField.waitForExistence(timeout: 5) {
+      noteField.tap()
+      noteField.typeText("测试反馈仅存本地")
+    } else {
+      let noteView = app.textViews["ai-feedback-note-field"]
+      XCTAssertTrue(noteView.waitForExistence(timeout: 5))
+      noteView.tap()
+      noteView.typeText("测试反馈仅存本地")
+    }
+    app.buttons["ai-feedback-submit"].tap()
+    XCTAssertTrue(app.staticTexts["ai-feedback-message"].waitForExistence(timeout: 6))
+    capture("M8-Feedback-Sheet")
+    let clearPostFb = app.buttons["ai-feedback-clear-post"]
+    scrollTo(clearPostFb)
+    clearPostFb.tap()
+    app.buttons["关闭"].tap()
+
+    // Verify reading mode preference persists across app relaunch
+    app.terminate()
+    app.launch()
+    XCTAssertTrue(app.buttons["post-40"].waitForExistence(timeout: 8))
+    app.buttons["post-40"].tap()
+    let modeBilingualAfter = app.buttons["reading-mode-bilingual"]
+    XCTAssertTrue(modeBilingualAfter.waitForExistence(timeout: 6))
+    XCTAssertTrue(modeBilingualAfter.isSelected)
+    // Reset reading mode back to default Chinese for subsequent tests
+    app.buttons["reading-mode-chinese"].tap()
+    app.buttons["返回"].tap()
+
+    // 5. Excerpt-only post (post-41) summary shows explicit "基于摘录" label
+    let post41 = app.buttons["post-41"]
+    scrollTo(post41)
+    post41.tap()
+    let genSum41 = app.buttons["generate-summary-button"]
+    XCTAssertTrue(genSum41.waitForExistence(timeout: 6))
+    genSum41.tap()
+    XCTAssertTrue(app.staticTexts["ai-summary-meta"].waitForExistence(timeout: 8))
+    XCTAssertTrue(app.staticTexts["ai-summary-meta"].label.contains("基于摘录"))
+    capture("M8-Excerpt-Summary")
+    app.buttons["返回"].tap()
+
+    // 6. Offline continue reading from cached detail
+    fixture("offline")
+    let post40Again = app.buttons["post-40"]
+    if !post40Again.isHittable { app.swipeDown() }
+    post40Again.tap()
+    XCTAssertTrue(app.descendants(matching: .any)["detail-offline-banner"].waitForExistence(timeout: 12))
+    capture("M8-Offline-Detail")
+    fixture("online")
+  }
 }

@@ -3,6 +3,7 @@
 import json
 import os
 import struct
+import time
 import zlib
 from tempfile import TemporaryDirectory
 
@@ -90,9 +91,43 @@ def fixture(directory):
             )
         return safe_fetch(url, headers=headers, timeout=12.0, ip_overrides=overrides)
 
+    m8_fail_segment = {"match": ""}
+    m8_segment_delay = {"ms": 0}
+
     def mock_ai_transport(url, payload, headers):
+        sys_msg = payload.get("messages", [{}])[0].get("content", "")
         msg = payload.get("messages", [{}])[-1].get("content", "")
-        reply = "OK" if msg == "Reply with OK." else f"译文：{msg}"
+        if m8_segment_delay["ms"] > 0 and ("SQLite 2027" in msg or "Final paragraph" in msg):
+            time.sleep(m8_segment_delay["ms"] / 1000.0)
+        if m8_fail_segment["match"] and m8_fail_segment["match"] in msg:
+            m8_fail_segment["match"] = ""
+            err_body = json.dumps({"error": {"code": "rate_limit", "message": "模拟中段限流"}}).encode("utf-8")
+            return FetchResponse(429, url, {"content-type": "application/json"}, err_body)
+        if msg == "Reply with OK.":
+            reply = "OK"
+        elif "short_summary" in sys_msg:
+            reply = json.dumps(
+                {
+                    "short_summary": "示例文章说明了 SQLite 原子迁移与代码块保留策略，并指出最终发射窗口仍待核实。",
+                    "key_points": [
+                        {"kind": "fact", "text": "2027 年迁移方案并未取消，保留既有数据。"},
+                        {"kind": "opinion", "text": "作者认为分段对照更便于核查事实与数字。"},
+                        {"kind": "speculation", "text": "具体发布时间可能随实测进度调整。"},
+                    ],
+                },
+                ensure_ascii=False,
+            )
+        elif '"excerpt"' in sys_msg and msg.startswith("{"):
+            parsed = json.loads(msg)
+            reply = json.dumps(
+                {
+                    "title": f"中文译题：{parsed.get('title', '')}",
+                    "excerpt": f"中文摘录：{parsed.get('excerpt', '')}",
+                },
+                ensure_ascii=False,
+            )
+        else:
+            reply = f"译文：{msg}"
         body = json.dumps(
             {
                 "choices": [{"message": {"content": reply}}],
@@ -108,6 +143,7 @@ def fixture(directory):
         fetch=fetch,
         background=True,
         poll_interval=1.0,
+        ai_poll_interval=0.2,
         ai_transport=mock_ai_transport,
     )
 
@@ -184,12 +220,15 @@ def fixture(directory):
         nonlocal posts_down
         broken = fail = scheduled_new = posts_down = offline = False
         fail_state_remaining = fail_topics_remaining = offline_remaining = 0
+        m8_fail_segment["match"] = ""
+        m8_segment_delay["ms"] = 0
         with database(directory) as db:
             db.execute("DELETE FROM read_history")
             db.execute("DELETE FROM likes")
             db.execute("DELETE FROM saves")
             db.execute("DELETE FROM folders")
             db.execute("DELETE FROM hidden_topics")
+            db.execute("DELETE FROM ai_feedback")
             db.execute("DELETE FROM ai_routing_events")
             db.execute("DELETE FROM ai_health_state")
             db.execute("DELETE FROM ai_jobs")
@@ -216,6 +255,140 @@ def fixture(directory):
                 VALUES('NASA','https://www.nasa.gov/news-release/feed/','https://nasa.gov/news-release/feed','太空',7200,0,1,4102444800)"""
             )
             seed(db)
+
+    @app.post("/fixture/m8-fail-next-segment")
+    def m8_fail_next():
+        m8_fail_segment["match"] = "Final paragraph"
+
+    @app.post("/fixture/m8-segment-delay/{ms}")
+    def m8_set_segment_delay(ms: int):
+        m8_segment_delay["ms"] = max(0, min(int(ms), 5000))
+
+    @app.post("/fixture/m8-reset-health")
+    def m8_reset_health():
+        with database(directory) as db:
+            db.execute("DELETE FROM ai_health_state")
+
+    @app.post("/fixture/m8-seed")
+    def seed_m8():
+        from server import ai_reading
+        from server.ai import _encrypt_secret, _ensure_master_key
+
+        master_key = _ensure_master_key(directory)
+        ts = 1798251000
+        long_blocks = [
+            {"type": "heading", "level": 2, "text": "Schema Safety"},
+            {
+                "type": "paragraph",
+                "text": "SQLite 2027 migration keeps existing data intact while upgrading tables atomically. The upgrade pipeline validates schema_migrations checksums before committing, isolates backup snapshots from active WAL writes, and refuses to overwrite any existing data directory during recovery drills.",
+                "links": [
+                    {"text": "Official Docs", "url": "https://www.nasa.gov/"},
+                    {"text": "Astronomy Picture of the Day", "url": "https://www.nasa.gov/"},
+                    {"text": "Jean-Francois Millet", "url": "https://www.nasa.gov/"},
+                    {"text": "Starry Night Gallery", "url": "https://www.nasa.gov/"},
+                    {"text": "Milky Way Archive", "url": "https://www.nasa.gov/"},
+                    {"text": "NASA Science Activation", "url": "https://www.nasa.gov/"},
+                    {"text": "Yale University Art Gallery", "url": "https://www.nasa.gov/"},
+                    {"text": "Michigan Tech University", "url": "https://www.nasa.gov/"},
+                ],
+            },
+            {"type": "image", "url": "https://mock-feed.example/logo.png", "alt": "Coast diagram"},
+            {"type": "code", "language": "python", "text": "def migrate():\n    return 'ok'"},
+            {"type": "paragraph", "text": "Final paragraph confirming rollback safety and zero data loss."},
+        ]
+        with database(directory) as db:
+            db.execute(
+                "UPDATE ai_settings SET enabled=1, paid_enabled=0, background_paused=0, updated_at=? WHERE id=1",
+                (ts,),
+            )
+            db.execute(
+                "INSERT INTO ai_providers(id, name, kind, base_url, enabled, priority, created_at, updated_at) VALUES(910, '火山模拟M8', 'volcengine', 'https://ark.example/api/v3', 1, 10, ?, ?)",
+                (ts, ts),
+            )
+            ct, nonce, tag, mk_id, fp = _encrypt_secret(master_key, "SYNTH-M8-UI-KEY", 910, 910, 1)
+            db.execute(
+                """INSERT INTO ai_keys(
+                    id, provider_id, name, secret_ciphertext, secret_nonce, secret_tag,
+                    secret_key_id, secret_fingerprint, key_version, quota_group, enabled, priority, created_at, updated_at
+                ) VALUES(910, 910, 'Key1', ?, ?, ?, ?, ?, 1, '', 1, 10, ?, ?)""",
+                (ct, nonce, tag, mk_id, fp, ts, ts),
+            )
+            db.execute(
+                """INSERT INTO ai_models(
+                    id, provider_id, model_id, display_name, is_endpoint, capabilities,
+                    pricing_tier, enabled, priority, created_at, updated_at
+                ) VALUES(910, 910, 'doubao-m8-free', '豆包M8免费', 0, '["full_translate","summary","title_translate","translate"]', 'free_verified', 1, 10, ?, ?)""",
+                (ts, ts),
+            )
+            db.execute(
+                "INSERT INTO ai_key_models(id, key_id, model_id, enabled, priority, created_at, updated_at) VALUES(910, 910, 910, 1, 10, ?, ?)",
+                (ts, ts),
+            )
+            db.execute(
+                """INSERT OR REPLACE INTO ai_task_policies(feature, mode, primary_binding_id, fallback_binding_ids, updated_at)
+                VALUES('translate', 'no_fallback', 910, '[]', ?)""",
+                (ts,),
+            )
+            # Post 40: Long bilingual foreign article with heading, link, image, code, and paragraphs
+            db.execute(
+                """INSERT OR REPLACE INTO posts(
+                    id, title, body, author, source, topic, published, collected, image, link,
+                    canonical_url, excerpt, content_kind, content_note, blocks, post_kind
+                ) VALUES(40, 'Atomic SQLite Upgrades in Practice', ?, 'Alice', 'EngBlog', '技术', 1798250900, 1798250900, NULL,
+                    'https://www.nasa.gov/', 'https://example.org/sqlite-40',
+                    'How to run atomic schema upgrades without losing reading history.',
+                    'full', '', ?, 'article')""",
+                (
+                    "SQLite 2027 migration keeps existing data intact.\n\nFinal paragraph confirming rollback safety and zero data loss.",
+                    json.dumps(long_blocks, ensure_ascii=False),
+                ),
+            )
+            # Pre-seed an auto-translated title result with real content hash so is_stale starts false
+            post40 = db.execute("SELECT * FROM posts WHERE id=40").fetchone()
+            title_hash = ai_reading.compute_content_hash(post40, "title_translate")
+            title_json = json.dumps(
+                {
+                    "original_title": "Atomic SQLite Upgrades in Practice",
+                    "translated_title": "实战中的 SQLite 原子升级",
+                    "original_excerpt": "How to run atomic schema upgrades without losing reading history.",
+                    "translated_excerpt": "如何在不丢失阅读历史的情况下完成原子架构升级。",
+                },
+                ensure_ascii=False,
+            )
+            db.execute(
+                """INSERT INTO ai_results(
+                    id, post_id, task_type, target_lang, content_hash, rule_version,
+                    source_text, result_text, result_json, status, total_segments, completed_segments,
+                    input_basis, provider_name, model_id, ledger_id, created_at, updated_at
+                ) VALUES(940, 40, 'title_translate', 'zh-Hans', ?, 'title_v1',
+                    'Atomic SQLite Upgrades in Practice', '实战中的 SQLite 原子升级', ?, 'ready', 1, 1,
+                    'title', '火山模拟M8', 'doubao-m8-free', NULL, ?, ?)""",
+                (title_hash, title_json, ts, ts),
+            )
+            # Post 41: Excerpt-only foreign post
+            db.execute(
+                """INSERT OR REPLACE INTO posts(
+                    id, title, body, author, source, topic, published, collected, image, link,
+                    canonical_url, excerpt, content_kind, content_note, blocks, post_kind
+                ) VALUES(41, 'Preview Only Release Note',
+                    'Short RSS excerpt describing only a partial preview of the upcoming launch event.',
+                    'Bob', 'PreviewFeed', '太空', 1798250800, 1798250800, NULL,
+                    'https://www.nasa.gov/', 'https://example.org/preview-41',
+                    'Short RSS excerpt describing only a partial preview.',
+                    'summary', '未获正文提取授权，仅展示摘录', '[]', 'article')""",
+            )
+            # Post 42: Short discussion post
+            db.execute(
+                """INSERT OR REPLACE INTO posts(
+                    id, title, body, author, source, topic, published, collected, image, link,
+                    canonical_url, excerpt, content_kind, content_note, blocks, post_kind
+                ) VALUES(42, 'Ask HN: Favorite self-hosted reader?',
+                    'Ask HN: Which self-hosted RSS reader do you still use every day?',
+                    'Carol', 'Hacker News', '社区', 1798250700, 1798250700, NULL,
+                    'https://news.ycombinator.com/', 'https://example.org/short-42',
+                    'Ask HN: Which self-hosted RSS reader do you still use every day?',
+                    'full', '', '[]', 'discussion')""",
+            )
 
     @app.post("/fixture/m7-seed")
     def seed_m7():

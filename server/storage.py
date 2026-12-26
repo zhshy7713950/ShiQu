@@ -27,7 +27,7 @@ def _ensure_column(db, table, column, definition):
         db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
 
-def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None):
+def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_step=None):
     with database(directory) as db:
         db.execute(
             "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
@@ -130,6 +130,7 @@ def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None):
 
     _migrate_m6(directory, now=now, _on_m6_step=_on_m6_step)
     _migrate_m7(directory, now=now, _on_m7_step=_on_m7_step)
+    _migrate_m8(directory, now=now, _on_m8_step=_on_m8_step)
 
 
 def _migrate_m6(directory, *, now=time, _on_m6_step=None):
@@ -437,6 +438,88 @@ def _migrate_m7(directory, *, now=time, _on_m7_step=None):
                 _on_m7_step(conn)
             conn.execute(
                 "INSERT INTO schema_migrations(version, applied_at) VALUES('m7_v1', ?)",
+                (ts,),
+            )
+            conn.execute("COMMIT")
+        except BaseException:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
+    finally:
+        conn.close()
+
+
+def _migrate_m8(directory, *, now=time, _on_m8_step=None):
+    db_path = Path(directory) / "reader.sqlite"
+    conn = sqlite3.connect(db_path, timeout=10.0, isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA busy_timeout=5000")
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)"
+        )
+        if conn.execute(
+            "SELECT 1 FROM schema_migrations WHERE version='m8_v1'"
+        ).fetchone():
+            return
+
+        ts = int(now())
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            settings_cols = {
+                row["name"] for row in conn.execute("PRAGMA table_info(ai_settings)")
+            }
+            if "ai_enabled_at" not in settings_cols:
+                conn.execute("ALTER TABLE ai_settings ADD COLUMN ai_enabled_at INTEGER")
+
+            result_cols = {
+                row["name"] for row in conn.execute("PRAGMA table_info(ai_results)")
+            }
+            m8_result_columns = [
+                ("rule_version", "TEXT NOT NULL DEFAULT 'v1'"),
+                ("result_json", "TEXT"),
+                ("status", "TEXT NOT NULL DEFAULT 'ready'"),
+                ("total_segments", "INTEGER NOT NULL DEFAULT 1"),
+                ("completed_segments", "INTEGER NOT NULL DEFAULT 1"),
+                ("input_basis", "TEXT NOT NULL DEFAULT ''"),
+                ("updated_at", "INTEGER NOT NULL DEFAULT 0"),
+            ]
+            for col_name, col_def in m8_result_columns:
+                if col_name not in result_cols:
+                    conn.execute(f"ALTER TABLE ai_results ADD COLUMN {col_name} {col_def}")
+
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_ai_results_lookup ON ai_results(post_id, task_type, target_lang, content_hash, rule_version, id DESC)"
+            )
+
+            # Upgrade legacy default-only capability rows so existing configs can serve M8 translation & summary.
+            conn.execute(
+                """UPDATE ai_models
+                SET capabilities = '["full_translate","summary","title_translate","translate"]'
+                WHERE capabilities = '["title_translate"]'"""
+            )
+
+            conn.execute("""CREATE TABLE IF NOT EXISTS ai_feedback (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+                result_id INTEGER REFERENCES ai_results(id) ON DELETE SET NULL,
+                target_type TEXT NOT NULL,
+                issue_type TEXT NOT NULL,
+                note TEXT NOT NULL DEFAULT '',
+                result_model_id TEXT NOT NULL DEFAULT '',
+                result_content_hash TEXT NOT NULL DEFAULT '',
+                result_rule_version TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL
+            )""")
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_ai_feedback_post ON ai_feedback(post_id, created_at DESC)"
+            )
+
+            if _on_m8_step is not None:
+                _on_m8_step(conn)
+            conn.execute(
+                "INSERT INTO schema_migrations(version, applied_at) VALUES('m8_v1', ?)",
                 (ts,),
             )
             conn.execute("COMMIT")

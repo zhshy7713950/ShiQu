@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, SecretStr
 
-from . import ai_providers, ai_runtime
+from . import ai_providers, ai_reading, ai_runtime
 from .net import FetchError, FetchResponse, safe_post_json
 from .storage import database
 
@@ -81,9 +81,11 @@ def _validate_base_url(raw_url: str) -> str:
 
 
 def _normalize_capabilities(raw: list[str] | None) -> list[str]:
-    items = [str(x).strip() for x in (raw or ["title_translate"]) if str(x).strip()]
+    if raw is None:
+        return ["full_translate", "summary", "title_translate", "translate"]
+    items = [str(x).strip() for x in raw if str(x).strip()]
     if not items:
-        return ["title_translate"]
+        return ["full_translate", "summary", "title_translate", "translate"]
     return sorted(set(items))
 
 
@@ -241,6 +243,7 @@ def _settings_dict(row) -> dict:
         "daily_request_limit": row["daily_request_limit"],
         "daily_token_limit": row["daily_token_limit"],
         "alert_threshold_pct": int(row["alert_threshold_pct"]),
+        "ai_enabled_at": row["ai_enabled_at"] if "ai_enabled_at" in keys else None,
         "updated_at": int(row["updated_at"]),
     }
 
@@ -1039,6 +1042,7 @@ def register(
     ai_transport=None,
     secret_key=None,
     secret_key_path=None,
+    on_enqueue=None,
 ):
     transport = ai_transport or _default_transport
 
@@ -1125,7 +1129,8 @@ def register(
         with database(directory) as db:
             db.execute("BEGIN IMMEDIATE")
             row = _get_settings(db)
-            enabled = int(payload.enabled) if payload.enabled is not None else int(row["enabled"])
+            prev_enabled = int(row["enabled"])
+            enabled = int(payload.enabled) if payload.enabled is not None else prev_enabled
             paid_enabled = int(payload.paid_enabled) if payload.paid_enabled is not None else int(row["paid_enabled"])
             bg_paused = (
                 int(payload.background_paused)
@@ -1151,12 +1156,15 @@ def register(
             else:
                 daily_tok = row["daily_token_limit"]
             threshold = int(payload.alert_threshold_pct) if payload.alert_threshold_pct is not None else int(row["alert_threshold_pct"])
+            ai_enabled_at = row["ai_enabled_at"] if "ai_enabled_at" in row.keys() else None
+            if enabled == 1 and prev_enabled == 0:
+                ai_enabled_at = ts
             db.execute(
                 """UPDATE ai_settings SET enabled=?, paid_enabled=?, background_paused=?,
                     monthly_budget_micro_yuan=?, daily_request_limit=?, daily_token_limit=?,
-                    alert_threshold_pct=?, updated_at=?
+                    alert_threshold_pct=?, ai_enabled_at=?, updated_at=?
                 WHERE id=1""",
-                (enabled, paid_enabled, bg_paused, budget, daily_req, daily_tok, threshold, ts),
+                (enabled, paid_enabled, bg_paused, budget, daily_req, daily_tok, threshold, ai_enabled_at, ts),
             )
             updated = db.execute("SELECT * FROM ai_settings WHERE id=1").fetchone()
         return _settings_dict(updated)
@@ -1891,93 +1899,23 @@ def register(
         }
 
     @routes.post("/v1/posts/{post_id}/ai/title-translate")
-    def translate_title(post_id: int):
-        master_key = _current_master_key()
-        with database(directory) as db:
-            settings = _get_settings(db)
-            if not settings["enabled"]:
-                raise HTTPException(409, "AI 功能已关闭，当前保留原文")
-            post = db.execute(
-                "SELECT id, title, source FROM posts WHERE id=?", (post_id,)
-            ).fetchone()
-            if not post:
-                raise HTTPException(404, "找不到文章")
-            title_text = (post["title"] or "").strip()
-            if not title_text:
-                raise HTTPException(400, "文章标题为空")
-            src_row = db.execute(
-                """SELECT s.allow_ai FROM entries e
-                JOIN sources s ON s.id = e.source_id
-                WHERE e.post = ? ORDER BY s.allow_ai ASC LIMIT 1""",
-                (post_id,),
-            ).fetchone()
-            if src_row is None and post["source"]:
-                src_row = db.execute(
-                    "SELECT allow_ai FROM sources WHERE name = ? LIMIT 1",
-                    (post["source"],),
-                ).fetchone()
-            if src_row is not None and not bool(src_row["allow_ai"]):
-                raise HTTPException(403, "该来源未允许 AI 处理，当前保留原文")
+    def translate_title(post_id: int, payload: ai_reading.ReadingActionPayload | None = None):
+        opts = payload or ai_reading.ReadingActionPayload()
+        return ai_reading.run_title_translate(
+            directory,
+            post_id,
+            target_lang=opts.target_lang,
+            force=opts.force,
+            transport=transport,
+            master_key=_current_master_key(),
+            now=now,
+        )
 
-        # Strict minimal outbound payload: ONLY the public title text, zero user/NAS/account fields.
-        messages = [
-            {
-                "role": "system",
-                "content": "Translate the given news headline into concise, natural Simplified Chinese. Return only the translated headline.",
-            },
-            {"role": "user", "content": title_text},
-        ]
-        try:
-            result, settled, meta = ai_runtime.execute_routed_call(
-                directory,
-                task_type="title_translate",
-                post_id=post_id,
-                messages=messages,
-                max_tokens=DEFAULT_TITLE_MAX_OUTPUT_TOKENS,
-                est_input_tokens=_estimate_input_tokens(title_text),
-                transport=transport,
-                master_key=master_key,
-                now=now,
-                temperature=0.2,
-            )
-        except ai_providers.ProviderError as err:
-            status = err.http_status or (504 if err.error_code == "timeout" else 502)
-            raise HTTPException(status, err.message) from err
-
-        content_hash = hashlib.sha256(title_text.encode("utf-8")).hexdigest()[:16]
-        ts = int(now())
-        with database(directory) as db:
-            db.execute(
-                """INSERT INTO ai_results(
-                    post_id, task_type, target_lang, content_hash, source_text,
-                    result_text, provider_name, model_id, ledger_id, created_at
-                ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
-                (
-                    post_id,
-                    "title_translate",
-                    "zh-Hans",
-                    content_hash,
-                    title_text,
-                    result.text,
-                    meta["provider_name"],
-                    meta["model_id"],
-                    settled["id"],
-                    ts,
-                ),
-            )
-        return {
-            "post_id": post_id,
-            "original_title": title_text,
-            "translated_title": result.text,
-            "provider_name": meta["provider_name"],
-            "model_id": meta["model_id"],
-            "pricing_tier": settled["pricing_tier"],
-            "ledger_id": settled["id"],
-            "created_at": ts,
-            "usage": {
-                "input_tokens": settled["input_tokens"],
-                "output_tokens": settled["output_tokens"],
-                "reasoning_tokens": settled["reasoning_tokens"],
-                "actual_micro_yuan": settled["actual_micro_yuan"],
-            },
-        }
+    ai_reading.register_reading(
+        routes,
+        directory,
+        now=now,
+        transport=transport,
+        current_master_key=_current_master_key,
+        on_enqueue=on_enqueue,
+    )

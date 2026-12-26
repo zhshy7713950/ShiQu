@@ -64,7 +64,7 @@ struct Account: View {
 
   private var versionText: String {
     let ver = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.1"
-    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "15"
+    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "16"
     return "拾趣 \(ver) (\(build))"
   }
 
@@ -195,10 +195,17 @@ struct Account: View {
           HStack {
             Label("AI 管理", systemImage: "sparkles")
             Spacer()
-            if let on = aiEnabled {
-              Text(on ? "已开启" : "已关闭")
+            if aiEnabled == true {
+              HStack(spacing: 5) {
+                StatusDot(color: Theme.statusHealthy, size: 7)
+                Text("已开启")
+                  .font(.caption)
+                  .foregroundStyle(Theme.statusHealthy)
+              }
+            } else {
+              Text("模型与费用")
                 .font(.caption)
-                .foregroundStyle(on ? Color.green : Color.secondary)
+                .foregroundStyle(.secondary)
             }
           }
         }

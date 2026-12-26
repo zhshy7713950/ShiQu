@@ -62,17 +62,17 @@
 
 | 验收项 | 集中查看的结果 | 证据位置与环境 | 结论 |
 | --- | --- | --- | --- |
-| <a id="v34"></a>V34 · [34 复用结果并识别原文变化](../.scratch/phase-2/issues/34-cache.md) | 相同结果零新增调用，改默认模型仍可阅读旧结果，手动重新生成按新模型记账。输入变化标旧并按需生成，翻译与摘要隔离。刷新失败保留旧版本及时间，不覆盖收藏。 | 待填 | 待实测 |
-| <a id="v35"></a>V35 · [35 新外文标题和短摘录自动汉化](../.scratch/phase-2/issues/35-titles.md) | 仅对启用后新增且允许处理的外文标题与短摘录自动处理，中文优先，显示译标及原文入口。额度耗尽或超时立即展示原文，刷新不重复调用，开启 AI 不批量回填旧库。 | 待填 | 待实测 |
-| <a id="v36"></a>V36 · [36 按需翻译长文并逐段对照](../.scratch/phase-2/issues/36-bilingual.md) | 按段显示已完成部分，中文、原文、双语切换不改变段落顺序，保留图片位置、链接和代码。中段失败可续译且不重扣成功段，返回保留位置，偏好重开有效，离开再进可用缓存。 | 待填 | 待实测 |
-| <a id="v37"></a>V37 · [37 卡片摘要和详情速读](../.scratch/phase-2/issues/37-summary.md) | 尽量一次生成 40～80 字短摘要和 3～5 个可折叠要点，显示依据、模型和时间。候选由 39 接入。仅摘录明确标注，短帖保留原帖，缺内容不补写。抽查人名、数字、否定和不确定性。 | 待填 | 待实测 |
-| <a id="v38"></a>V38 · [38 反馈错误并安全重新生成](../.scratch/phase-2/issues/38-feedback.md) | 反馈只存 NAS，记录条目与结果版本，能查看并清除。不同反馈类型可复用此入口。重新生成先查额度，失败保留旧结果，关闭 AI 仍能反馈，禁止把反馈原文送给第三方。 | 待填 | 待实测 |
+| <a id="v34"></a>V34 · [34 复用结果并识别原文变化](../.scratch/phase-2/issues/34-cache.md) | 相同结果零新增调用，改默认模型仍可阅读旧结果，手动重新生成按新模型记账。输入变化标旧并按需生成，翻译与摘要隔离。刷新失败保留旧版本及时间，不覆盖收藏。 | [evidence/m8-http.txt](../evidence/m8-http.txt) · [evidence/m8-demo.txt](../evidence/m8-demo.txt) · [evidence/m8-ui.txt](../evidence/m8-ui.txt) · [evidence/m8-ui-recheck.txt](../evidence/m8-ui-recheck.txt)（Mac + iPhone 17 模拟器；真实平台与物理真机待实测） | 待实测 |
+| <a id="v35"></a>V35 · [35 新外文标题和短摘录自动汉化](../.scratch/phase-2/issues/35-titles.md) | 仅对启用后新增且允许处理的外文标题与短摘录自动处理，中文优先，显示译标及原文入口。额度耗尽或超时立即展示原文，刷新不重复调用，开启 AI 不批量回填旧库。 | [evidence/m8-http.txt](../evidence/m8-http.txt) · [evidence/m8-demo.txt](../evidence/m8-demo.txt) · [evidence/m8-ui-recheck.txt](../evidence/m8-ui-recheck.txt)（Mac + iPhone 17 模拟器，含 `M8-Mixed-Card`；真实平台译文质量与物理真机待实测） | 待实测 |
+| <a id="v36"></a>V36 · [36 按需翻译长文并逐段对照](../.scratch/phase-2/issues/36-bilingual.md) | 按段显示已完成部分，中文、原文、双语切换不改变段落顺序，保留图片位置、链接和代码。中段失败可续译且不重扣成功段，返回保留位置，偏好重开有效，离开再进可用缓存。 | [evidence/m8-http.txt](../evidence/m8-http.txt) · [evidence/m8-demo.txt](../evidence/m8-demo.txt) · [evidence/m8-ui-recheck.txt](../evidence/m8-ui-recheck.txt)（Mac + iPhone 17 模拟器，含 `M8-Partial-Resume` / `M8-Bilingual-Reader` / `M8-Offline-Detail`；物理真机录像与真实模型待实测） | 待实测 |
+| <a id="v37"></a>V37 · [37 卡片摘要和详情速读](../.scratch/phase-2/issues/37-summary.md) | 尽量一次生成 40～80 字短摘要和 3～5 个可折叠要点，显示依据、模型和时间。候选由 39 接入。仅摘录明确标注，短帖保留原帖，缺内容不补写。抽查人名、数字、否定和不确定性。 | [evidence/m8-http.txt](../evidence/m8-http.txt) · [evidence/m8-demo.txt](../evidence/m8-demo.txt) · [evidence/m8-ui-recheck.txt](../evidence/m8-ui-recheck.txt)（Mac + iPhone 17 模拟器，含 `M8-Excerpt-Summary`；真实模型事实抽查与候选 39 接入待实测） | 待实测 |
+| <a id="v38"></a>V38 · [38 反馈错误并安全重新生成](../.scratch/phase-2/issues/38-feedback.md) | 反馈只存 NAS，记录条目与结果版本，能查看并清除。不同反馈类型可复用此入口。重新生成先查额度，失败保留旧结果，关闭 AI 仍能反馈，禁止把反馈原文送给第三方。 | [evidence/m8-http.txt](../evidence/m8-http.txt) · [evidence/m8-demo.txt](../evidence/m8-demo.txt) · [evidence/m8-ui-recheck.txt](../evidence/m8-ui-recheck.txt)（Mac + iPhone 17 模拟器，含 `M8-Feedback-Sheet`；物理真机与真实平台抓包复核待实测） | 待实测 |
 
 **通过条件**　缓存命中不增加请求，切换不乱段，限制内容不外发，摘要无已知关键事实错误，反馈不出 NAS。
 
 | 候选版本、日期 | 自动化报告与未测项 | 返工卡与复验 | 用户结论 |
 | --- | --- | --- | --- |
-| 待填 | 待填 | 待填 | 待验收 |
+| `v1.0.1`（Build `16`），2026-12-26 | HTTP/单测 `57/57 OK`（[evidence/m8-http.txt](../evidence/m8-http.txt)）；M6/M7/M8 隔离演练全部通过，`V34_PASS`～`V38_PASS` / `M8_DRILL_OK`（[evidence/m8-demo.txt](../evidence/m8-demo.txt)）；模拟器全量 UI 19/20 通过（[evidence/m8-ui.txt](../evidence/m8-ui.txt)），`testM8ChineseReadingAndSummary` 与 `testBodyDedupAndSources` 复验 2/2 通过（[evidence/m8-ui-recheck.txt](../evidence/m8-ui-recheck.txt)，合计 20/20 通过）。未测项：真实获准模型平台调用与事实抽查、Z2S NAS 实机升级、物理 iPhone 真机操作与录屏、M9 卡 39 候选接入。 | 待填 | 待验收 |
 
 <a id="m9"></a>
 

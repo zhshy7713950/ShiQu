@@ -226,16 +226,60 @@ class _BlockParser(HTMLParser):
         self._main_depth = 0
         self._seen_main = False
         self._main_blocks: list[dict] = []
+        self._in_pre = False
+        self._pre_buf: list[str] = []
+        self._pre_lang = ""
+        self._current_links: list[dict[str, str]] = []
+        self._link_url: str | None = None
+        self._link_buf: list[str] = []
 
     def _target(self) -> list[dict]:
         return self._main_blocks if self._main_depth > 0 else self.blocks
 
+    def _flush_link(self):
+        if self._link_url is None:
+            return
+        label = " ".join("".join(self._link_buf).split())
+        url = self._link_url
+        self._link_url = None
+        self._link_buf.clear()
+        if url:
+            self._current_links.append({"text": label or url, "url": url})
+
+    def _dedup_links(self, raw_links: list[dict[str, str]]) -> list[dict[str, str]]:
+        seen: set[tuple[str, str]] = set()
+        out: list[dict[str, str]] = []
+        for lnk in raw_links:
+            key = (lnk["text"], lnk["url"])
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(lnk)
+        return out
+
+    def _flush_pre(self):
+        if not self._in_pre:
+            return
+        raw_code = "".join(self._pre_buf)
+        lang = self._pre_lang
+        self._in_pre = False
+        self._pre_buf.clear()
+        self._pre_lang = ""
+        code_text = raw_code.strip("\r\n")
+        if not code_text.strip():
+            return
+        self._target().append({"type": "code", "text": code_text, "language": lang})
+
     def _flush(self):
+        self._flush_link()
         if not self._in_block_tag:
+            self._current_links.clear()
             return
         text = " ".join("".join(self._buf).split())
         tag = self._in_block_tag
+        links = self._dedup_links(self._current_links)
         self._buf.clear()
+        self._current_links.clear()
         self._in_block_tag = None
         if not text:
             return
@@ -244,11 +288,14 @@ class _BlockParser(HTMLParser):
             if self.title_norm and norm == self.title_norm:
                 return
             level = 2 if tag in ("h1", "h2") else 3
-            self._target().append({"type": "heading", "level": level, "text": text})
+            blk = {"type": "heading", "level": level, "text": text}
         elif tag == "li":
-            self._target().append({"type": "list_item", "text": text})
+            blk = {"type": "list_item", "text": text}
         else:
-            self._target().append({"type": "paragraph", "text": text})
+            blk = {"type": "paragraph", "text": text}
+        if links:
+            blk["links"] = links
+        self._target().append(blk)
 
     def _is_noisy(self, attrs: list[tuple[str, str | None]]) -> bool:
         for key, value in attrs:
@@ -259,6 +306,16 @@ class _BlockParser(HTMLParser):
     def handle_starttag(self, tag, attrs):
         tag_l = tag.lower()
         attr_map = dict(attrs)
+
+        if self._in_pre:
+            if tag_l == "code" and not self._pre_lang:
+                cls = attr_map.get("class") or ""
+                m = re.search(r"(?:language|lang)-([a-zA-Z0-9_+#.-]+)", cls)
+                if m:
+                    self._pre_lang = m.group(1).lower()
+            elif tag_l == "br":
+                self._pre_buf.append("\n")
+            return
 
         if tag_l == "img":
             if self._skip_depth > 0:
@@ -281,6 +338,23 @@ class _BlockParser(HTMLParser):
                         "alt": alt,
                     }
                 )
+            return
+
+        if tag_l == "a" and self._skip_depth == 0:
+            href = _safe_http_url(attr_map.get("href") or "", self.base_url)
+            if href:
+                self._flush_link()
+                if not self._in_block_tag:
+                    self._in_block_tag = "p"
+                self._link_url = href
+            return
+
+        if tag_l == "pre" and self._skip_depth == 0:
+            self._flush()
+            self._in_pre = True
+            self._pre_buf.clear()
+            self._pre_lang = ""
+            self._stack.append((tag_l, False))
             return
 
         if tag_l in VOID_TAGS:
@@ -309,6 +383,17 @@ class _BlockParser(HTMLParser):
 
     def handle_endtag(self, tag):
         tag_l = tag.lower()
+        if self._in_pre:
+            if tag_l == "pre":
+                self._flush_pre()
+                for idx in range(len(self._stack) - 1, -1, -1):
+                    if self._stack[idx][0] == "pre":
+                        del self._stack[idx:]
+                        break
+            return
+        if tag_l == "a":
+            self._flush_link()
+            return
         if not self._stack:
             return
         for idx in range(len(self._stack) - 1, -1, -1):
@@ -330,6 +415,11 @@ class _BlockParser(HTMLParser):
     def handle_data(self, data):
         if self._skip_depth > 0:
             return
+        if self._in_pre:
+            self._pre_buf.append(data)
+            return
+        if self._link_url is not None:
+            self._link_buf.append(data)
         if self._in_block_tag:
             self._buf.append(data)
         elif data.strip():
@@ -338,6 +428,7 @@ class _BlockParser(HTMLParser):
             self._buf.append(data)
 
     def result(self) -> list[dict]:
+        self._flush_pre()
         self._flush()
         chosen = self._main_blocks if (self._seen_main and self._main_blocks) else self.blocks
         deduped: list[dict] = []
@@ -369,6 +460,8 @@ def blocks_to_text(blocks: list[dict]) -> str:
         elif kind == "list_item":
             lines.append(f"• {blk['text']}")
         elif kind == "paragraph":
+            lines.append(blk["text"])
+        elif kind == "code":
             lines.append(blk["text"])
     return "\n\n".join(lines).strip()
 

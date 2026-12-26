@@ -208,6 +208,7 @@ private struct BlockImage: View {
             .resizable()
             .scaledToFit()
             .clipShape(RoundedRectangle(cornerRadius: 12))
+            .clipped()
             .accessibilityLabel(alt.isEmpty ? "正文配图" : alt)
         }
       } else if !(loadedPath == path && missing) {
@@ -235,12 +236,37 @@ struct Card: View {
   let reader: Reader
   @ObservedObject var store: LibraryStore
   let post: Post
+  @State private var showOriginalText = false
   @Environment(\.colorScheme) private var scheme
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   var body: some View {
     let liked = store.isLiked(post)
     let saved = store.isSaved(post)
+    let hasAITitle = post.ai_title != nil
+    let displayTitle: String = {
+      if let ai = post.ai_title, !showOriginalText, !ai.translated_title.isEmpty {
+        return ai.translated_title
+      }
+      return post.title
+    }()
+    let fallback = String(post.body.prefix(while: { !$0.isNewline }))
+    let rawPreview = post.excerpt.flatMap { $0.isEmpty ? nil : $0 } ?? fallback
+    let displayPreview: String = {
+      if let sum = post.ai_summary, !showOriginalText {
+        if sum.preserve_original == true, let orig = sum.short_post_original, !orig.isEmpty {
+          return orig
+        }
+        if !sum.short_summary.isEmpty {
+          return sum.short_summary
+        }
+      }
+      if let ai = post.ai_title, !showOriginalText,
+         let trExc = ai.translated_excerpt, !trExc.isEmpty {
+        return trExc
+      }
+      return rawPreview
+    }()
     VStack(alignment: .leading, spacing: 10) {
       NavigationLink {
         Detail(reader: reader, store: store, id: post.id)
@@ -263,19 +289,35 @@ struct Card: View {
                 .background(Theme.tagBackground(scheme), in: Capsule())
             }
           }
-          let fallback = String(post.body.prefix(while: { !$0.isNewline }))
-          let preview = post.excerpt.flatMap { $0.isEmpty ? nil : $0 } ?? fallback
-          Text(post.title)
-            .font(.headline)
-            .lineSpacing(4)
-            .multilineTextAlignment(.leading)
-          if !preview.isEmpty && preview != post.title && !post.title.hasPrefix(preview) {
-            Text(preview)
-              .font(.subheadline)
-              .foregroundStyle(.secondary)
-              .lineLimit(3)
+          HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if hasAITitle && !showOriginalText {
+              Text("译")
+                .font(.caption2.bold())
+                .padding(.horizontal, 5)
+                .padding(.vertical, 2)
+                .background(Theme.brandYellow, in: RoundedRectangle(cornerRadius: 4))
+                .foregroundStyle(.black)
+                .accessibilityIdentifier("card-translated-badge-\(post.id)")
+            }
+            Text(displayTitle)
+              .font(.headline)
               .lineSpacing(4)
               .multilineTextAlignment(.leading)
+          }
+          if !displayPreview.isEmpty && displayPreview != displayTitle && !displayTitle.hasPrefix(displayPreview) {
+            Group {
+              if let sum = post.ai_summary, !showOriginalText, !sum.basis_label.isEmpty {
+                let prefix = sum.basis == "excerpt_only" ? "✦ 基于摘录 · " : (sum.basis == "short_post" ? "原帖 · " : "✦ AI 摘要 · ")
+                let prefixColor = sum.basis == "excerpt_only" ? Theme.statusWarning : Theme.accentText(scheme)
+                (Text(prefix).foregroundStyle(prefixColor).fontWeight(.medium) + Text(displayPreview).foregroundStyle(.secondary))
+              } else {
+                Text(displayPreview).foregroundStyle(.secondary)
+              }
+            }
+            .font(.subheadline)
+            .lineLimit(3)
+            .lineSpacing(4)
+            .multilineTextAlignment(.leading)
           }
           Cover(reader: reader, post: post, height: 184).clipShape(RoundedRectangle(cornerRadius: 13))
         }
@@ -285,7 +327,7 @@ struct Card: View {
       .buttonStyle(.plain)
       .accessibilityIdentifier("post-\(post.id)")
 
-      HStack(spacing: 20) {
+      HStack(spacing: 16) {
         Button {
           store.setLiked(post.id, value: !liked)
         } label: {
@@ -298,6 +340,24 @@ struct Card: View {
         .buttonStyle(.plain)
         .accessibilityLabel(liked ? "取消喜欢" : "喜欢")
         .accessibilityIdentifier("like-\(post.id)")
+
+        if hasAITitle {
+          Button {
+            showOriginalText.toggle()
+          } label: {
+            Text(showOriginalText ? "看译文" : "看原文")
+              .font(.caption)
+              .foregroundStyle(Theme.accentText(scheme))
+          }
+          .buttonStyle(.plain)
+          .accessibilityIdentifier("card-original-toggle-\(post.id)")
+        }
+
+        if post.ai_title?.is_stale == true {
+          Text("已更新")
+            .font(.caption2)
+            .foregroundStyle(.orange)
+        }
 
         if let replies = post.reply_count {
           HStack(spacing: 4) {
@@ -354,15 +414,30 @@ struct Detail: View {
   let reader: Reader
   @ObservedObject var store: LibraryStore
   let id: Int
+  @AppStorage("shiqu.reading_mode") private var readingMode = "chinese"
   @State private var story: Post?
   @State private var failed = false
   @State private var failureReason = ""
+  @State private var offlineCached = false
   @State private var markedRead = false
   @State private var openedURL: PresentedURL?
   @State private var coverFailed = false
   @State private var aiTitle: AITitleResult?
+  @State private var aiSummary: AISummaryResult?
+  @State private var aiFull: AIFullTranslationResult?
   @State private var translatingTitle = false
   @State private var translateError = ""
+  @State private var translatingFull = false
+  @State private var fullError = ""
+  @State private var fullProgressDone = 0
+  @State private var fullProgressTotal = 0
+  @State private var fullTranslateTask: Task<Void, Never>?
+  @State private var summarizing = false
+  @State private var summaryError = ""
+  @State private var summaryExpanded = true
+  @State private var showingFeedback = false
+  @State private var feedbackTarget = "summary"
+  @State private var restoredScroll = false
   @GestureState private var swipeBack: SwipeBackState = .idle
   @State private var dismissedOffset: CGFloat? = nil
   @Environment(\.colorScheme) private var scheme
@@ -401,19 +476,36 @@ struct Detail: View {
     failed = false
     failureReason = ""
     coverFailed = false
+    offlineCached = false
     do {
       let loaded: Post = try await reader.load("/v1/posts/\(id)")
       story = loaded
       aiTitle = loaded.ai_title
+      aiSummary = loaded.ai_summary
+      aiFull = loaded.ai_full_translation
       translateError = ""
+      fullError = ""
+      summaryError = ""
       store.ingest([loaded])
+      FeedCache.saveDetail(loaded, server: reader.base.absoluteString, token: reader.token)
       if !markedRead {
         let ok = await store.markRead(id)
         if ok { markedRead = true }
       }
+      if loaded.ai_full_translation?.status != "ready" {
+        await attachActiveFullTranslateIfNeeded()
+      }
     } catch {
-      failed = true
-      failureReason = Session.describeNetworkError(error)
+      if let cached = FeedCache.loadDetail(id: id, server: reader.base.absoluteString, token: reader.token) {
+        story = cached
+        aiTitle = cached.ai_title
+        aiSummary = cached.ai_summary
+        aiFull = cached.ai_full_translation
+        offlineCached = true
+      } else {
+        failed = true
+        failureReason = Session.describeNetworkError(error)
+      }
     }
   }
 
@@ -430,41 +522,146 @@ struct Detail: View {
     }
   }
 
-  private func translateTitle() async {
+  private func translateTitle(force: Bool = false) async {
     guard !translatingTitle else { return }
     translatingTitle = true
     translateError = ""
     defer { translatingTitle = false }
     do {
-      struct TranslateResp: Decodable {
-        let original_title: String
-        let translated_title: String
-        let provider_name: String
-        let model_id: String
-        let pricing_tier: String
-        let created_at: Int
-        let usage: Usage
-        struct Usage: Decodable {
-          let input_tokens: Int
-          let output_tokens: Int
-          let actual_micro_yuan: Int?
-        }
-      }
-      let res: TranslateResp = try await reader.load("/v1/posts/\(id)/ai/title-translate", method: "POST")
-      aiTitle = AITitleResult(
-        original_title: res.original_title,
-        translated_title: res.translated_title,
-        provider_name: res.provider_name,
-        model_id: res.model_id,
-        input_tokens: res.usage.input_tokens,
-        output_tokens: res.usage.output_tokens,
-        actual_micro_yuan: res.usage.actual_micro_yuan,
-        pricing_tier: res.pricing_tier,
-        created_at: res.created_at
-      )
+      let body = try JSONSerialization.data(withJSONObject: ["force": force, "target_lang": "zh-Hans"])
+      let res: AITitleResult = try await reader.load("/v1/posts/\(id)/ai/title-translate", method: "POST", body: body)
+      aiTitle = res
+      refreshDetailCache()
     } catch {
       translateError = Session.describeNetworkError(error)
     }
+  }
+
+  private func attachActiveFullTranslateIfNeeded() async {
+    guard !translatingFull else { return }
+    guard let resp: AIFullTranslateStatusResponse = try? await reader.load("/v1/posts/\(id)/ai/full-translate"),
+          let job = resp.job,
+          job.status == "queued" || job.status == "running"
+    else { return }
+    if let res = resp.result {
+      aiFull = res
+      refreshDetailCache()
+    }
+    fullProgressDone = max(resp.result?.completed_segments ?? 0, job.completed_segments)
+    fullProgressTotal = job.total_segments > 0 ? job.total_segments : (resp.result?.total_segments ?? 0)
+    translatingFull = true
+    fullError = ""
+    startFullTranslatePolling(jobID: job.id, previousResultID: nil)
+  }
+
+  private func startFullTranslatePolling(jobID: Int, previousResultID: Int?) {
+    fullTranslateTask?.cancel()
+    fullTranslateTask = Task { @MainActor in
+      defer {
+        fullTranslateTask = nil
+        if translatingFull {
+          translatingFull = false
+        }
+      }
+      for _ in 0..<600 {
+        if Task.isCancelled { break }
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        if Task.isCancelled { break }
+        guard let status: AIFullTranslateStatusResponse = try? await reader.load("/v1/posts/\(id)/ai/full-translate") else {
+          continue
+        }
+        if let res = status.result, previousResultID == nil || res.id != previousResultID {
+          withAnimation(.easeInOut(duration: 0.2)) {
+            aiFull = res
+          }
+          refreshDetailCache()
+          fullProgressDone = max(fullProgressDone, res.completed_segments)
+          if res.total_segments > 0 { fullProgressTotal = res.total_segments }
+        }
+        if let job = status.job, job.id == jobID {
+          fullProgressDone = max(fullProgressDone, job.completed_segments)
+          if job.total_segments > 0 { fullProgressTotal = job.total_segments }
+          if job.status == "succeeded" {
+            fullError = ""
+            translatingFull = false
+            break
+          } else if job.status == "failed" || job.status == "pending_reconcile" || job.status == "cancelled" {
+            let jobMsg = job.error_message.flatMap { $0.isEmpty ? nil : $0 }
+            let resMsg = (previousResultID == nil || status.result?.id != previousResultID)
+              ? status.result?.error_message.flatMap { $0.isEmpty ? nil : $0 }
+              : nil
+            fullError = jobMsg ?? resMsg ?? "部分段落翻译中断，可继续翻译"
+            translatingFull = false
+            break
+          }
+        } else if status.job == nil, let res = status.result, res.status == "ready",
+                  previousResultID == nil || res.id != previousResultID {
+          fullError = ""
+          translatingFull = false
+          break
+        }
+      }
+    }
+  }
+
+  private func runFullTranslate(force: Bool = false) async {
+    readingMode = "bilingual"
+    guard !translatingFull else { return }
+    translatingFull = true
+    fullError = ""
+    let previousResultID = aiFull?.id
+    do {
+      let body = try JSONSerialization.data(withJSONObject: ["force": force, "target_lang": "zh-Hans", "async_mode": true])
+      let resp: AIFullTranslateStatusResponse = try await reader.load("/v1/posts/\(id)/ai/full-translate", method: "POST", body: body)
+      guard let job = resp.job else {
+        if let res = resp.result {
+          aiFull = res
+          refreshDetailCache()
+        }
+        translatingFull = false
+        return
+      }
+      if let res = resp.result, !force || res.id != previousResultID {
+        aiFull = res
+        refreshDetailCache()
+      }
+      fullProgressDone = max(force ? 0 : (resp.result?.completed_segments ?? 0), job.completed_segments)
+      fullProgressTotal = job.total_segments > 0 ? job.total_segments : (resp.result?.total_segments ?? 0)
+      startFullTranslatePolling(jobID: job.id, previousResultID: force ? previousResultID : nil)
+    } catch {
+      fullError = Session.describeNetworkError(error)
+      translatingFull = false
+    }
+  }
+
+  private func runSummary(force: Bool = false) async {
+    guard !summarizing else { return }
+    summarizing = true
+    summaryError = ""
+    defer { summarizing = false }
+    do {
+      let body = try JSONSerialization.data(withJSONObject: ["force": force, "target_lang": "zh-Hans"])
+      let res: AISummaryResult = try await reader.load("/v1/posts/\(id)/ai/summary", method: "POST", body: body)
+      aiSummary = res
+      refreshDetailCache()
+    } catch {
+      summaryError = Session.describeNetworkError(error)
+    }
+  }
+
+  private func refreshDetailCache() {
+    guard let p = story else { return }
+    let updated = Post(
+      id: p.id, title: p.title, body: p.body, author: p.author, source: p.source, topic: p.topic,
+      published: p.published, collected: p.collected, image: p.image, link: p.link,
+      source_icon: p.source_icon, excerpt: p.excerpt, content_kind: p.content_kind,
+      content_note: p.content_note, blocks: p.blocks, discussions: p.discussions,
+      read_at: p.read_at, liked: p.liked, saved: p.saved, saved_at: p.saved_at,
+      folder_id: p.folder_id, post_kind: p.post_kind, discussion_url: p.discussion_url,
+      reply_count: p.reply_count, score: p.score,
+      ai_title: aiTitle, ai_summary: aiSummary, ai_full_translation: aiFull
+    )
+    FeedCache.saveDetail(updated, server: reader.base.absoluteString, token: reader.token)
   }
 
   private func summaryLabel(_ post: Post) -> String {
@@ -478,157 +675,319 @@ struct Detail: View {
     }
   }
 
+  private func formatTimestamp(_ ts: Int) -> String {
+    Date(timeIntervalSince1970: Double(ts)).formatted(.dateTime.month().day().hour().minute())
+  }
+
+  private func pointBadge(_ kind: String?) -> String {
+    switch kind {
+    case "opinion": return "观点"
+    case "speculation": return "推测"
+    default: return "事实"
+    }
+  }
+
+  private var translatedByBlock: [Int: String] {
+    var map: [Int: String] = [:]
+    for seg in aiFull?.segments ?? [] {
+      map[seg.block_index] = seg.translated
+    }
+    return map
+  }
+
+  private func effectiveBlocks(for post: Post) -> [ContentBlock] {
+    if let blocks = post.blocks, !blocks.isEmpty {
+      return blocks
+    }
+    let parts = post.body.components(separatedBy: "\n\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    if parts.isEmpty {
+      return [ContentBlock(type: "paragraph", text: post.body, level: nil, url: nil, alt: nil, language: nil, links: nil)]
+    }
+    return parts.map { ContentBlock(type: "paragraph", text: $0, level: nil, url: nil, alt: nil, language: nil, links: nil) }
+  }
+
   var body: some View {
     let showCover = story?.image != nil && !coverFailed
     let horizontalOffset = dismissedOffset ?? swipeBack.offset
     ZStack(alignment: .topLeading) {
       Theme.readerPaper(scheme).ignoresSafeArea()
-      ScrollView {
-        if let post = story {
-          VStack(alignment: .leading, spacing: 0) {
+      GeometryReader { geo in
+        ScrollViewReader { scrollProxy in
+          ScrollView {
+            if let post = story {
+              let segMap = translatedByBlock
+              let blocks = effectiveBlocks(for: post)
+              VStack(alignment: .leading, spacing: 0) {
             if showCover {
               Cover(reader: reader, post: post, height: 350, fit: true) { coverFailed = true }
             } else {
               Text("拾趣").font(.title2.bold()).frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(22)
             }
-            VStack(alignment: .leading, spacing: 20) {
-            let kicker = post.post_kind == "discussion" ? "DISCUSSION" : (post.image == nil ? "READING" : "STORY")
-            Text("━━   \(post.topic)   /   \(kicker)")
-              .font(.footnote.bold()).foregroundStyle(Theme.accentText(scheme))
-            if let translated = aiTitle {
-              VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                  Text("译")
-                    .font(.caption.bold())
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Theme.brandYellow, in: RoundedRectangle(cornerRadius: 5))
-                    .foregroundStyle(.black)
-                  Text(translated.translated_title)
-                    .font(.system(.title, design: .serif, weight: .bold))
-                    .lineSpacing(6)
-                    .accessibilityIdentifier("ai-translated-title")
-                }
-                Text("原标题：\(translated.original_title)")
-                  .font(.footnote)
-                  .foregroundStyle(.secondary)
-                Text("AI 来源：\(translated.provider_name) · \(translated.model_id) · \(translated.input_tokens + translated.output_tokens) Tokens")
-                  .font(.caption2)
-                  .foregroundStyle(.secondary)
-                  .accessibilityIdentifier("ai-title-meta")
+            VStack(alignment: .leading, spacing: 18) {
+              if offlineCached {
+                Label("离线显示已缓存正文与 AI 结果", systemImage: "wifi.slash")
+                  .font(.caption.bold())
+                  .foregroundStyle(.orange)
+                  .padding(.horizontal, 10)
+                  .padding(.vertical, 6)
+                  .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                  .accessibilityIdentifier("detail-offline-banner")
               }
-            } else {
-              Text(post.title).font(.system(.title, design: .serif, weight: .bold)).lineSpacing(6)
-              HStack(spacing: 10) {
-                Button {
-                  Task { await translateTitle() }
-                } label: {
-                  Label(translatingTitle ? "翻译中…" : "翻译标题", systemImage: "sparkles")
-                    .font(.caption.bold())
-                }
-                .disabled(translatingTitle)
-                .accessibilityIdentifier("translate-title-button")
-                if !translateError.isEmpty {
-                  Text(translateError)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .accessibilityIdentifier("translate-title-error")
-                }
-              }
-            }
-            Byline(reader: reader, post: post)
-            let articleURL = isHTTP(post.link)
-            let discussionURL = isHTTP(post.discussion_url)
-            if articleURL != nil || discussionURL != nil {
-              VStack(alignment: .leading, spacing: 8) {
-                Text(summaryLabel(post)).font(.subheadline).foregroundStyle(.secondary)
-                  .accessibilityIdentifier("content-status")
-                HStack(spacing: 16) {
-                  if post.post_kind != "discussion", let url = articleURL {
-                    Button("查看原文") { openInApp(url.absoluteString) }
-                      .fontWeight(.bold)
-                      .foregroundStyle(scheme == .dark ? Color.cyan : Color.blue)
-                      .accessibilityIdentifier("open-original")
+              let kicker = post.post_kind == "discussion" ? "DISCUSSION" : (post.image == nil ? "READING" : "STORY")
+              Text("━━   \(post.topic)   /   \(kicker)")
+                .font(.footnote.bold()).foregroundStyle(Theme.accentText(scheme))
+
+              if let translated = aiTitle, readingMode != "original" {
+                VStack(alignment: .leading, spacing: 6) {
+                  HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("译")
+                      .font(.caption.bold())
+                      .padding(.horizontal, 6)
+                      .padding(.vertical, 2)
+                      .background(Theme.brandYellow, in: RoundedRectangle(cornerRadius: 5))
+                      .foregroundStyle(.black)
+                    Text(translated.translated_title)
+                      .font(.system(.title, design: .serif, weight: .bold))
+                      .lineSpacing(6)
+                      .accessibilityIdentifier("ai-translated-title")
                   }
-                  if let dURL = discussionURL {
-                    Button("查看原讨论") { openInApp(dURL.absoluteString) }
-                      .fontWeight(.bold)
-                      .foregroundStyle(Theme.accentText(scheme))
-                      .accessibilityIdentifier("open-discussion")
-                  }
-                  Spacer()
-                }
-                if let ext = (post.post_kind == "discussion" ? discussionURL : articleURL) ?? discussionURL ?? articleURL {
-                  Button("在外部浏览器打开") { openExternalURL(ext) }
-                    .font(.caption)
+                  Text("原标题：\(translated.original_title)")
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
-                }
-              }
-            }
-            Divider()
-            if let blocks = post.blocks, !blocks.isEmpty {
-              VStack(alignment: .leading, spacing: 14) {
-                ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-                  switch block.type {
-                  case "heading":
-                    Text(block.text ?? "")
-                      .font(.system(.title3, design: .serif, weight: .bold))
-                      .padding(.top, 6)
-                  case "list_item":
-                    HStack(alignment: .top, spacing: 8) {
-                      Text("•").foregroundStyle(Theme.accentText(scheme))
-                      Text(block.text ?? "")
-                        .font(.system(.body, design: .serif))
-                        .lineSpacing(8)
+                  HStack(spacing: 8) {
+                    Text("AI 来源：\(translated.provider_name) · \(translated.model_id) · \((translated.input_tokens ?? 0) + (translated.output_tokens ?? 0)) Tokens")
+                      .font(.caption2)
+                      .foregroundStyle(.secondary)
+                      .accessibilityIdentifier("ai-title-meta")
+                    if translated.is_stale == true {
+                      Button("重新翻译") { Task { await translateTitle(force: true) } }
+                        .font(.caption2.bold())
+                        .foregroundStyle(.orange)
                     }
-                  case "image":
-                    if let imgURL = block.url {
-                      BlockImage(reader: reader, path: imgURL, alt: block.alt ?? "")
-                    }
-                  default:
-                    Text(block.text ?? "")
-                      .font(.system(.body, design: .serif))
-                      .lineSpacing(9)
                   }
                 }
-              }.accessibilityIdentifier("body")
-            } else {
-              Text(post.body).font(.system(.body, design: .serif)).lineSpacing(9)
-                .accessibilityIdentifier("body")
-            }
-            if let discussions = post.discussions,
-              discussions.count > 1 || discussions.contains(where: { $0.kind == "discussion" })
-            {
-              VStack(alignment: .leading, spacing: 10) {
-                Divider().padding(.top, 8)
-                Text("来源与讨论")
-                  .font(.system(.headline, design: .serif, weight: .bold))
-                ForEach(Array(discussions.enumerated()), id: \.offset) { _, entry in
-                  Button {
-                    openInApp(entry.url)
-                  } label: {
-                    HStack {
-                      Image(systemName: entry.kind == "discussion" ? "bubble.left.and.bubble.right" : "link")
+              } else {
+                Text(post.title).font(.system(.title, design: .serif, weight: .bold)).lineSpacing(6)
+                if aiTitle == nil {
+                  HStack(spacing: 10) {
+                    Button {
+                      Task { await translateTitle(force: false) }
+                    } label: {
+                      Label(translatingTitle ? "翻译中…" : "翻译标题", systemImage: "sparkles")
+                        .font(.caption.bold())
                         .foregroundStyle(Theme.accentText(scheme))
-                      Text(entry.kind == "discussion" ? "\(entry.source) · 原讨论" : "\(entry.source) · 收录")
-                        .foregroundStyle(.primary)
-                      if let rc = entry.reply_count {
-                        Text("\(rc) 回复").font(.caption).foregroundStyle(.secondary)
-                      }
-                      Spacer()
-                      Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.primary.opacity(0.06), in: Capsule())
                     }
-                    .padding(12)
-                    .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+                    .buttonStyle(.plain)
+                    .disabled(translatingTitle)
+                    .accessibilityIdentifier("translate-title-button")
+                    if !translateError.isEmpty {
+                      Text(translateError)
+                        .font(.caption)
+                        .foregroundStyle(Theme.statusWarning)
+                        .accessibilityIdentifier("translate-title-error")
+                    }
                   }
-                  .accessibilityIdentifier("discussion-\(entry.source)")
+                }
+              }
+
+              Byline(reader: reader, post: post)
+                .padding(.bottom, 12)
+                .overlay(alignment: .bottom) {
+                  Rectangle().fill(Theme.readerDivider(scheme)).frame(height: 1)
+                }
+
+              // Mode segmented control matching prototype/tour-v4.png
+              HStack(spacing: 5) {
+                modeChip("chinese", label: "中文")
+                modeChip("original", label: "原文")
+                modeChip("bilingual", label: "双语对照")
+              }
+              .padding(4)
+              .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+
+              // AI dual-layer summary collapsible card
+              summarySection(post)
+
+              // On-demand full-text translation controls
+              HStack(spacing: 10) {
+                if translatingFull {
+                  HStack(spacing: 6) {
+                    ProgressView().controlSize(.mini)
+                    Text(fullProgressTotal > 0 ? "分段翻译中（已完成 \(fullProgressDone)/\(fullProgressTotal) 段）…" : "分段翻译中…")
+                      .font(.caption.bold())
+                      .foregroundStyle(Theme.accentText(scheme))
+                  }
+                  .padding(.horizontal, 12)
+                  .padding(.vertical, 8)
+                  .background(Theme.tagBackground(scheme), in: Capsule())
+                  .accessibilityIdentifier("full-translate-progress")
+                } else if let ft = aiFull {
+                  if ft.can_resume == true {
+                    Button {
+                      Task { await runFullTranslate(force: false) }
+                    } label: {
+                      Label(
+                        "继续翻译（已完成 \(ft.completed_segments)/\(ft.total_segments) 段）",
+                        systemImage: "arrow.clockwise"
+                      )
+                      .font(.caption.bold())
+                      .foregroundStyle(Theme.aiTrayPrimary(scheme))
+                      .padding(.horizontal, 12)
+                      .padding(.vertical, 8)
+                      .background(Theme.aiTrayBackground(scheme), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("resume-full-translate-button")
+                  } else if ft.is_stale == true {
+                    Button {
+                      Task { await runFullTranslate(force: true) }
+                    } label: {
+                      Text("原文已更新 · 重新翻译全文")
+                        .font(.caption.bold())
+                        .foregroundStyle(Theme.statusWarning)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(Theme.statusWarning.opacity(0.14), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                  } else {
+                    Text("全文已译 \(ft.completed_segments)/\(ft.total_segments) 段 · \(ft.model_id)")
+                      .font(.caption)
+                      .foregroundStyle(.secondary)
+                      .accessibilityIdentifier("full-translate-status")
+                  }
+                } else {
+                  Button {
+                    Task { await runFullTranslate(force: false) }
+                  } label: {
+                    Label("翻译全文", systemImage: "text.bubble")
+                      .font(.caption.bold())
+                      .foregroundStyle(.primary)
+                      .padding(.horizontal, 12)
+                      .padding(.vertical, 8)
+                      .background(Color.primary.opacity(0.06), in: Capsule())
+                  }
+                  .buttonStyle(.plain)
+                  .accessibilityIdentifier("translate-full-button")
+                }
+
+                Spacer()
+
+                Button {
+                  feedbackTarget = aiSummary != nil ? "summary" : (aiFull != nil ? "full_translate" : "title_translate")
+                  showingFeedback = true
+                } label: {
+                  Label("反馈错误", systemImage: "exclamationmark.bubble")
+                    .font(.caption.bold())
+                    .foregroundStyle(Theme.readerOriginalText(scheme))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(Color.primary.opacity(0.05), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("ai-feedback-button")
+              }
+
+              if !fullError.isEmpty {
+                Text(fullError)
+                  .font(.caption)
+                  .foregroundStyle(Theme.statusWarning)
+                  .accessibilityIdentifier("full-translate-error")
+              }
+
+              let articleURL = isHTTP(post.link)
+              let discussionURL = isHTTP(post.discussion_url)
+              if articleURL != nil || discussionURL != nil {
+                VStack(alignment: .leading, spacing: 8) {
+                  Text(summaryLabel(post)).font(.subheadline).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("content-status")
+                  HStack(spacing: 16) {
+                    if post.post_kind != "discussion", let url = articleURL {
+                      Button("查看原文") { openInApp(url.absoluteString) }
+                        .fontWeight(.bold)
+                        .foregroundStyle(Theme.accentText(scheme))
+                        .accessibilityIdentifier("open-original")
+                    }
+                    if let dURL = discussionURL {
+                      Button("查看原讨论") { openInApp(dURL.absoluteString) }
+                        .fontWeight(.bold)
+                        .foregroundStyle(Theme.accentText(scheme))
+                        .accessibilityIdentifier("open-discussion")
+                    }
+                    Spacer()
+                  }
+                  if let ext = (post.post_kind == "discussion" ? discussionURL : articleURL) ?? discussionURL ?? articleURL {
+                    Button("在外部浏览器打开") { openExternalURL(ext) }
+                      .font(.caption)
+                      .foregroundStyle(.secondary)
+                  }
+                }
+              }
+
+              Rectangle().fill(Theme.readerDivider(scheme)).frame(height: 1)
+
+              VStack(alignment: .leading, spacing: 14) {
+                ForEach(Array(blocks.enumerated()), id: \.offset) { idx, block in
+                  renderBlock(block, index: idx, translated: segMap[idx])
+                    .id("block-\(idx)")
+                    .onAppear {
+                      if restoredScroll {
+                        ReadingPositionStore.save(postID: id, blockIndex: idx)
+                      }
+                    }
+                }
+              }
+              .accessibilityIdentifier("body")
+
+              if let discussions = post.discussions,
+                discussions.count > 1 || discussions.contains(where: { $0.kind == "discussion" })
+              {
+                VStack(alignment: .leading, spacing: 10) {
+                  Divider().padding(.top, 8)
+                  Text("来源与讨论")
+                    .font(.system(.headline, design: .serif, weight: .bold))
+                  ForEach(Array(discussions.enumerated()), id: \.offset) { _, entry in
+                    Button {
+                      openInApp(entry.url)
+                    } label: {
+                      HStack {
+                        Image(systemName: entry.kind == "discussion" ? "bubble.left.and.bubble.right" : "link")
+                          .foregroundStyle(Theme.accentText(scheme))
+                        Text(entry.kind == "discussion" ? "\(entry.source) · 原讨论" : "\(entry.source) · 收录")
+                          .foregroundStyle(.primary)
+                        if let rc = entry.reply_count {
+                          Text("\(rc) 回复").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                      }
+                      .padding(12)
+                      .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .accessibilityIdentifier("discussion-\(entry.source)")
+                  }
                 }
               }
             }
+            .padding(24)
+            .padding(.bottom, 20)
           }
-          .padding(24)
-          .padding(.bottom, 20)
+          .frame(width: geo.size.width, alignment: .leading)
+          .onAppear {
+            if !restoredScroll {
+              if let savedIdx = ReadingPositionStore.load(postID: id), savedIdx > 0, savedIdx < blocks.count {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                  scrollProxy.scrollTo("block-\(savedIdx)", anchor: .top)
+                  restoredScroll = true
+                }
+              } else {
+                restoredScroll = true
+              }
+            }
           }
         } else if failed {
           VStack(spacing: 12) {
@@ -642,11 +1001,16 @@ struct Detail: View {
               .foregroundStyle(.black)
               .accessibilityIdentifier("detail-retry")
           }
-          .frame(maxWidth: .infinity)
+          .frame(width: geo.size.width)
           .padding(48)
           .padding(.top, 60)
         } else {
-          ProgressView().padding(80)
+          ProgressView()
+            .frame(width: geo.size.width)
+            .padding(.vertical, 80)
+        }
+          }
+          .frame(width: geo.size.width, height: geo.size.height)
         }
       }
       .ignoresSafeArea(edges: showCover ? .top : [])
@@ -731,6 +1095,488 @@ struct Detail: View {
     .toolbar(.hidden, for: .navigationBar)
     .toolbar(.hidden, for: .tabBar)
     .sheet(item: $openedURL) { item in SafariSheet(url: item.url) }
+    .sheet(isPresented: $showingFeedback) {
+      AIFeedbackSheet(
+        reader: reader,
+        postID: id,
+        initialTarget: feedbackTarget,
+        aiTitle: aiTitle,
+        aiFull: aiFull,
+        aiSummary: aiSummary,
+        onRegenerated: {
+          Task { await fetch() }
+        }
+      )
+    }
     .task { await fetch() }
+    .onDisappear {
+      fullTranslateTask?.cancel()
+      fullTranslateTask = nil
+    }
+  }
+
+  private func modeChip(_ value: String, label: String) -> some View {
+    let active = readingMode == value
+    return Button {
+      readingMode = value
+    } label: {
+      Text(label)
+        .font(.subheadline.weight(active ? .semibold : .regular))
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .foregroundStyle(active ? Theme.inkPrimaryText(scheme) : Color.primary)
+        .background(
+          active
+            ? Theme.inkPrimary(scheme)
+            : (scheme == .dark ? Color.white.opacity(0.06) : Color.white.opacity(0.65)),
+          in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+        )
+    }
+    .buttonStyle(.plain)
+    .accessibilityAddTraits(active ? .isSelected : [])
+    .accessibilityIdentifier("reading-mode-\(value)")
+  }
+
+  @ViewBuilder
+  private func summarySection(_ post: Post) -> some View {
+    if let sum = aiSummary {
+      let cardShape = UnevenRoundedRectangle(
+        topLeadingRadius: 4, bottomLeadingRadius: 4, bottomTrailingRadius: 14, topTrailingRadius: 14
+      )
+      VStack(alignment: .leading, spacing: 8) {
+        Button {
+          withAnimation(.easeInOut(duration: 0.18)) { summaryExpanded.toggle() }
+        } label: {
+          HStack(spacing: 6) {
+            Image(systemName: summaryExpanded ? "chevron.down" : "chevron.right")
+              .font(.caption2.bold())
+            Image(systemName: "sparkles").font(.caption)
+            Text("AI 速读").font(.subheadline.bold())
+            Spacer()
+            if sum.basis == "excerpt_only" {
+              Text("基于摘录")
+                .font(.caption2.bold())
+                .foregroundStyle(Theme.statusWarning)
+            } else if sum.basis == "short_post" {
+              Text("短帖原文")
+                .font(.caption2.bold())
+                .foregroundStyle(.secondary)
+            } else if sum.basis == "insufficient" {
+              Text("内容不足")
+                .font(.caption2.bold())
+                .foregroundStyle(.secondary)
+            }
+          }
+          .foregroundStyle(.primary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("ai-summary-toggle")
+
+        if summaryExpanded {
+          if sum.basis == "insufficient" {
+            Text(sum.notice.flatMap { $0.isEmpty ? nil : $0 } ?? "正文信息不足，不进行补写，请查看原文。")
+              .font(.footnote)
+              .foregroundStyle(.secondary)
+          } else if sum.basis == "short_post" {
+            Text(sum.short_post_original.flatMap { $0.isEmpty ? nil : $0 } ?? sum.short_summary)
+              .font(.subheadline)
+              .lineSpacing(5)
+          } else {
+            if !sum.short_summary.isEmpty {
+              Text(sum.short_summary)
+                .font(.subheadline)
+                .lineSpacing(5)
+                .accessibilityIdentifier("ai-summary-short")
+            }
+            if !sum.key_points.isEmpty {
+              VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(sum.key_points.enumerated()), id: \.offset) { _, pt in
+                  HStack(alignment: .top, spacing: 6) {
+                    Text("•").foregroundStyle(Theme.accentText(scheme))
+                    VStack(alignment: .leading, spacing: 2) {
+                      Text(pt.text)
+                        .font(.footnote)
+                        .lineSpacing(4)
+                      if pt.kind == "opinion" || pt.kind == "speculation" {
+                        Text(pointBadge(pt.kind))
+                          .font(.caption2)
+                          .foregroundStyle(.secondary)
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            if let notice = sum.notice, !notice.isEmpty {
+              Text(notice)
+                .font(.caption2)
+                .foregroundStyle(Theme.statusWarning)
+            }
+          }
+          HStack(spacing: 8) {
+            Text("\(sum.basis_label) · \(sum.model_id) · \(formatTimestamp(sum.created_at))")
+              .font(.caption2)
+              .foregroundStyle(Theme.readerOriginalText(scheme))
+              .accessibilityIdentifier("ai-summary-meta")
+            Spacer()
+            Button("重新生成") {
+              Task { await runSummary(force: true) }
+            }
+            .font(.caption2.bold())
+            .foregroundStyle(Theme.accentText(scheme))
+            .accessibilityIdentifier("ai-summary-regenerate")
+          }
+        }
+      }
+      .padding(14)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(Theme.readerQuickCard(scheme), in: cardShape)
+      .overlay(alignment: .leading) {
+        Rectangle()
+          .fill(Color(red: 1.0, green: 0.812, blue: 0.149)) // #ffcf26
+          .frame(width: 3.5)
+      }
+      .clipShape(cardShape)
+    } else {
+      HStack {
+        Button {
+          Task { await runSummary(force: false) }
+        } label: {
+          Label(summarizing ? "生成速读中…" : "生成 AI 速读", systemImage: "sparkles")
+            .font(.caption.bold())
+            .foregroundStyle(Theme.accentText(scheme))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Theme.tagBackground(scheme), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(summarizing)
+        .accessibilityIdentifier("generate-summary-button")
+        if !summaryError.isEmpty {
+          Text(summaryError)
+            .font(.caption)
+            .foregroundStyle(Theme.statusWarning)
+        }
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func renderBlock(_ block: ContentBlock, index: Int, translated: String?) -> some View {
+    switch block.type {
+    case "image":
+      if let imgURL = block.url {
+        BlockImage(reader: reader, path: imgURL, alt: block.alt ?? "")
+      }
+    case "code":
+      VStack(alignment: .leading, spacing: 4) {
+        if let lang = block.language, !lang.isEmpty {
+          Text(lang.uppercased())
+            .font(.caption2.bold())
+            .foregroundStyle(Theme.readerOriginalText(scheme))
+        }
+        Text(block.text ?? "")
+          .font(.system(.footnote, design: .monospaced))
+          .fixedSize(horizontal: false, vertical: true)
+          .accessibilityIdentifier("block-code-\(index)")
+      }
+      .padding(12)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(Theme.readerCodeBackground(scheme), in: RoundedRectangle(cornerRadius: 10))
+      .overlay(
+        RoundedRectangle(cornerRadius: 10)
+          .stroke(Theme.readerDivider(scheme), lineWidth: 1)
+      )
+    default:
+      let original = block.text ?? ""
+      let isHeading = block.type == "heading"
+      let isListItem = block.type == "list_item"
+      VStack(alignment: .leading, spacing: 8) {
+        if readingMode == "original" || translated == nil {
+          styledText(original, isHeading: isHeading, isListItem: isListItem, isSecondary: false)
+        } else if readingMode == "chinese", let tr = translated {
+          styledText(tr, isHeading: isHeading, isListItem: isListItem, isSecondary: false)
+        } else if let tr = translated {
+          styledText(original, isHeading: isHeading, isListItem: isListItem, isSecondary: true)
+          styledText(tr, isHeading: isHeading, isListItem: isListItem, isSecondary: false)
+        }
+        if let links = block.links, !links.isEmpty {
+          FlowLayout(spacing: 8, lineSpacing: 8) {
+            ForEach(links, id: \.self) { lnk in
+              Button {
+                openInApp(lnk.url)
+              } label: {
+                Label(lnk.text, systemImage: "link")
+                  .font(.caption2.weight(.medium))
+                  .lineLimit(1)
+                  .padding(.horizontal, 10)
+                  .padding(.vertical, 5)
+                  .background(Color.primary.opacity(0.06), in: Capsule())
+                  .foregroundStyle(Theme.accentText(scheme))
+              }
+              .buttonStyle(.plain)
+              .accessibilityIdentifier("block-link-\(index)")
+            }
+          }
+        }
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func styledText(_ text: String, isHeading: Bool, isListItem: Bool, isSecondary: Bool) -> some View {
+    if isHeading {
+      Text(text)
+        .font(.system(.title3, design: .serif, weight: .bold))
+        .foregroundStyle(isSecondary ? Theme.readerOriginalText(scheme) : Color.primary)
+        .padding(.top, 6)
+    } else if isListItem {
+      HStack(alignment: .top, spacing: 8) {
+        Text("•").foregroundStyle(Theme.accentText(scheme))
+        Text(text)
+          .font(.system(.body, design: .serif))
+          .foregroundStyle(isSecondary ? Theme.readerOriginalText(scheme) : Color.primary)
+          .lineSpacing(8)
+      }
+    } else {
+      Text(text)
+        .font(.system(.body, design: .serif))
+        .foregroundStyle(isSecondary ? Theme.readerOriginalText(scheme) : Color.primary)
+        .lineSpacing(isSecondary ? 6 : 9)
+    }
+  }
+}
+
+private struct FlowLayout: Layout {
+  var spacing: CGFloat = 8
+  var lineSpacing: CGFloat = 8
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard !subviews.isEmpty else { return .zero }
+    let maxWidth = proposal.width ?? .infinity
+    let childProposal = ProposedViewSize(width: maxWidth.isFinite ? maxWidth : nil, height: nil)
+    var x: CGFloat = 0
+    var y: CGFloat = 0
+    var rowHeight: CGFloat = 0
+    var usedWidth: CGFloat = 0
+
+    for subview in subviews {
+      let size = subview.sizeThatFits(childProposal)
+      if x > 0 && x + size.width > maxWidth {
+        y += rowHeight + lineSpacing
+        x = 0
+        rowHeight = 0
+      }
+      x += size.width + spacing
+      usedWidth = max(usedWidth, x - spacing)
+      rowHeight = max(rowHeight, size.height)
+    }
+
+    return CGSize(width: proposal.width ?? usedWidth, height: y + rowHeight)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    guard !subviews.isEmpty else { return }
+    let childProposal = ProposedViewSize(width: bounds.width, height: nil)
+    var x: CGFloat = 0
+    var y: CGFloat = 0
+    var rowHeight: CGFloat = 0
+
+    for subview in subviews {
+      let size = subview.sizeThatFits(childProposal)
+      let clampedWidth = min(size.width, bounds.width)
+      if x > 0 && x + clampedWidth > bounds.width {
+        y += rowHeight + lineSpacing
+        x = 0
+        rowHeight = 0
+      }
+      subview.place(
+        at: CGPoint(x: bounds.minX + x, y: bounds.minY + y),
+        anchor: .topLeading,
+        proposal: ProposedViewSize(width: clampedWidth, height: size.height)
+      )
+      x += clampedWidth + spacing
+      rowHeight = max(rowHeight, size.height)
+    }
+  }
+}
+
+private struct AIFeedbackSheet: View {
+  let reader: Reader
+  let postID: Int
+  let initialTarget: String
+  let aiTitle: AITitleResult?
+  let aiFull: AIFullTranslationResult?
+  let aiSummary: AISummaryResult?
+  let onRegenerated: () -> Void
+
+  @State private var targetType: String
+  @State private var issueType = "inaccurate"
+  @State private var note = ""
+  @State private var items: [AIFeedbackItem] = []
+  @State private var message = ""
+  @State private var isError = false
+  @State private var busy = false
+  @Environment(\.dismiss) private var dismiss
+
+  init(
+    reader: Reader,
+    postID: Int,
+    initialTarget: String,
+    aiTitle: AITitleResult?,
+    aiFull: AIFullTranslationResult?,
+    aiSummary: AISummaryResult?,
+    onRegenerated: @escaping () -> Void
+  ) {
+    self.reader = reader
+    self.postID = postID
+    self.initialTarget = initialTarget
+    self.aiTitle = aiTitle
+    self.aiFull = aiFull
+    self.aiSummary = aiSummary
+    self.onRegenerated = onRegenerated
+    _targetType = State(initialValue: initialTarget)
+  }
+
+  private var selectedResultID: Int? {
+    switch targetType {
+    case "title_translate": return aiTitle?.id
+    case "full_translate": return aiFull?.id
+    case "summary": return aiSummary?.id
+    default: return nil
+    }
+  }
+
+  private func loadItems() async {
+    if let loaded: [AIFeedbackItem] = try? await reader.load("/v1/ai/feedback?post_id=\(postID)") {
+      items = loaded
+    }
+  }
+
+  private func submit(regenerate: Bool) async {
+    busy = true
+    defer { busy = false }
+    message = ""
+    isError = false
+    do {
+      var payload: [String: Any] = [
+        "post_id": postID,
+        "target_type": targetType,
+        "issue_type": issueType,
+        "note": note,
+      ]
+      if let rid = selectedResultID { payload["result_id"] = rid }
+      let data = try JSONSerialization.data(withJSONObject: payload)
+      _ = try await reader.data("/v1/ai/feedback", method: "POST", body: data)
+      note = ""
+      await loadItems()
+      if regenerate {
+        let rData = try JSONSerialization.data(withJSONObject: ["target_type": targetType, "target_lang": "zh-Hans"])
+        _ = try await reader.data("/v1/posts/\(postID)/ai/regenerate", method: "POST", body: rData)
+        message = "已保存本地反馈并安全重新生成"
+        onRegenerated()
+      } else {
+        message = "反馈已保存在 NAS（不会发给第三方）"
+      }
+    } catch {
+      isError = true
+      message = Session.describeNetworkError(error)
+    }
+  }
+
+  private func deleteItem(_ fid: Int) async {
+    _ = try? await reader.data("/v1/ai/feedback/\(fid)", method: "DELETE")
+    await loadItems()
+  }
+
+  private func clearPostFeedback() async {
+    _ = try? await reader.data("/v1/ai/feedback?post_id=\(postID)", method: "DELETE")
+    await loadItems()
+  }
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        Section {
+          Text("反馈仅保存在你的 NAS 本地，绝不会发送给任何第三方模型。关闭 AI 后仍可提交。")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+          Picker("反馈对象", selection: $targetType) {
+            Text("标题译文").tag("title_translate")
+            Text("全文译文").tag("full_translate")
+            Text("AI 速读").tag("summary")
+          }
+          Picker("问题类型", selection: $issueType) {
+            Text("翻译/内容不准确").tag("inaccurate")
+            Text("遗漏关键信息").tag("omission")
+            Text("无中生有/臆造").tag("hallucination")
+            Text("格式或分段错乱").tag("bad_format")
+            Text("其他问题").tag("other")
+          }
+          TextField("补充说明（可选，仅存本地）", text: $note, axis: .vertical)
+            .lineLimit(2...4)
+            .accessibilityIdentifier("ai-feedback-note-field")
+        }
+
+        Section {
+          Button("仅提交反馈") {
+            Task { await submit(regenerate: false) }
+          }
+          .disabled(busy)
+          .accessibilityIdentifier("ai-feedback-submit")
+
+          Button("提交并安全重新生成") {
+            Task { await submit(regenerate: true) }
+          }
+          .disabled(busy)
+          .accessibilityIdentifier("ai-feedback-submit-regenerate")
+        }
+
+        if !message.isEmpty {
+          Section {
+            Text(message)
+              .font(.footnote)
+              .foregroundStyle(isError ? Color.orange : Color.green)
+              .accessibilityIdentifier("ai-feedback-message")
+          }
+        }
+
+        if !items.isEmpty {
+          Section("本篇本地反馈（\(items.count)）") {
+            ForEach(items) { item in
+              HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 3) {
+                  Text("\(item.target_type) · \(item.issue_type)")
+                    .font(.caption.bold())
+                  if !item.note.isEmpty {
+                    Text(item.note).font(.footnote)
+                  }
+                  Text("模型：\(item.result_model_id ?? "—") · 版本：\(item.result_content_hash ?? "—")")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("删除", role: .destructive) {
+                  Task { await deleteItem(item.id) }
+                }
+                .buttonStyle(.borderless)
+                .font(.caption)
+              }
+            }
+            Button("清除本篇反馈", role: .destructive) {
+              Task { await clearPostFeedback() }
+            }
+            .accessibilityIdentifier("ai-feedback-clear-post")
+          }
+        }
+      }
+      .navigationTitle("反馈与重新生成")
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button("关闭") { dismiss() }
+        }
+      }
+      .task { await loadItems() }
+    }
   }
 }

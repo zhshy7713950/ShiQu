@@ -1,0 +1,6 @@
+V34_PASS: key_swap_cache=ok model_swap_cache=ok force_new_model=ok
+V35_PASS: mixed_feed_auto_translate=ok chinese_skipped=ok no_dup=ok
+V36_PASS: code_link_img_order=ok partial_resume_no_double_charge=ok
+V37_PASS: dual_layer_single_call=ok excerpt_short_insufficient=ok
+V38_PASS: local_feedback_ai_off=ok regen_no_leak=ok
+M8_DRILL_OK
