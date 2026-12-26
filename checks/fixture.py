@@ -21,9 +21,38 @@ def fixture(directory):
 
     scheduled_new = False
 
+    def _wide_png(width=1200, height=400):
+        def chunk(tag, data):
+            crc = zlib.crc32(tag + data) & 0xFFFFFFFF
+            return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", crc)
+
+        row = b"\x00" + bytes(
+            v for x in range(width) for v in (30 + (x * 180) // width, 90, 170)
+        )
+        raw = row * height
+        ihdr = struct.pack("!IIBBBBB", width, height, 8, 2, 0, 0, 0)
+        return (
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", ihdr)
+            + chunk(b"IDAT", zlib.compress(raw, 1))
+            + chunk(b"IEND", b"")
+        )
+
+    wide_png = _wide_png()
+    icon_png = _wide_png(32, 32)
+
     def fetch(url, headers=None):
         if broken:
             return FetchResponse(200, url, {}, b"<html/>")
+        if url == "https://mock-feed.example/":
+            return FetchResponse(
+                200,
+                url,
+                {"content-type": "text/html"},
+                b'<html><head><link rel="apple-touch-icon" sizes="128x128" href="/logo.png"></head></html>',
+            )
+        if url == "https://mock-feed.example/logo.png":
+            return FetchResponse(200, url, {"content-type": "image/png"}, icon_png)
         if url == "https://sched.example/rss":
             extra = (
                 "<item><title>Scheduled Arrived</title><guid>s2</guid>"
@@ -88,18 +117,35 @@ def fixture(directory):
             db.execute("UPDATE posts SET title='更新后的家庭面板' WHERE id=24")
 
     fail = False
-    fail_state = False
+    fail_state_remaining = 0
+    fail_topics_remaining = 0
+    posts_down = False
+
+    @app.post("/fixture/posts-down")
+    def posts_down_only():
+        nonlocal posts_down
+        posts_down = True
+
     offline = False
+    offline_remaining = 0
 
     @app.post("/fixture/offline")
     def set_offline():
-        nonlocal offline
+        nonlocal offline, offline_remaining
         offline = True
+        offline_remaining = 0
+
+    @app.post("/fixture/offline/{count}")
+    def set_offline_count(count: int):
+        nonlocal offline_remaining
+        offline_remaining = max(0, count)
 
     @app.post("/fixture/online")
     def set_online():
-        nonlocal offline
-        offline = False
+        nonlocal offline, offline_remaining
+        nonlocal posts_down
+        posts_down = offline = False
+        offline_remaining = 0
 
     @app.post("/fixture/schedule-push")
     def schedule_push():
@@ -115,8 +161,10 @@ def fixture(directory):
     def reset():
         from server.samples import seed
 
-        nonlocal broken, fail, fail_state, scheduled_new, offline
-        broken = fail = fail_state = scheduled_new = offline = False
+        nonlocal broken, fail, fail_state_remaining, fail_topics_remaining, scheduled_new, offline, offline_remaining
+        nonlocal posts_down
+        broken = fail = scheduled_new = posts_down = offline = False
+        fail_state_remaining = fail_topics_remaining = offline_remaining = 0
         with database(directory) as db:
             db.execute("DELETE FROM read_history")
             db.execute("DELETE FROM likes")
@@ -300,8 +348,27 @@ def fixture(directory):
 
     @app.post("/fixture/fail-state")
     def fail_next_state():
-        nonlocal fail_state
-        fail_state = True
+        nonlocal fail_state_remaining
+        fail_state_remaining = 4
+
+    @app.post("/fixture/fail-state/{count}")
+    def fail_state_count(count: int):
+        nonlocal fail_state_remaining
+        fail_state_remaining = max(0, count)
+
+    @app.post("/fixture/fail-topics/{count}")
+    def fail_topics_count(count: int):
+        nonlocal fail_topics_remaining
+        fail_topics_remaining = max(0, count)
+
+    @app.post("/fixture/icon-demo")
+    def icon_demo():
+        with database(directory) as db:
+            db.execute(
+                """INSERT OR IGNORE INTO sources(name, url, canonical_url, topic, interval_sec, allow_extract, enabled, next_due)
+                VALUES('MockLogo', 'https://mock-feed.example/rss', 'https://mock-feed.example/rss', '在路上', 7200, 0, 1, 4102444800)"""
+            )
+            db.execute("UPDATE posts SET source='MockLogo' WHERE id=25")
 
     @app.post("/fixture/clear-hot")
     def clear_hot():
@@ -315,8 +382,12 @@ def fixture(directory):
 
     @app.middleware("http")
     async def fault(request, call_next):
-        nonlocal fail, fail_state, offline
-        if offline and request.url.path.startswith("/v1/"):
+        nonlocal fail, fail_state_remaining, fail_topics_remaining, offline, offline_remaining
+        if posts_down and request.url.path == "/v1/posts":
+            return Response(status_code=503)
+        if (offline or offline_remaining > 0) and request.url.path.startswith("/v1/"):
+            if offline_remaining > 0:
+                offline_remaining -= 1
             return Response(
                 content=json.dumps({"detail": "NAS 暂不可达"}, ensure_ascii=False),
                 status_code=503,
@@ -325,33 +396,28 @@ def fixture(directory):
         if fail and "cursor" in request.query_params:
             fail = False
             return Response(status_code=503)
-        if fail_state and request.method == "PUT" and request.url.path.endswith("/state"):
-            fail_state = False
+        if fail_state_remaining > 0 and request.method == "PUT" and request.url.path.endswith("/state"):
+            fail_state_remaining -= 1
             return Response(
                 content=json.dumps({"detail": "写入暂不可用，请重试"}, ensure_ascii=False),
                 status_code=503,
                 media_type="application/json",
             )
+        if (
+            fail_topics_remaining > 0
+            and request.method == "PUT"
+            and (
+                request.url.path.endswith("/preferences/hidden-topics")
+                or request.url.path.endswith("/preferences/topic")
+            )
+        ):
+            fail_topics_remaining -= 1
+            return Response(
+                content=json.dumps({"detail": "屏蔽保存暂不可用，请重试"}, ensure_ascii=False),
+                status_code=503,
+                media_type="application/json",
+            )
         return await call_next(request)
-
-    def _wide_png(width=1200, height=400):
-        def chunk(tag, data):
-            crc = zlib.crc32(tag + data) & 0xFFFFFFFF
-            return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", crc)
-
-        row = b"\x00" + bytes(
-            v for x in range(width) for v in (30 + (x * 180) // width, 90, 170)
-        )
-        raw = row * height
-        ihdr = struct.pack("!IIBBBBB", width, height, 8, 2, 0, 0, 0)
-        return (
-            b"\x89PNG\r\n\x1a\n"
-            + chunk(b"IHDR", ihdr)
-            + chunk(b"IDAT", zlib.compress(raw, 1))
-            + chunk(b"IEND", b"")
-        )
-
-    wide_png = _wide_png()
 
     @app.get("/v1/wide.png")
     def get_wide_png():

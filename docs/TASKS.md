@@ -2,7 +2,7 @@
 
 [长期计划](ROADMAP.md) · [一期规格](PHASE-1.md) · [里程碑集中验收单](ACCEPTANCE.md) · [设计定稿](../prototype/Shiqu-v3.html)
 
-**进度**　22 / 23 张卡完成开发自测，4 / 5 个里程碑通过。M1～M4（01～22）已集中验收交票，M5（23）待启动。
+**进度**　22 / 23 张卡完成开发自测，4 / 5 个里程碑通过。M1～M4（01～22）已集中验收交票，M5（23）[复验与观察中](M5.md)。
 
 | 批次 | 卡号 | 用户集中查看的结果 |
 | --- | --- | --- |
@@ -47,7 +47,7 @@
 | ☑ | [19 深色模式和阅读字号](../.scratch/phase-1/issues/19-dark.md) | 12、13、16 | 自适应色板与 `accessibility-large` 大字通过模拟器回归，待真机复核。 |
 | ☑ | [20 弱网重开与恢复](../.scratch/phase-1/issues/20-cache.md) | 02、03 | 最近一屏缓存、断网提示、零跳位恢复、失败回滚与撤销清缓存已验证，待真机复核。 |
 | ☑ | [21 清理与备份恢复演练](../.scratch/phase-1/issues/21-restore.md) | 05、09、10、12 | 30 天清理、2GB LRU 图片缓存、在线热备与隔离恢复登录验证通过，待 Z2S 复演。 |
-| ☑ | [22 签名真机安装及原位升级](../.scratch/phase-1/issues/22-device.md) | 05、11 | Build 4 已装于 ZhaSy，Z2S Tailscale HTTPS + 5G/Shadowrocket 共存实测通过（[手册](TAILSCALE-ACCESS.md)）；Build 5 原位覆盖留待 23。 |
+| ☑ | [22 签名真机安装及原位升级](../.scratch/phase-1/issues/22-device.md) | 05、11 | Build 4 已装于 ZhaSy，Z2S Tailscale HTTPS + 5G/Shadowrocket 共存实测通过（[手册](TAILSCALE-ACCESS.md)）；已在 23 原位升级至 0.5.0。 |
 | ☐ | [23 一期实机试读与交付](../.scratch/phase-1/issues/23-release.md) | 18、19、20、21、22 | 用同一候选版本完成 NAS 观察、真机一周试读和最终验收。 |
 
 ## 对照截图的十项要求
@@ -73,4 +73,5 @@
 
 | 日期和版本 | 有效来源数 | 新增与失败 | CPU、峰值内存、磁盘唤醒 | 值得读的一篇 | 重复或缺文 | 问题及复验 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 待开始 | — | — | — | — | — | — | — |
+| 12-26 预检 | 24 源已配置 | 首批 +390，0 失败 | [初始样本](../evidence/m5-z2s.jsonl)，唤醒待核 | 待反馈 | 待反馈 | [23 复验](M5.md) |
+| 12-26 Build 9 | 真机 24/24，独立双轮待核 | 启动时尚无调度 | 42.58% / 87772 KiB / 唤醒待核 | 待反馈 | 社区存在纯链接帖 | [真机复验](../evidence/m5-device-catalog.txt) |

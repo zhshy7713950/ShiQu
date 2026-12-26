@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager, nullcontext
 import inspect
 import json
+import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from html import unescape
 from time import time
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
@@ -96,6 +99,135 @@ def _source_dict(row) -> dict:
         "last_error": row["last_error"],
         "last_added": row["last_added"],
     }
+
+
+_ICON_MIME_TYPES = {
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "image/gif",
+    "image/avif",
+    "image/x-icon",
+    "image/vnd.microsoft.icon",
+}
+_ICON_HOST_MAP = {
+    "hn.algolia.com": "news.ycombinator.com",
+}
+_LINK_TAG_RE = re.compile(r"<link\b[^>]*>", re.I)
+_ATTR_RE = re.compile(r"""([a-zA-Z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))""")
+_SIZE_RE = re.compile(r"(\d+)\s*x\s*(\d+)", re.I)
+
+
+def source_site_origin(source_url: str) -> str | None:
+    parts = urlsplit((source_url or "").strip())
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return None
+    host = parts.hostname.rstrip(".").lower()
+    if host in _ICON_HOST_MAP:
+        host = _ICON_HOST_MAP[host]
+    else:
+        for prefix in ("feeds.", "rss."):
+            if host.startswith(prefix):
+                candidate = host[len(prefix) :]
+                if "." in candidate:
+                    host = candidate
+                    break
+    port = parts.port
+    default_port = 443 if parts.scheme == "https" else 80
+    netloc = f"{host}:{port}" if (port and port != default_port) else host
+    return f"{parts.scheme}://{netloc}"
+
+
+def _sniff_icon_type(body: bytes, header_ctype: str) -> str | None:
+    if len(body) < 100 or len(body) > 512_000:
+        return None
+    head = body[:64].lstrip().lower()
+    if head.startswith((b"<svg", b"<?xml", b"<!doctype html", b"<html")):
+        return None
+    ctype = (header_ctype or "").split(";", 1)[0].strip().lower()
+    if ctype in ("image/svg+xml", "text/html", "text/plain", "application/xml"):
+        return None
+    if body.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if body.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if body.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if len(body) >= 12 and body[:4] == b"RIFF" and body[8:12] == b"WEBP":
+        return "image/webp"
+    if body.startswith(b"\x00\x00\x01\x00"):
+        return "image/x-icon"
+    if ctype in _ICON_MIME_TYPES:
+        return ctype
+    return None
+
+
+def _parse_icon_candidates(html_head: str, base_url: str) -> list[str]:
+    ranked: list[tuple[int, str]] = []
+    seen: set[str] = set()
+    for match in _LINK_TAG_RE.finditer(html_head):
+        attrs: dict[str, str] = {}
+        for am in _ATTR_RE.finditer(match.group(0)):
+            val = am.group(2) if am.group(2) is not None else (am.group(3) if am.group(3) is not None else (am.group(4) or ""))
+            attrs[am.group(1).lower()] = unescape(val.strip())
+        rel = attrs.get("rel", "").lower()
+        if "icon" not in rel:
+            continue
+        href = attrs.get("href", "")
+        if not href:
+            continue
+        mime = attrs.get("type", "").lower()
+        if "svg" in mime or urlsplit(href).path.lower().endswith(".svg"):
+            continue
+        resolved = urljoin(base_url, href)
+        parts = urlsplit(resolved)
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            continue
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        is_apple = "apple-touch-icon" in rel
+        size_score = 0
+        sizes_raw = attrs.get("sizes", "")
+        sm = _SIZE_RE.search(sizes_raw)
+        if sm:
+            dim = max(int(sm.group(1)), int(sm.group(2)))
+            if 48 <= dim <= 256:
+                size_score = 200 - abs(dim - 128)
+            elif dim > 256:
+                size_score = 50
+            else:
+                size_score = dim
+        score = (1000 if is_apple else 0) + size_score
+        ranked.append((score, resolved))
+    ranked.sort(key=lambda pair: pair[0], reverse=True)
+    return [url for _, url in ranked]
+
+
+def discover_source_icon(origin: str, fetch) -> tuple[bytes, str] | None:
+    candidates: list[str] = []
+    try:
+        page = fetch(f"{origin}/", headers={"Accept": "text/html,application/xhtml+xml"})
+        if page.status == 200 and page.body:
+            html_head = page.body[:65536].decode("utf-8", errors="replace")
+            base = page.url or f"{origin}/"
+            candidates.extend(_parse_icon_candidates(html_head, base))
+    except (FetchError, TimeoutError, OSError, HTTPException):
+        pass
+    for fallback in (f"{origin}/apple-touch-icon.png", f"{origin}/favicon.ico"):
+        if fallback not in candidates:
+            candidates.append(fallback)
+    for cand_url in candidates[:6]:
+        try:
+            resp = fetch(cand_url, headers={"Accept": "image/*"})
+        except (FetchError, TimeoutError, OSError, HTTPException):
+            continue
+        if resp.status != 200 or not resp.body:
+            continue
+        ctype = _sniff_icon_type(resp.body, resp.headers.get("content-type", ""))
+        if ctype:
+            return resp.body, ctype
+    return None
 
 
 def _rewrite_blocks_for_post(post_id: int, raw_blocks: str | None) -> list[dict]:
@@ -248,6 +380,15 @@ class Scheduler:
         with self._lock:
             self._in_flight.discard(source_id)
 
+    @contextmanager
+    def editing(self, source_id):
+        if not self._claim(source_id):
+            raise HTTPException(409, "正在更新此订阅，请稍后编辑")
+        try:
+            yield
+        finally:
+            self._release(source_id)
+
     def _resolve_content(self, item: dict, allow_extract: bool) -> tuple[list[dict], str, str, str, str]:
         """Return (blocks, body_text, excerpt, content_kind, content_note)."""
         title = item["title"]
@@ -337,6 +478,15 @@ class Scheduler:
             )
 
     def _store_items(self, source_row, items: list[dict]) -> int:
+        if source_row["allow_extract"]:
+            # Extraction may perform HTTP between reads and writes.
+            return self._store_batch(source_row, items, lambda: database(self.directory))
+        # One transaction per feed avoids rebuilding the WAL for every entry on NAS.
+        with database(self.directory) as db:
+            db.execute("BEGIN IMMEDIATE")
+            return self._store_batch(source_row, items, lambda: nullcontext(db))
+
+    def _store_batch(self, source_row, items, connection):
         source_id = source_row["id"]
         source_name = source_row["name"]
         topic = source_row["topic"]
@@ -347,7 +497,7 @@ class Scheduler:
             guid = item["guid"]
             canonical = item["canonical_url"] or canonicalize_url(item["link"]) or item["link"]
             # Resolve content outside the DB write lock when extraction hits the network.
-            with database(self.directory) as db:
+            with connection() as db:
                 existing_entry = db.execute(
                     "SELECT post FROM entries WHERE source=? AND guid=?",
                     (source_name, guid),
@@ -375,8 +525,9 @@ class Scheduler:
                     extract_budget -= 1
                 resolved = self._resolve_content(item, can_extract_now)
 
-            with database(self.directory) as db:
-                db.execute("BEGIN IMMEDIATE")
+            with connection() as db:
+                if not db.in_transaction:
+                    db.execute("BEGIN IMMEDIATE")
                 entry_row = db.execute(
                     "SELECT post FROM entries WHERE source=? AND guid=?",
                     (source_name, guid),
@@ -535,21 +686,26 @@ class Scheduler:
         return added
 
     def refresh_source(self, source_id: int, *, raise_errors: bool = True) -> dict:
-        with database(self.directory) as db:
-            row = db.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
-        if not row:
-            if raise_errors:
-                raise HTTPException(404, "找不到订阅源")
-            return {"added": 0, "error": "找不到订阅源"}
-        if not self._claim(source_id):
-            return {"added": 0, "skipped": True, "source": _source_dict(row)}
-
+        claimed = self._claim(source_id)
         try:
+            with database(self.directory) as db:
+                row = db.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
+                if not row:
+                    if raise_errors:
+                        raise HTTPException(404, "找不到订阅源")
+                    return {"added": 0, "error": "找不到订阅源"}
+                if not claimed or not row["enabled"]:
+                    return {"added": 0, "skipped": True, "source": _source_dict(row)}
+                # A 304 cannot repopulate a feed emptied by retention.
+                populated = db.execute(
+                    "SELECT 1 FROM entries WHERE source_id=? AND post IS NOT NULL LIMIT 1",
+                    (source_id,),
+                ).fetchone()
             with self._host_lock(row["url"]):
                 req_headers = {}
-                if row["etag"]:
+                if populated and row["etag"]:
                     req_headers["If-None-Match"] = row["etag"]
-                if row["last_modified"]:
+                if populated and row["last_modified"]:
                     req_headers["If-Modified-Since"] = row["last_modified"]
                 try:
                     resp = self.fetch(row["url"], headers=req_headers)
@@ -624,7 +780,8 @@ class Scheduler:
                     updated = db.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
                 return {"added": added, "source": _source_dict(updated)}
         finally:
-            self._release(source_id)
+            if claimed:
+                self._release(source_id)
 
     def tick(self) -> list[dict]:
         ts = int(self.now())
@@ -713,6 +870,9 @@ def register(routes, directory, fetch, now) -> Scheduler:
             row = db.execute(
                 """SELECT max(last_success) AS last_success,
                 count(*) AS total,
+                sum(CASE WHEN enabled=1 AND failures=0 AND last_success IS NOT NULL
+                  AND EXISTS (SELECT 1 FROM entries WHERE source_id=sources.id AND post IS NOT NULL)
+                  THEN 1 ELSE 0 END) AS usable,
                 sum(CASE WHEN enabled=1 THEN 1 ELSE 0 END) AS enabled,
                 sum(CASE WHEN enabled=1 AND failures>0 THEN 1 ELSE 0 END) AS failing
                 FROM sources"""
@@ -720,6 +880,7 @@ def register(routes, directory, fetch, now) -> Scheduler:
         return {
             "last_success": row["last_success"],
             "total": row["total"] or 0,
+            "usable": row["usable"] or 0,
             "enabled": row["enabled"] or 0,
             "failing": row["failing"] or 0,
         }
@@ -727,7 +888,11 @@ def register(routes, directory, fetch, now) -> Scheduler:
     @routes.get("/v1/sources")
     def list_sources():
         with database(directory) as db:
-            return [_source_dict(row) for row in db.execute("SELECT * FROM sources ORDER BY id ASC")]
+            rows = db.execute("""SELECT sources.*, (SELECT p.id FROM entries e JOIN posts p ON p.id=e.post
+                WHERE e.source_id=sources.id
+                ORDER BY (trim(p.body) NOT IN ('', '订阅未提供摘要，请查看原文。')) DESC, p.id DESC
+                LIMIT 1) AS sample_id FROM sources ORDER BY id""")
+            return [dict(_source_dict(row), sample_id=row["sample_id"]) for row in rows]
 
     @routes.post("/v1/sources/import")
     def import_sources_route(payload: SourceCatalogImport):
@@ -761,7 +926,7 @@ def register(routes, directory, fetch, now) -> Scheduler:
 
     @routes.patch("/v1/sources/{source_id}")
     def update_source(source_id: int, payload: SourceUpdate):
-        with database(directory) as db:
+        with scheduler.editing(source_id), database(directory) as db:
             row = db.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
             if not row:
                 raise HTTPException(404, "找不到订阅源")
@@ -793,6 +958,15 @@ def register(routes, directory, fetch, now) -> Scheduler:
             if enabled and not row["enabled"]:
                 failures = 0
                 next_due = int(now())
+            if row["url"] != url:
+                failures = 0
+                next_due = int(now())
+                db.execute("""UPDATE sources SET etag='', last_modified='', last_added=0,
+                           last_error='', last_attempt=NULL, last_success=NULL WHERE id=?""", (source_id,))
+                # Keep the original article and discussion, but do not let its GUID
+                # or sample become evidence for a different endpoint.
+                db.execute("""UPDATE entries SET source_id=NULL, source='archived:' || rowid || ':' || source
+                           WHERE source_id=?""", (source_id,))
             old_name = row["name"]
             if name != old_name:
                 # Keep source_id-linked entries aligned so renaming never duplicates discussions

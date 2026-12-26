@@ -4,17 +4,24 @@ from __future__ import annotations
 
 import http.client
 import ipaddress
+import json
 import socket
 import ssl
 import threading
 import time
 import zlib
 from dataclasses import dataclass
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import quote, urljoin, urlsplit
 
 import certifi
 
 REDIRECT_STATUSES = {301, 302, 303, 307, 308}
+_DOH_ENDPOINTS = (
+    ("223.5.5.5", "/resolve"),
+    ("1.1.1.1", "/dns-query"),
+)
+_DOH_CACHE: dict[str, tuple[str, float]] = {}
+_DOH_LOCK = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -97,12 +104,70 @@ def _getaddrinfo_bounded(host: str, port: int, timeout: float) -> list[str]:
     return result
 
 
+def _doh_resolve_public_ip(host: str, timeout: float = 2.5) -> str | None:
+    now = time.monotonic()
+    with _DOH_LOCK:
+        cached = _DOH_CACHE.get(host)
+        if cached is not None:
+            ip, expires = cached
+            if expires > now:
+                return ip
+            _DOH_CACHE.pop(host, None)
+
+    qhost = quote(host, safe="")
+    ctx = _ssl_context()
+    for doh_ip, base_path in _DOH_ENDPOINTS:
+        conn: http.client.HTTPSConnection | None = None
+        try:
+            conn = http.client.HTTPSConnection(
+                doh_ip, port=443, timeout=max(0.5, timeout), context=ctx
+            )
+            conn.request(
+                "GET",
+                f"{base_path}?name={qhost}&type=A",
+                headers={
+                    "Host": doh_ip,
+                    "Accept": "application/dns-json",
+                    "User-Agent": "Shiqu/0.4 (+personal-reader)",
+                },
+            )
+            resp = conn.getresponse()
+            if resp.status != 200:
+                continue
+            raw = _read_bounded(resp, 65536)
+            data = json.loads(raw.decode("utf-8"))
+        except (FetchError, TimeoutError, OSError, ssl.SSLError, http.client.HTTPException, ValueError):
+            continue
+        finally:
+            if conn is not None:
+                conn.close()
+
+        answers = [
+            ans
+            for ans in (data.get("Answer") or [])
+            if isinstance(ans, dict) and ans.get("type") == 1
+        ]
+        if not answers:
+            continue
+        a_records = [str(ans.get("data") or "").strip() for ans in answers]
+        if not a_records or not all(is_public_ip(ip) for ip in a_records):
+            return None
+        chosen = a_records[0]
+        ttls = [int(ans["TTL"]) for ans in answers if isinstance(ans.get("TTL"), (int, float))]
+        ttl = min(max(min(ttls) if ttls else 120, 60), 300)
+        with _DOH_LOCK:
+            _DOH_CACHE[host] = (chosen, time.monotonic() + ttl)
+        return chosen
+    return None
+
+
 def resolve_public_ip(
     host: str,
     port: int = 443,
     *,
     timeout: float = 3.0,
     ip_overrides: dict[str, str] | None = None,
+    doh_fallback: bool = True,
 ) -> str:
     lower_host = host.rstrip(".").lower()
     if ip_overrides and lower_host in ip_overrides:
@@ -113,13 +178,30 @@ def resolve_public_ip(
     try:
         ipaddress.ip_address(lower_host)
     except ValueError:
-        ips = _getaddrinfo_bounded(lower_host, port, timeout)
+        pass
     else:
-        ips = [lower_host]
-    for ip in ips:
-        if not is_public_ip(ip):
+        if not is_public_ip(lower_host):
             raise FetchError(502, "订阅地址没有解析到公网")
-    return ips[0]
+        return lower_host
+
+    dns_error: Exception | None = None
+    ips: list[str] = []
+    try:
+        ips = _getaddrinfo_bounded(lower_host, port, timeout)
+    except (FetchError, TimeoutError) as exc:
+        dns_error = exc
+
+    if dns_error is None and ips and all(is_public_ip(ip) for ip in ips):
+        return ips[0]
+
+    if doh_fallback and "." in lower_host:
+        doh_ip = _doh_resolve_public_ip(lower_host, timeout=min(timeout, 2.5))
+        if doh_ip and is_public_ip(doh_ip):
+            return doh_ip
+
+    if dns_error is not None:
+        raise dns_error
+    raise FetchError(502, "订阅地址没有解析到公网")
 
 
 def _ssl_context() -> ssl.SSLContext:

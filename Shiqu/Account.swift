@@ -9,13 +9,17 @@ struct Login: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 18) {
-        Image(systemName: "sparkle").font(.largeTitle).foregroundStyle(.black).padding(12)
-          .background(Theme.brandYellow, in: RoundedRectangle(cornerRadius: 18))
+        BrandMark(size: 68)
         Text("登录拾趣").font(.largeTitle.bold())
         Text("连接你的阅读服务").foregroundStyle(.secondary)
-        TextField("NAS 地址", text: $session.address).keyboardType(.URL)
-        TextField("账号", text: $name)
-        SecureField("密码", text: $password)
+        VStack(spacing: 0) {
+          TextField("NAS 地址", text: $session.address).keyboardType(.URL).padding()
+          Divider().padding(.leading)
+          TextField("账号", text: $name).textContentType(.username).padding()
+          Divider().padding(.leading)
+          SecureField("密码", text: $password).textContentType(.password).padding()
+        }
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
         Button {
           busy = true
           Task {
@@ -30,9 +34,10 @@ struct Login: View {
             .opacity(password.isEmpty || name.isEmpty || busy ? 0.4 : 1.0)
         }.disabled(password.isEmpty || name.isEmpty || busy)
         if !session.message.isEmpty { Text(session.message).foregroundStyle(.red) }
-      }.textFieldStyle(.roundedBorder).autocorrectionDisabled().textInputAutocapitalization(.never)
+      }.textFieldStyle(.plain).autocorrectionDisabled().textInputAutocapitalization(.never)
         .disabled(busy).padding(28)
     }.scrollDismissesKeyboard(.interactively)
+      .background(Color(uiColor: .systemGroupedBackground))
   }
 }
 
@@ -56,8 +61,8 @@ struct Account: View {
   @Environment(\.colorScheme) private var scheme
 
   private var versionText: String {
-    let ver = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.4.0"
-    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "4"
+    let ver = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.5.0"
+    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "8"
     return "拾趣 \(ver) (\(build))"
   }
 
@@ -65,11 +70,11 @@ struct Account: View {
     do {
       if let remove { _ = try await reader.data("/v1/sessions/\(remove)", method: "DELETE") }
       devices = try await reader.load("/v1/sessions")
-      status = try? await reader.load("/v1/status")
+      status = try await reader.load("/v1/status")
       await store.loadStats()
       await store.loadChannels()
       failed = false
-    } catch { failed = true }
+    } catch { status = nil; failed = true }
   }
 
   var body: some View {
@@ -78,7 +83,7 @@ struct Account: View {
       Section {
         VStack(alignment: .leading, spacing: 14) {
           VStack(alignment: .leading, spacing: 6) {
-            Label("阅读服务已连接", systemImage: "externaldrive.connected.to.line.below")
+            Label(failed ? "阅读服务暂不可达" : (status == nil ? "正在检查连接" : "阅读服务已连接"), systemImage: failed ? "wifi.slash" : "externaldrive.connected.to.line.below")
               .font(.headline)
             Text(reader.base.absoluteString).font(.caption).foregroundStyle(.secondary)
             if let last = status?.last_success {
@@ -167,7 +172,7 @@ struct Account: View {
             Label("信息源", systemImage: "dot.radiowaves.left.and.right")
             Spacer()
             if let s = status {
-              Text(s.failing > 0 ? "\(s.total) 个 · \(s.failing) 异常" : "\(s.total) 个")
+              Text(s.usable.map { "可用 \($0) / \(s.total)" } ?? (s.failing > 0 ? "\(s.total) 个 · \(s.failing) 异常" : "\(s.total) 个"))
                 .font(.caption)
                 .foregroundStyle(s.failing > 0 ? Color.red : Color.secondary)
             }

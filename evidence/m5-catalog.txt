@@ -1,0 +1,52 @@
+IMPORT first={'added': 24, 'skipped': 0, 'total': 24} repeat={'added': 0, 'skipped': 24, 'total': 24} (idempotent OK)
+OK   小众软件 [动手做] | R1=+10 (0.21s) R2=+0 (0.10s) | https://www.appinn.com/feed/
+OK   Solidot [技术] | R1=+20 (0.26s) R2=+0 (0.22s) | https://www.solidot.org/index.rss
+OK   V2EX [社区] | R1=+7 (0.43s) R2=+0 (0.37s) | https://www.v2ex.com/api/topics/hot.json
+OK   少数派 [动手做] | R1=+10 (0.23s) R2=+0 (0.21s) | https://sspai.com/feed
+OK   爱范儿 [见闻] | R1=+20 (0.53s) R2=+0 (0.42s) | https://www.ifanr.com/feed
+OK   机核 [见闻] | R1=+20 (0.30s) R2=+0 (0.18s) | https://www.gcores.com/rss
+OK   异次元软件世界 [动手做] | R1=+30 (0.65s) R2=+0 (0.41s) | https://www.iplaysoft.com/feed
+OK   IT之家 [技术] | R1=+60 (0.31s) R2=+0 (0.11s) | https://www.ithome.com/rss/
+OK   数字尾巴 [见闻] | R1=+40 (0.44s) R2=+0 (0.16s) | https://www.dgtle.com/rss/dgtle.xml
+OK   游研社 [见闻] | R1=+12 (0.34s) R2=+0 (0.27s) | https://www.yystv.cn/rss/feed
+OK   美团技术团队 [技术] | R1=+10 (0.52s) R2=+0 (0.65s) | https://tech.meituan.com/feed/
+OK   阮一峰的网络日志 [技术] | R1=+3 (0.26s) R2=+0 (0.19s) | https://www.ruanyifeng.com/blog/atom.xml
+OK   NASA [太空] | R1=+10 (2.55s) R2=+0 (0.37s) | https://www.nasa.gov/news-release/feed/
+OK   Hacker News [社区] | R1=+30 (4.58s) R2=+0 (3.38s) | https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=30
+OK   Lobsters [社区] | R1=+24 (0.83s) R2=+0 (0.60s) | https://lobste.rs/hottest.json
+OK   Hackaday [动手做] | R1=+7 (0.38s) R2=+0 (0.17s) | https://hackaday.com/feed/
+OK   Raspberry Pi News [动手做] | R1=+10 (1.83s) R2=+0 (1.37s) | https://www.raspberrypi.com/news/feed/
+OK   The Verge [见闻] | R1=+10 (0.39s) R2=+0 (0.17s) | https://www.theverge.com/rss/index.xml
+OK   Ars Technica [技术] | R1=+20 (0.41s) R2=+0 (0.17s) | https://feeds.arstechnica.com/arstechnica/index
+OK   Quanta Magazine [太空] | R1=+5 (0.38s) R2=+0 (0.17s) | https://www.quantamagazine.org/feed/
+OK   Atlas Obscura [在路上] | R1=+27 (1.13s) R2=+0 (0.32s) | https://www.atlasobscura.com/feeds/latest
+OK   Aeon [见闻] | R1=+20 (0.45s) R2=+0 (0.25s) | https://aeon.co/feed.rss
+OK   Julia Evans [技术] | R1=+20 (0.89s) R2=+0 (0.37s) | https://jvns.ca/atom.xml
+OK   Cloudflare Blog [技术] | R1=+20 (0.50s) R2=+0 (0.29s) | https://blog.cloudflare.com/rss/
+DEDUP total_posts=445 distinct_canonical=445 non_empty_canonical=445
+SAMPLE 小众软件 | article/full | replies=None | HTTP 200 (130118B) | PVE 再曝虚拟机逃逸漏洞：虚拟机里的 root，可能接管整个宿主机 | https://www.appinn.com/proxmox-ve-security-vulnerabilities-2026-12/
+SAMPLE Solidot | article/full | replies=None | HTTP 200 (16598B) | 好奇号漫游车创造火星表面运行时长记录 | https://www.solidot.org/story?sid=86259
+SAMPLE V2EX | discussion/full | replies=279 | HTTP 200 (207831B) | 人一定要结婚吗？ | https://www.v2ex.com/t/1267444
+SAMPLE 少数派 | article/summary | replies=None | HTTP 200 (140240B) | 本周看什么 | 最近值得一看的 10 部作品 | https://sspai.com/post/121577
+SAMPLE 爱范儿 | article/full | replies=None | HTTP 200 (41941B) | 什么样的辅助驾驶，才值得付费？ | https://www.ifanr.com/1704616?utm_source=rss&utm_medium=rss&utm_campaign
+SAMPLE 机核 | article/summary | replies=None | HTTP 200 (35656B) | 仙剑4这下真的要卖爆了…… | https://www.gcores.com/videos/224019
+SAMPLE 异次元软件世界 | discussion/full | replies=None | HTTP 200 (147215B) | 支付宝红包，又疯狂“加码”送钱了！人均 1-20 元 (无套路/每天能领) | https://www.iplaysoft.com/news/3586
+SAMPLE IT之家 | article/full | replies=None | HTTP 200 (28146B) | 微软回应：Win11 换掉 Win95 时代老组件，为何不能一个周末搞定 | https://www.ithome.com/1/047/782.htm
+SAMPLE 数字尾巴 | article/full | replies=None | HTTP 200 (62891B) | iPhone 18 Pro Max 配件毕业套装：倍思壳膜充 | http://www.dgtle.com/article-1736117-1.html
+SAMPLE 游研社 | article/full | replies=None | HTTP 468 (14864B) | 专访《博德之门》设计总监：拖到最后一刻才动手，是创作者的天性 | https://www.yystv.cn/p/14811
+SAMPLE 美团技术团队 | article/full | replies=None | HTTP 200 (47713B) | 让 Agent “看懂”业务数据：本体（Ontology）在搜索运营中的探索与实践 | https://tech.meituan.com/2026/12/10/Agent-Ontology-in-meituan.html
+SAMPLE 阮一峰的网络日志 | article/full | replies=None | HTTP 200 (77594B) | 科技爱好者周刊（第 425 期）：数学末日 | http://www.ruanyifeng.com/blog/2026/12/weekly-issue-425.html
+SAMPLE NASA | article/full | replies=None | HTTP 200 (275121B) | APOD: 2026 December 25 – Star Forming Region S106: The Celes | https://science.nasa.gov/image-article/apod-2026-december-25-star-forming-region-s106-the-celestial-snow-angel/
+SAMPLE Hacker News | article/summary | replies=205 | HTTP 200 (10010B) | Freenet 1.0 | https://freenet.org/about/news/freenet-1-0/
+SAMPLE Lobsters | article/summary | replies=10 | HTTP 200 (174358B) | The Grug Brained AI-Developer: An LLM appendix | https://blog.remote-mcp.com/p/the-grug-brained-ai-developer-an-e3a
+SAMPLE Hackaday | discussion/full | replies=0 | HTTP 200 (90306B) | ESP8266 DNS Blocker Makes a Hash of Ads | https://hackaday.com/2026/12/25/esp8266-dns-blocker-makes-a-hash-of-ads/
+SAMPLE Raspberry Pi News | discussion/full | replies=8 | HTTP 403 (5495B) | Unwrapped a Raspberry Pi? Here’s what to do in your first ho | https://www.raspberrypi.com/news/unwrapped-a-raspberry-pi-heres-what-to-do-in-your-first-hour-week-and-beyond/
+SAMPLE The Verge | article/full | replies=None | HTTP 200 (432436B) | I tried Adam Mosseri’s $300 Negroni and unfortunately it’s v | https://www.theverge.com/tech/1060515/meta-instagram-adam-mosseri-negroni
+SAMPLE Ars Technica | discussion/full | replies=92 | HTTP 200 (176561B) | My smoke alarm expired like a carton of milk—your holiday ga | https://arstechnica.com/gadgets/2026/12/my-smoke-alarm-expired-like-a-carton-of-milk-your-holiday-gadgets-dont-have-to/
+SAMPLE Quanta Magazine | discussion/full | replies=0 | HTTP 200 (228832B) | The Year Mathematics Changed Forever | https://www.quantamagazine.org/the-year-mathematics-changed-forever-20261223/
+SAMPLE Atlas Obscura | article/full | replies=None | HTTP 200 (310196B) | Basilica of the Sacred Heart in Notre Dame, Indiana | https://www.atlasobscura.com/places/basilica-of-the-sacred-heart
+SAMPLE Aeon | article/full | replies=None | HTTP 200 (377812B) | Gatorville | https://aeon.co/videos/on-an-alligator-sanctuary-two-siblings-feel-the-pangs-of-growing-up
+SAMPLE Julia Evans | article/full | replies=None | HTTP 200 (17439B) | Replacing the old battery on rechargeable bike lights | https://jvns.ca/blog/2026/09/27/replacing-the-old-battery-on-rechargeable-bike-lights/
+SAMPLE Cloudflare Blog | article/full | replies=None | HTTP 200 (319287B) | Beyond prefill-decode: scaling open-weight multimodal LLMs w | https://blog.cloudflare.com/tepd-disaggregation/
+PAUSE_CHECK paused_id=2 other_id=3 HTTP 200 OK
+SUMMARY passed=24 failed=0 unique_domains=24

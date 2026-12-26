@@ -20,12 +20,82 @@ struct PresentedURL: Identifiable {
   let url: URL
 }
 
+private let sourcePalette: [Color] = [
+  Color(red: 0.19, green: 0.45, blue: 0.72),
+  Color(red: 0.14, green: 0.56, blue: 0.46),
+  Color(red: 0.76, green: 0.38, blue: 0.17),
+  Color(red: 0.46, green: 0.34, blue: 0.72),
+  Color(red: 0.72, green: 0.24, blue: 0.36),
+  Color(red: 0.20, green: 0.54, blue: 0.64),
+  Color(red: 0.55, green: 0.43, blue: 0.14),
+  Color(red: 0.34, green: 0.42, blue: 0.52),
+]
+
+private func sourceMonogram(_ source: String) -> String {
+  var cleaned = source.trimmingCharacters(in: .whitespacesAndNewlines)
+  if cleaned.hasPrefix("样本 · ") {
+    cleaned = String(cleaned.dropFirst("样本 · ".count))
+  }
+  guard let first = cleaned.first else { return "?" }
+  return String(first).uppercased()
+}
+
+private func sourceColor(_ source: String) -> Color {
+  var hash: UInt64 = 14695981039346656037
+  for byte in source.utf8 {
+    hash ^= UInt64(byte)
+    hash &*= 1099511628211
+  }
+  return sourcePalette[Int(hash % UInt64(sourcePalette.count))]
+}
+
 struct Byline: View {
+  let reader: Reader
   let post: Post
+  @State private var loadedImage: UIImage?
+  @State private var loadedPath: String?
+
+  private var currentIcon: UIImage? {
+    guard let path = post.source_icon else { return nil }
+    if let cached = ImageCache.shared.cachedImage(reader: reader, path: path) {
+      return cached
+    }
+    return loadedPath == path ? loadedImage : nil
+  }
+
   var body: some View {
     HStack {
-      Text(post.link != nil ? "🪐" : post.image == nil ? "🐳" : "⛵️").font(.title2)
-        .frame(width: 38, height: 38).background(.cyan.opacity(0.16), in: Circle())
+      Group {
+        if let icon = currentIcon {
+          Image(uiImage: icon)
+            .resizable()
+            .scaledToFill()
+            .frame(width: 38, height: 38)
+            .background(Color.white.opacity(0.92))
+            .clipShape(Circle())
+            .overlay(Circle().stroke(.primary.opacity(0.08), lineWidth: 0.5))
+            .accessibilityIdentifier("source-logo-\(post.id)")
+        } else {
+          Text(sourceMonogram(post.source))
+            .font(.subheadline.bold())
+            .foregroundStyle(.white)
+            .frame(width: 38, height: 38)
+            .background(sourceColor(post.source), in: Circle())
+        }
+      }
+      .task(id: post.source_icon) {
+        guard let path = post.source_icon else { return }
+        if let cached = ImageCache.shared.cachedImage(reader: reader, path: path) {
+          loadedPath = path
+          loadedImage = cached
+          return
+        }
+        let img = await ImageCache.shared.load(reader: reader, path: path, negativeCacheSeconds: 60)
+        if !Task.isCancelled {
+          loadedPath = path
+          loadedImage = img
+        }
+      }
       VStack(alignment: .leading, spacing: 3) {
         Text(post.author).font(.subheadline.bold())
         Text("\(post.source) · \(post.date.formatted(.relative(presentation:.numeric)))")
@@ -43,15 +113,19 @@ struct Cover: View {
   var onMissing: (() -> Void)? = nil
   @State private var missing = false
   @State private var picture: UIImage?
+  @State private var loadedPath: String?
   var body: some View {
     if let path = post.image {
+      let currentPicture =
+        ImageCache.shared.cachedImage(reader: reader, path: path)
+        ?? (loadedPath == path ? picture : nil)
       Group {
-        if let picture {
+        if let currentPicture {
           Color.clear
             .frame(maxWidth: .infinity)
             .frame(height: height)
             .overlay {
-              Image(uiImage: picture)
+              Image(uiImage: currentPicture)
                 .resizable()
                 .scaledToFill()
             }
@@ -61,16 +135,25 @@ struct Cover: View {
             .accessibilityLabel("文章配图")
             .accessibilityIdentifier("cover")
         } else {
-          Color.clear.frame(height: missing ? 0 : height)
+          Color.clear.frame(height: (loadedPath == path && missing) ? 0 : height)
         }
       }.task(id: path) {
-        guard picture == nil else { return }
-        if path.hasPrefix("/v1/"), let bytes = try? await reader.data(path) {
-          picture = UIImage(data: bytes)
+        if let cached = ImageCache.shared.cachedImage(reader: reader, path: path) {
+          loadedPath = path
+          picture = cached
+          missing = false
+          return
         }
-        if !Task.isCancelled && picture == nil {
-          missing = true
-          onMissing?()
+        let img = await ImageCache.shared.load(reader: reader, path: path)
+        if !Task.isCancelled {
+          loadedPath = path
+          picture = img
+          if img == nil {
+            missing = true
+            onMissing?()
+          } else {
+            missing = false
+          }
         }
       }
     }
@@ -82,26 +165,37 @@ private struct BlockImage: View {
   let path: String
   let alt: String
   @State private var picture: UIImage?
+  @State private var loadedPath: String?
   @State private var missing = false
 
   var body: some View {
+    let currentPicture =
+      ImageCache.shared.cachedImage(reader: reader, path: path)
+      ?? (loadedPath == path ? picture : nil)
     Group {
-      if let picture {
-        Image(uiImage: picture)
+      if let currentPicture {
+        Image(uiImage: currentPicture)
           .resizable()
           .scaledToFit()
           .clipShape(RoundedRectangle(cornerRadius: 12))
           .accessibilityLabel(alt.isEmpty ? "正文配图" : alt)
-      } else if !missing {
+      } else if !(loadedPath == path && missing) {
         Color.clear.frame(height: 1)
       }
     }
     .task(id: path) {
-      guard picture == nil else { return }
-      if path.hasPrefix("/v1/"), let bytes = try? await reader.data(path) {
-        picture = UIImage(data: bytes)
+      if let cached = ImageCache.shared.cachedImage(reader: reader, path: path) {
+        loadedPath = path
+        picture = cached
+        missing = false
+        return
       }
-      if !Task.isCancelled { missing = picture == nil }
+      let img = await ImageCache.shared.load(reader: reader, path: path)
+      if !Task.isCancelled {
+        loadedPath = path
+        picture = img
+        missing = img == nil
+      }
     }
   }
 }
@@ -123,7 +217,7 @@ struct Card: View {
         VStack(alignment: .leading, spacing: 12) {
           if dynamicTypeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 6) {
-              Byline(post: post)
+              Byline(reader: reader, post: post)
               Text("# " + post.topic).font(.caption.bold())
                 .foregroundStyle(Theme.tagForeground(scheme))
                 .padding(.horizontal, 10).padding(.vertical, 6)
@@ -131,7 +225,7 @@ struct Card: View {
             }
           } else {
             HStack {
-              Byline(post: post)
+              Byline(reader: reader, post: post)
               Text("# " + post.topic).font(.caption.bold())
                 .foregroundStyle(Theme.tagForeground(scheme))
                 .padding(.horizontal, 10).padding(.vertical, 6)
@@ -202,6 +296,13 @@ struct Card: View {
       .padding(.top, 2)
     }
     .padding(16)
+    .contextMenu {
+      Button("复制标题", systemImage: "doc.on.doc") { UIPasteboard.general.string = post.title }
+      if let raw = post.link ?? post.discussion_url, let url = URL(string: raw),
+         ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
+        ShareLink(item: url) { Label("分享原文", systemImage: "square.and.arrow.up") }
+      }
+    }
     .background(
       Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
   }
@@ -323,7 +424,7 @@ struct Detail: View {
             Text("━━   \(post.topic)   /   \(kicker)")
               .font(.footnote.bold()).foregroundStyle(Theme.accentText(scheme))
             Text(post.title).font(.system(.title, design: .serif, weight: .bold)).lineSpacing(6)
-            Byline(post: post)
+            Byline(reader: reader, post: post)
             let articleURL = isHTTP(post.link)
             let discussionURL = isHTTP(post.discussion_url)
             if articleURL != nil || discussionURL != nil {

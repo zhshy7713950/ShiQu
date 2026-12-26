@@ -157,6 +157,16 @@ def hydrate_posts(db, rows: list, *, include_blocks: bool = False) -> list[dict]
             ids,
         ).fetchall()
     }
+    source_by_name = {
+        r["name"]: int(r["id"])
+        for r in db.execute("SELECT id, name FROM sources").fetchall()
+    }
+    entry_source_by_post: dict[int, int] = {}
+    for r in db.execute(
+        f"SELECT post, source_id FROM entries WHERE post IN ({placeholders}) AND source_id IS NOT NULL ORDER BY rowid ASC",
+        ids,
+    ).fetchall():
+        entry_source_by_post.setdefault(int(r["post"]), int(r["source_id"]))
     out: list[dict] = []
     for row in rows:
         item = source.present_post_row(dict(row), include_blocks=include_blocks)
@@ -168,6 +178,8 @@ def hydrate_posts(db, rows: list, *, include_blocks: bool = False) -> list[dict]
         item["saved_at"] = save_info[0] if save_info else None
         item["folder_id"] = save_info[1] if save_info else None
         item["post_kind"] = item.get("post_kind") or "article"
+        sid = source_by_name.get(item.get("source") or "") or entry_source_by_post.get(pid)
+        item["source_icon"] = f"/v1/sources/{sid}/icon" if sid is not None else None
         out.append(item)
     return out
 

@@ -77,6 +77,7 @@ def migrate(directory):
             source TEXT, guid TEXT, post INTEGER REFERENCES posts(id),
             PRIMARY KEY(source, guid))""")
         _ensure_column(db, "entries", "source_id", "INTEGER")
+        db.execute("CREATE INDEX IF NOT EXISTS entries_by_source ON entries(source_id, post)")
         _ensure_column(db, "entries", "source_name", "TEXT")
         _ensure_column(db, "entries", "discussion_url", "TEXT")
         _ensure_column(db, "entries", "item_url", "TEXT")

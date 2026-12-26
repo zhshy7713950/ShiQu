@@ -64,7 +64,9 @@ enum TopicStyle {
     switch topic {
     case "在路上", "旅行": return "paperplane.fill"
     case "动手做", "工具": return "wrench.and.screwdriver.fill"
-    case "家庭实验室", "太空", "科学": return "externaldrive.fill"
+    case "家庭实验室": return "externaldrive.fill"
+    case "太空": return "moon.stars.fill"
+    case "科学": return "atom"
     case "技术", "科技": return "chevron.left.forwardslash.chevron.right"
     case "社区", "讨论": return "bubble.left.and.bubble.right.fill"
     case "见闻", "宝藏网站": return "antenna.radiowaves.left.and.right"
@@ -119,20 +121,47 @@ final class LibraryStore: ObservableObject {
 
   private var confirmedLiked: [Int: Bool] = [:]
   private var desiredLiked: [Int: Bool] = [:]
+  private var likeSeq: [Int: Int] = [:]
   private var syncingLikes: Set<Int> = []
 
   private var confirmedSaved: [Int: Bool] = [:]
   private var desiredSaved: [Int: Bool] = [:]
+  private var saveSeq: [Int: Int] = [:]
   private var syncingSaves: Set<Int> = []
   private var confirmedFolders: [Int: Int?] = [:]
 
   private var confirmedHiddenTopics: Set<String> = []
-  private var desiredTopics: [String: Bool] = [:]
-  private var syncingTopics: Set<String> = []
-  private var syncingRestoreAll = false
+  private var desiredHiddenTopics: Set<String>? = nil
+  private var topicsSeq = 0
+  private var syncingHiddenTopics = false
+
+  private let maxAutoRetries = 3
+  private var retrySleeps: [String: (id: UUID, task: Task<Void, Never>)] = [:]
 
   private var statsEpoch = 0
   private var topicsEpoch = 0
+
+  private func isAuthError(_ error: Error) -> Bool {
+    (error as? URLError)?.code == .userAuthenticationRequired
+  }
+
+  private func cancelRetrySleep(_ key: String) {
+    retrySleeps.removeValue(forKey: key)?.task.cancel()
+  }
+
+  private func waitBeforeRetry(attempt: Int, key: String) async {
+    let delays = [300, 600, 1000]
+    let ms = delays[min(max(attempt - 1, 0), delays.count - 1)]
+    let id = UUID()
+    let task: Task<Void, Never> = Task {
+      try? await Task.sleep(for: .milliseconds(ms))
+    }
+    retrySleeps[key] = (id: id, task: task)
+    await task.value
+    if retrySleeps[key]?.id == id {
+      retrySleeps.removeValue(forKey: key)
+    }
+  }
 
   init(reader: Reader) {
     self.reader = reader
@@ -202,7 +231,7 @@ final class LibraryStore: ObservableObject {
   func loadChannels() async {
     let epoch = topicsEpoch
     if let result: ChannelsResponse = try? await reader.load("/v1/channels") {
-      if topicsEpoch == epoch && syncingTopics.isEmpty && !syncingRestoreAll {
+      if topicsEpoch == epoch && !syncingHiddenTopics && desiredHiddenTopics == nil {
         channels = result.channels
         hiddenTopics = Set(result.hidden_topics)
         confirmedHiddenTopics = hiddenTopics
@@ -213,7 +242,7 @@ final class LibraryStore: ObservableObject {
   func loadPreferences() async {
     let epoch = topicsEpoch
     if let result: HiddenTopicsResponse = try? await reader.load("/v1/preferences") {
-      if topicsEpoch == epoch && syncingTopics.isEmpty && !syncingRestoreAll {
+      if topicsEpoch == epoch && !syncingHiddenTopics && desiredHiddenTopics == nil {
         hiddenTopics = Set(result.hidden_topics)
         confirmedHiddenTopics = hiddenTopics
       }
@@ -233,71 +262,88 @@ final class LibraryStore: ObservableObject {
     failureText: String,
     retry: @escaping () async -> Void
   ) async -> Bool {
-    do {
-      let body = try JSONSerialization.data(withJSONObject: payload)
-      let res: StateUpdateResult = try await reader.load(
-        "/v1/posts/\(postID)/state", method: "PUT", body: body)
-      if desiredLiked[postID] == nil && !syncingLikes.contains(postID) {
-        likedOverrides[postID] = res.liked
-        confirmedLiked[postID] = res.liked
+    let sleepKey = "state-\(postID)"
+    cancelRetrySleep(sleepKey)
+    var lastError: Error?
+    for attempt in 0...maxAutoRetries {
+      do {
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        let res: StateUpdateResult = try await reader.load(
+          "/v1/posts/\(postID)/state", method: "PUT", body: body)
+        if desiredLiked[postID] == nil && !syncingLikes.contains(postID) {
+          likedOverrides[postID] = res.liked
+          confirmedLiked[postID] = res.liked
+        }
+        if desiredSaved[postID] == nil && !syncingSaves.contains(postID) {
+          savedOverrides[postID] = res.saved
+          confirmedSaved[postID] = res.saved
+          folderOverrides[postID] = res.folder_id
+          confirmedFolders[postID] = res.folder_id
+        }
+        if res.read_at != nil { readIDs.insert(postID) }
+        if syncingLikes.isEmpty && syncingSaves.isEmpty {
+          stats = res.stats
+        }
+        clearError()
+        if payload["saved"] != nil || payload.keys.contains("folder_id") {
+          saveVersion += 1
+          await loadFolders()
+        }
+        return true
+      } catch {
+        lastError = error
+        if isAuthError(error) { break }
+        if attempt < maxAutoRetries {
+          await waitBeforeRetry(attempt: attempt + 1, key: sleepKey)
+        }
       }
-      if desiredSaved[postID] == nil && !syncingSaves.contains(postID) {
-        savedOverrides[postID] = res.saved
-        confirmedSaved[postID] = res.saved
-        folderOverrides[postID] = res.folder_id
-        confirmedFolders[postID] = res.folder_id
-      }
-      if res.read_at != nil { readIDs.insert(postID) }
-      if syncingLikes.isEmpty && syncingSaves.isEmpty {
-        stats = res.stats
-      }
-      clearError()
-      if payload["saved"] != nil || payload.keys.contains("folder_id") {
-        saveVersion += 1
-        await loadFolders()
-      }
-      return true
-    } catch let err as ServiceFailure {
-      errorMessage = err.detail
-      retryAction = retry
-      return false
-    } catch {
-      errorMessage = failureText
-      retryAction = retry
-      return false
     }
+    errorMessage = (lastError as? ServiceFailure)?.detail ?? failureText
+    retryAction = retry
+    return false
   }
 
   @discardableResult
   func markRead(_ postID: Int) async -> Bool {
-    let epoch = statsEpoch
-    do {
-      let body = try JSONSerialization.data(withJSONObject: ["read": true])
-      let res: StateUpdateResult = try await reader.load(
-        "/v1/posts/\(postID)/state", method: "PUT", body: body)
-      if res.read_at != nil { readIDs.insert(postID) }
-      if statsEpoch == epoch && syncingLikes.isEmpty && syncingSaves.isEmpty {
-        stats = res.stats
-      } else {
-        stats = UserStats(read: res.stats.read, saved: stats.saved, liked: stats.liked)
+    let sleepKey = "read-\(postID)"
+    cancelRetrySleep(sleepKey)
+    var lastError: Error?
+    for attempt in 0...maxAutoRetries {
+      guard !Task.isCancelled else { return false }
+      let epoch = statsEpoch
+      do {
+        let body = try JSONSerialization.data(withJSONObject: ["read": true])
+        let res: StateUpdateResult = try await reader.load(
+          "/v1/posts/\(postID)/state", method: "PUT", body: body)
+        if res.read_at != nil { readIDs.insert(postID) }
+        if statsEpoch == epoch && syncingLikes.isEmpty && syncingSaves.isEmpty {
+          stats = res.stats
+        } else {
+          stats = UserStats(read: res.stats.read, saved: stats.saved, liked: stats.liked)
+        }
+        clearError()
+        return true
+      } catch {
+        if Task.isCancelled || isAuthError(error) { return false }
+        lastError = error
+        if attempt < maxAutoRetries {
+          await waitBeforeRetry(attempt: attempt + 1, key: sleepKey)
+        }
       }
-      return true
-    } catch let err as ServiceFailure {
-      errorMessage = err.detail
-      retryAction = { [weak self] in _ = await self?.markRead(postID) }
-      return false
-    } catch {
-      errorMessage = "已读记录同步失败，可点重试"
-      retryAction = { [weak self] in _ = await self?.markRead(postID) }
-      return false
     }
+    guard !Task.isCancelled else { return false }
+    errorMessage = (lastError as? ServiceFailure)?.detail ?? "已读记录同步失败，可点重试"
+    retryAction = { [weak self] in _ = await self?.markRead(postID) }
+    return false
   }
 
   func setLiked(_ postID: Int, value: Bool) {
     let current = likedOverrides[postID] ?? (confirmedLiked[postID] ?? false)
     likedOverrides[postID] = value
     desiredLiked[postID] = value
+    likeSeq[postID, default: 0] += 1
     statsEpoch += 1
+    cancelRetrySleep("like-\(postID)")
     if current != value {
       stats = UserStats(
         read: stats.read, saved: stats.saved, liked: max(0, stats.liked + (value ? 1 : -1)))
@@ -310,30 +356,41 @@ final class LibraryStore: ObservableObject {
 
   private func flushLiked(_ postID: Int) async {
     defer { syncingLikes.remove(postID) }
+    let sleepKey = "like-\(postID)"
     while let target = desiredLiked[postID] {
+      let seq = likeSeq[postID] ?? 0
       let epoch = statsEpoch
-      do {
-        let body = try JSONSerialization.data(withJSONObject: ["liked": target])
-        let res: StateUpdateResult = try await reader.load(
-          "/v1/posts/\(postID)/state", method: "PUT", body: body)
-        confirmedLiked[postID] = res.liked
-        if desiredLiked[postID] == target {
-          desiredLiked.removeValue(forKey: postID)
-          likedOverrides[postID] = res.liked
-          if statsEpoch == epoch && syncingSaves.isEmpty && desiredLiked.isEmpty {
-            stats = res.stats
+      var succeeded = false
+      var lastError: Error?
+      for attempt in 0...maxAutoRetries {
+        guard likeSeq[postID] == seq else { break }
+        do {
+          let body = try JSONSerialization.data(withJSONObject: ["liked": target])
+          let res: StateUpdateResult = try await reader.load(
+            "/v1/posts/\(postID)/state", method: "PUT", body: body)
+          confirmedLiked[postID] = res.liked
+          succeeded = true
+          if likeSeq[postID] == seq {
+            desiredLiked.removeValue(forKey: postID)
+            likedOverrides[postID] = res.liked
+            if statsEpoch == epoch && syncingSaves.isEmpty && desiredLiked.isEmpty {
+              stats = res.stats
+            }
+            clearError()
           }
-          clearError()
+          break
+        } catch {
+          lastError = error
+          if isAuthError(error) || likeSeq[postID] != seq { break }
+          if attempt < maxAutoRetries {
+            await waitBeforeRetry(attempt: attempt + 1, key: sleepKey)
+          }
         }
-      } catch let err as ServiceFailure {
-        if desiredLiked[postID] == target {
-          rollbackLiked(postID, failedValue: target, message: err.detail)
-        }
-        return
-      } catch {
-        if desiredLiked[postID] == target {
-          rollbackLiked(postID, failedValue: target, message: "喜欢状态未保存，请重试")
-        }
+      }
+      if likeSeq[postID] != seq { continue }
+      if !succeeded {
+        let message = (lastError as? ServiceFailure)?.detail ?? "喜欢状态未保存，请重试"
+        rollbackLiked(postID, failedValue: target, message: message)
         return
       }
     }
@@ -358,7 +415,9 @@ final class LibraryStore: ObservableObject {
     savedOverrides[postID] = value
     if !value { folderOverrides[postID] = nil }
     desiredSaved[postID] = value
+    saveSeq[postID, default: 0] += 1
     statsEpoch += 1
+    cancelRetrySleep("save-\(postID)")
     if current != value {
       stats = UserStats(
         read: stats.read, saved: max(0, stats.saved + (value ? 1 : -1)), liked: stats.liked)
@@ -371,38 +430,46 @@ final class LibraryStore: ObservableObject {
 
   private func flushSaved(_ postID: Int) async {
     defer { syncingSaves.remove(postID) }
+    let sleepKey = "save-\(postID)"
     while let target = desiredSaved[postID] {
+      let seq = saveSeq[postID] ?? 0
       let epoch = statsEpoch
-      do {
-        let body = try JSONSerialization.data(withJSONObject: ["saved": target])
-        let res: StateUpdateResult = try await reader.load(
-          "/v1/posts/\(postID)/state", method: "PUT", body: body)
-        confirmedSaved[postID] = res.saved
-        confirmedFolders[postID] = res.folder_id
-        if desiredSaved[postID] == target {
-          desiredSaved.removeValue(forKey: postID)
-          savedOverrides[postID] = res.saved
-          folderOverrides[postID] = res.folder_id
-          if statsEpoch == epoch && syncingLikes.isEmpty && desiredSaved.isEmpty {
-            stats = res.stats
+      var succeeded = false
+      var lastError: Error?
+      for attempt in 0...maxAutoRetries {
+        guard saveSeq[postID] == seq else { break }
+        do {
+          let body = try JSONSerialization.data(withJSONObject: ["saved": target])
+          let res: StateUpdateResult = try await reader.load(
+            "/v1/posts/\(postID)/state", method: "PUT", body: body)
+          confirmedSaved[postID] = res.saved
+          confirmedFolders[postID] = res.folder_id
+          succeeded = true
+          if saveSeq[postID] == seq {
+            desiredSaved.removeValue(forKey: postID)
+            savedOverrides[postID] = res.saved
+            folderOverrides[postID] = res.folder_id
+            if statsEpoch == epoch && syncingLikes.isEmpty && desiredSaved.isEmpty {
+              stats = res.stats
+            }
+            saveVersion += 1
+            clearError()
+            Task { await self.loadFolders() }
           }
-          saveVersion += 1
-          clearError()
-          Task { await self.loadFolders() }
+          break
+        } catch {
+          lastError = error
+          if isAuthError(error) || saveSeq[postID] != seq { break }
+          if attempt < maxAutoRetries {
+            await waitBeforeRetry(attempt: attempt + 1, key: sleepKey)
+          }
         }
-      } catch let err as ServiceFailure {
-        if desiredSaved[postID] == target {
-          rollbackSaved(postID, failedValue: target, message: err.detail)
-        }
-        return
-      } catch {
-        if desiredSaved[postID] == target {
-          rollbackSaved(
-            postID,
-            failedValue: target,
-            message: target ? "收藏未保存，请重试" : "取消收藏未成功，请重试"
-          )
-        }
+      }
+      if saveSeq[postID] != seq { continue }
+      if !succeeded {
+        let fallbackMsg = target ? "收藏未保存，请重试" : "取消收藏未成功，请重试"
+        let message = (lastError as? ServiceFailure)?.detail ?? fallbackMsg
+        rollbackSaved(postID, failedValue: target, message: message)
         return
       }
     }
@@ -445,100 +512,95 @@ final class LibraryStore: ObservableObject {
     return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
   }
 
-  private func applyTopicLocally(_ topic: String, hidden: Bool) {
-    if hidden {
-      hiddenTopics.insert(topic)
-    } else {
-      hiddenTopics.remove(topic)
-    }
+  private func applyHiddenTopicsLocally(_ set: Set<String>) {
+    hiddenTopics = set
     channels = channels.map {
-      $0.topic == topic ? ChannelItem(topic: $0.topic, count: $0.count, hidden: hidden) : $0
+      ChannelItem(topic: $0.topic, count: $0.count, hidden: set.contains($0.topic))
     }
   }
 
   func setTopicHidden(_ topic: String, hidden: Bool) {
-    applyTopicLocally(topic, hidden: hidden)
-    desiredTopics[topic] = hidden
+    var next = hiddenTopics
+    if hidden {
+      next.insert(topic)
+    } else {
+      next.remove(topic)
+    }
+    applyHiddenTopicsLocally(next)
+    desiredHiddenTopics = next
+    topicsSeq += 1
     topicsEpoch += 1
-    if !syncingTopics.contains(topic) {
-      syncingTopics.insert(topic)
-      Task { await self.flushTopic(topic) }
+    cancelRetrySleep("topics")
+    if !syncingHiddenTopics {
+      syncingHiddenTopics = true
+      Task { await self.flushHiddenTopics() }
     }
-  }
-
-  private func flushTopic(_ topic: String) async {
-    struct Body: Encodable {
-      let topic: String
-      let hidden: Bool
-    }
-    defer { syncingTopics.remove(topic) }
-    while let target = desiredTopics[topic] {
-      do {
-        let body = try JSONEncoder().encode(Body(topic: topic, hidden: target))
-        let res: HiddenTopicsResponse = try await reader.load(
-          "/v1/preferences/topic", method: "PUT", body: body)
-        confirmedHiddenTopics = Set(res.hidden_topics)
-        if desiredTopics[topic] == target {
-          desiredTopics.removeValue(forKey: topic)
-          applyTopicLocally(topic, hidden: target)
-          if desiredTopics.isEmpty && !syncingRestoreAll {
-            preferencesSyncedVersion += 1
-          }
-          clearError()
-        }
-      } catch let err as ServiceFailure {
-        if desiredTopics[topic] == target {
-          rollbackTopic(topic, failedValue: target, message: err.detail)
-        }
-        return
-      } catch {
-        if desiredTopics[topic] == target {
-          rollbackTopic(topic, failedValue: target, message: "屏蔽偏好保存失败，请重试")
-        }
-        return
-      }
-    }
-  }
-
-  private func rollbackTopic(_ topic: String, failedValue: Bool, message: String) {
-    desiredTopics.removeValue(forKey: topic)
-    let fallback = confirmedHiddenTopics.contains(topic)
-    applyTopicLocally(topic, hidden: fallback)
-    topicsEpoch += 1
-    errorMessage = message
-    retryAction = { [weak self] in self?.setTopicHidden(topic, hidden: failedValue) }
   }
 
   func restoreAllTopics() {
-    struct Body: Encodable { let hidden_topics: [String] }
-    let prevHidden = hiddenTopics
-    let prevChannels = channels
-    hiddenTopics = []
-    channels = channels.map { ChannelItem(topic: $0.topic, count: $0.count, hidden: false) }
-    desiredTopics.removeAll()
+    applyHiddenTopicsLocally([])
+    desiredHiddenTopics = []
+    topicsSeq += 1
     topicsEpoch += 1
-    let epoch = topicsEpoch
-    syncingRestoreAll = true
-    Task { [weak self] in
-      guard let self else { return }
-      defer { self.syncingRestoreAll = false }
-      do {
-        let body = try JSONEncoder().encode(Body(hidden_topics: []))
-        let res: HiddenTopicsResponse = try await self.reader.load(
-          "/v1/preferences/hidden-topics", method: "PUT", body: body)
-        self.confirmedHiddenTopics = Set(res.hidden_topics)
-        if self.topicsEpoch == epoch {
-          self.hiddenTopics = Set(res.hidden_topics)
-          self.preferencesSyncedVersion += 1
-          self.clearError()
+    cancelRetrySleep("topics")
+    if !syncingHiddenTopics {
+      syncingHiddenTopics = true
+      Task { await self.flushHiddenTopics() }
+    }
+  }
+
+  private func flushHiddenTopics() async {
+    struct Body: Encodable { let hidden_topics: [String] }
+    defer { syncingHiddenTopics = false }
+    let sleepKey = "topics"
+    while let target = desiredHiddenTopics {
+      let seq = topicsSeq
+      var succeeded = false
+      var lastError: Error?
+      for attempt in 0...maxAutoRetries {
+        guard topicsSeq == seq else { break }
+        do {
+          let body = try JSONEncoder().encode(Body(hidden_topics: Array(target).sorted()))
+          let res: HiddenTopicsResponse = try await reader.load(
+            "/v1/preferences/hidden-topics", method: "PUT", body: body)
+          let confirmed = Set(res.hidden_topics)
+          confirmedHiddenTopics = confirmed
+          succeeded = true
+          if topicsSeq == seq {
+            desiredHiddenTopics = nil
+            applyHiddenTopicsLocally(confirmed)
+            preferencesSyncedVersion += 1
+            clearError()
+          }
+          break
+        } catch {
+          lastError = error
+          if isAuthError(error) || topicsSeq != seq { break }
+          if attempt < maxAutoRetries {
+            await waitBeforeRetry(attempt: attempt + 1, key: sleepKey)
+          }
         }
-      } catch {
-        if self.topicsEpoch == epoch {
-          self.hiddenTopics = prevHidden
-          self.channels = prevChannels
-          self.errorMessage = "恢复频道失败，请重试"
-          self.retryAction = { [weak self] in self?.restoreAllTopics() }
+      }
+      if topicsSeq != seq { continue }
+      if !succeeded {
+        desiredHiddenTopics = nil
+        applyHiddenTopicsLocally(confirmedHiddenTopics)
+        topicsEpoch += 1
+        let fallbackMsg = target.isEmpty ? "恢复频道失败，请重试" : "屏蔽偏好保存失败，请重试"
+        errorMessage = (lastError as? ServiceFailure)?.detail ?? fallbackMsg
+        retryAction = { [weak self] in
+          guard let self else { return }
+          self.applyHiddenTopicsLocally(target)
+          self.desiredHiddenTopics = target
+          self.topicsSeq += 1
+          self.topicsEpoch += 1
+          self.cancelRetrySleep("topics")
+          if !self.syncingHiddenTopics {
+            self.syncingHiddenTopics = true
+            Task { await self.flushHiddenTopics() }
+          }
         }
+        return
       }
     }
   }

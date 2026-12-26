@@ -1,0 +1,25 @@
+PASS 小众软件 full
+PASS Solidot full
+PASS V2EX full
+PASS 少数派 full
+PASS 爱范儿 full
+PASS 机核 full
+PASS 异次元软件世界 full
+PASS IT之家 full
+PASS 数字尾巴 full
+PASS 游研社 full
+PASS 美团技术团队 full
+PASS 阮一峰的网络日志 full
+PASS NASA full
+PASS Hacker News full
+PASS Lobsters full
+PASS Hackaday full
+PASS Raspberry Pi News full
+PASS The Verge full
+PASS Ars Technica full
+PASS Quanta Magazine full
+PASS Atlas Obscura full
+PASS Aeon full
+PASS Julia Evans full
+PASS Cloudflare Blog full
+catalog traceable=24/24

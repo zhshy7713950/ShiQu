@@ -1,0 +1,13 @@
+Z2S shiqu · 2026-12-26 (UTC+8) · Docker 界面摘录，首行 JSON 在界面截断，完整原始记录见卷内 m5.jsonl。
+09:23:18 CORRUPT_REJECTED 备份文件格式无效或已损坏
+09:23:18 EXISTING_REJECTED 目标目录已存在数据，拒绝覆盖
+09:23:18 RESTORE DRILL PASS
+09:23:18 M5 isolated restore passed
+09:23:19 Application startup complete
+09:23:19 release=ba1806a95974 ts=1798248199 boot=1798248198 attempts=0 errors=0 added=0 cpu_pct=42.58 peak_kib=87772 overdue=0 usable=1…24
+09:28 容器只读核对，运行目录含旧版 ._*.py AppleDouble 文件，Path.glob 会计入这些隐藏文件。
+sha256sum /shiqu/shiqu-src.tar.gz
+403110de922a0635d48f1a256457fa3db4fcd8c66fc7ee493a1bda0b42aaea1a
+cat /app/server/*.py | sha256sum
+5695512a71395d3f377f02e47c89753a661157c2fe72e4da942c72656a9c9b6b
+两项与本地一致。

@@ -131,7 +131,7 @@ def run_drill() -> int:
 
             # Original service remains completely usable
             assert client.get("/v1/stats").json() == {"read": 1, "saved": 1, "liked": 1}
-            print("M4 RESTORE DRILL PASS")
+            print("RESTORE DRILL PASS")
     return 0
 
 

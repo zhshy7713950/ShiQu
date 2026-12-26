@@ -1,0 +1,6 @@
+CLEANUP: {"cutoff": 1795655961, "posts_deleted": 1, "entries_deleted": 1, "media_deleted": 1, "media_bytes": 450, "posts_remaining": 2, "saves_remaining": 1}
+BACKUP: {"version": "0.5.0", "created_at": 1798247962, "sha256": "0b6d18fc96e47ca9dee09ec1256d9d6f177f1775927cb4518925c38594b60442", "counts": {"posts": 2, "sources": 1, "entries": 2, "saves": 1, "folders": 1, "read_history": 1, "likes": 1, "hidden_topics": 1, "sessions": 1}}
+CORRUPT_REJECTED: 备份文件格式无效或已损坏
+EXISTING_REJECTED: 目标目录已存在数据，拒绝覆盖；请指定空目录或独立测试卷
+RESTORE: {"posts": 2, "sources": 1, "entries": 2, "saves": 1, "folders": 1, "read_history": 1, "likes": 1, "hidden_topics": 1, "sessions": 1}
+RESTORE DRILL PASS

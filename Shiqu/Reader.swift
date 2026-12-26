@@ -5,6 +5,7 @@ struct ServiceStatus: Decodable {
   let total: Int
   let enabled: Int
   let failing: Int
+  let usable: Int?
 }
 
 struct ContentBlock: Codable {
@@ -28,6 +29,7 @@ struct Post: Codable, Identifiable {
   let published: Int?
   let collected: Int?
   let image, link: String?
+  let source_icon: String?
   let excerpt: String?
   let content_kind: String?
   let content_note: String?
@@ -107,6 +109,7 @@ private struct AuthenticatedRoot: View {
     }
     .tint(.primary)
     .task { await store.refreshOverview() }
+    .task { await ReleaseCheck.run(reader) }
   }
 }
 
@@ -130,6 +133,8 @@ struct Home: View {
   @State private var lastSyncedAt: Int?
   @State private var offlineReason: String?
   @State private var showingCache = false
+  @State private var consecutiveOfflineFailures = 0
+  private let offlineErrorThreshold = 3
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   private let modes = [
@@ -147,7 +152,7 @@ struct Home: View {
   func importFeed() async {
     importing = true
     defer { importing = false }
-    status = "正在更新…"
+    status = ""
     do {
       let added: Int = try await reader.load("/v1/refresh", method: "POST")
       status = added == 0 ? "没有新增" : "新增 \(added) 条"
@@ -156,6 +161,8 @@ struct Home: View {
       await fetch()
     } catch let error as ServiceFailure {
       status = error.detail
+    } catch let error as URLError where error.code == .timedOut {
+      status = "等待超时，稍后查看信息源"
     } catch { status = "订阅更新失败" }
   }
 
@@ -164,7 +171,19 @@ struct Home: View {
     case next(String)
   }
 
-  func switchMode(_ nextMode: String) async {
+  private func recordConnectionSuccess(clearPageFailure: Bool = false) {
+    consecutiveOfflineFailures = 0
+    offlineReason = nil
+    updateError = false
+    showingCache = false
+    if clearPageFailure { failed = false }
+  }
+
+  private func isAuthError(_ error: Error) -> Bool {
+    (error as? URLError)?.code == .userAuthenticationRequired
+  }
+
+  private func selectMode(_ nextMode: String) {
     guard nextMode != mode else { return }
     mode = nextMode
     generation += 1
@@ -176,18 +195,17 @@ struct Home: View {
     allHidden = false
     offlineReason = nil
     showingCache = false
+    consecutiveOfflineFailures = 0
     restoreCachedMode(nextMode)
-    await fetch(snapshot == nil ? .accept : .refresh)
+    let action: Load = snapshot == nil ? .accept : .refresh
+    Task { await fetch(action) }
   }
 
   func checkUpdates(_ current: Int, for targetMode: String, gen: Int) async throws {
     let count: Int = try await reader.load("/v1/updates?after=\(current)&mode=\(targetMode)")
     if snapshot == current && generation == gen {
       pending = count
-      updateError = false
-      offlineReason = nil
-      showingCache = false
-      store.clearError()
+      consecutiveOfflineFailures = 0
     }
   }
 
@@ -230,65 +248,76 @@ struct Home: View {
     guard !Task.isCancelled, activeGen == generation else { return }
     loading = true
     defer { loading = false }
-    do {
-      switch action {
-      case .next(let position):
+
+    if case .next(let position) = action {
+      do {
         guard cursor == position else { return }
         let page: Page = try await reader.load("/v1/posts?mode=\(activeMode)&cursor=\(position)")
         guard activeGen == generation else { return }
         posts += page.items
         cursor = page.next
         allHidden = page.all_hidden ?? false
-        offlineReason = nil
-        showingCache = false
+        recordConnectionSuccess(clearPageFailure: true)
         store.ingest(page.items)
-      case .refresh where snapshot != nil:
-        guard let current = snapshot else { return }
-        try await checkUpdates(current, for: activeMode, gen: activeGen)
-        var refreshed: [Post] = []
-        var position: String? = "\(activeMode).\(current).0"
-        while refreshed.count < posts.count, let next = position {
-          let page: Page = try await reader.load("/v1/posts?mode=\(activeMode)&cursor=\(next)")
-          guard activeGen == generation else { return }
-          refreshed += page.items
-          position = page.next
-          allHidden = page.all_hidden ?? false
-        }
-        guard activeGen == generation else { return }
-        posts = refreshed
-        offlineReason = nil
-        showingCache = false
-        store.ingest(refreshed)
-        persistCache(activeMode)
-        await loadStatus()
-        return
-      default:
-        let page: Page = try await reader.load("/v1/posts?mode=\(activeMode)")
-        guard activeGen == generation else { return }
-        posts = page.items
-        snapshot = page.snapshot
-        pending = 0
-        cursor = page.next
-        allHidden = page.all_hidden ?? false
-        offlineReason = nil
-        showingCache = false
-        store.ingest(page.items)
-        persistCache(activeMode)
-        await loadStatus()
+      } catch {
+        if Task.isCancelled || activeGen != generation { return }
+        failed = true
       }
-      failed = false
-      updateError = false
-    } catch {
-      if Task.isCancelled || activeGen != generation { return }
-      let reason = Session.describeNetworkError(error)
-      if case .next = action {
-        failed = true
-      } else if snapshot == nil {
-        failed = true
-        offlineReason = reason
-      } else {
-        updateError = true
-        offlineReason = reason
+      return
+    }
+
+    var attempts = 0
+    while !Task.isCancelled && activeGen == generation {
+      do {
+        if case .refresh = action, let current = snapshot {
+          try await checkUpdates(current, for: activeMode, gen: activeGen)
+          var refreshed: [Post] = []
+          var position: String? = "\(activeMode).\(current).0"
+          while refreshed.count < posts.count, let next = position {
+            let page: Page = try await reader.load("/v1/posts?mode=\(activeMode)&cursor=\(next)")
+            guard activeGen == generation else { return }
+            refreshed += page.items
+            position = page.next
+            allHidden = page.all_hidden ?? false
+          }
+          guard activeGen == generation else { return }
+          posts = refreshed
+          recordConnectionSuccess(clearPageFailure: true)
+          store.ingest(refreshed)
+          persistCache(activeMode)
+          await loadStatus()
+          return
+        } else {
+          let page: Page = try await reader.load("/v1/posts?mode=\(activeMode)")
+          guard activeGen == generation else { return }
+          posts = page.items
+          snapshot = page.snapshot
+          pending = 0
+          cursor = page.next
+          allHidden = page.all_hidden ?? false
+          recordConnectionSuccess(clearPageFailure: true)
+          store.ingest(page.items)
+          persistCache(activeMode)
+          await loadStatus()
+          return
+        }
+      } catch {
+        if Task.isCancelled || activeGen != generation || isAuthError(error) { return }
+        attempts += 1
+        if attempts < offlineErrorThreshold {
+          let delayMs = attempts == 1 ? 300 : 600
+          do { try await Task.sleep(for: .milliseconds(delayMs)) } catch { return }
+          continue
+        }
+        let reason = Session.describeNetworkError(error)
+        if snapshot == nil {
+          failed = true
+          offlineReason = reason
+        } else {
+          updateError = true
+          offlineReason = reason
+        }
+        return
       }
     }
   }
@@ -307,9 +336,13 @@ struct Home: View {
         try await checkUpdates(current, for: activeMode, gen: activeGen)
         await loadStatus()
       } catch {
-        if !Task.isCancelled && snapshot == current && activeGen == generation {
-          updateError = true
-          offlineReason = Session.describeNetworkError(error)
+        if Task.isCancelled || isAuthError(error) { return }
+        if snapshot == current && activeGen == generation {
+          consecutiveOfflineFailures += 1
+          if consecutiveOfflineFailures >= offlineErrorThreshold {
+            updateError = true
+            offlineReason = Session.describeNetworkError(error)
+          }
         }
       }
     }
@@ -332,8 +365,7 @@ struct Home: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack {
-        Image(systemName: "sparkle").foregroundStyle(.black).padding(6)
-          .background(Theme.brandYellow, in: RoundedRectangle(cornerRadius: 11))
+        BrandMark(size: 36)
         Text("拾趣").font(.title.bold())
         Spacer()
         if pending > 0 {
@@ -382,31 +414,25 @@ struct Home: View {
           updateNowButton
         }.padding(.horizontal, 20).frame(minHeight: 44)
       }
-      ScrollView {
-        LazyVStack(spacing: 10) {
-          ForEach(posts) { post in
-            Card(reader: reader, store: store, post: post)
+      TabView(
+        selection: Binding(
+          get: { mode },
+          set: { next in selectMode(next) }
+        )
+      ) {
+        ForEach(modes, id: \.0) { value, _ in
+          ZStack {
+            if value == mode {
+              feedScrollView(for: value)
+            } else {
+              Color(uiColor: .systemGroupedBackground)
+            }
           }
-          if failed {
-            VStack(spacing: 8) {
-              if let reason = offlineReason, cursor == nil {
-                Text(reason).font(.footnote).foregroundStyle(.secondary)
-              }
-              Button(cursor == nil ? "加载失败，点此重试" : "重试下一页") {
-                Task { await fetch(cursor.map(Load.next) ?? .refresh) }
-              }
-            }.padding()
-          } else if let cursor {
-            ProgressView().padding().task(id: "\(mode)-\(cursor)") { await fetch(.next(cursor)) }
-          } else if snapshot != nil {
-            emptyOrEndView
-          } else {
-            ProgressView().padding()
-          }
-        }.padding(10)
+          .tag(value)
+        }
       }
-      .id("\(mode)-\(snapshot ?? -1)").background(Color(uiColor: .systemGroupedBackground))
-        .refreshable { await fetch() }
+      .tabViewStyle(.page(indexDisplayMode: .never))
+      .background(Color(uiColor: .systemGroupedBackground))
       StateErrorBar(store: store)
       if let reason = offlineReason, !posts.isEmpty {
         offlineBanner(reason: reason)
@@ -423,11 +449,39 @@ struct Home: View {
     }
   }
 
+  private func feedScrollView(for targetMode: String) -> some View {
+    ScrollView {
+      LazyVStack(spacing: 12) {
+        ForEach(posts) { post in
+          Card(reader: reader, store: store, post: post)
+        }
+        if failed {
+          VStack(spacing: 8) {
+            if let reason = offlineReason, cursor == nil {
+              Text(reason).font(.footnote).foregroundStyle(.secondary)
+            }
+            Button(cursor == nil ? "加载失败，点此重试" : "重试下一页") {
+              Task { await fetch(cursor.map(Load.next) ?? .refresh) }
+            }
+          }.padding()
+        } else if let cursor {
+          ProgressView().padding().task(id: "\(targetMode)-\(cursor)") { await fetch(.next(cursor)) }
+        } else if snapshot != nil {
+          emptyOrEndView
+        } else {
+          ProgressView().padding()
+        }
+      }.padding(.horizontal, 12).padding(.vertical, 10)
+    }
+    .id("\(targetMode)-\(snapshot ?? -1)")
+    .refreshable { await fetch() }
+  }
+
   private var modeTabsRow: some View {
     HStack(spacing: 16) {
       ForEach(modes, id: \.0) { value, label in
         Button {
-          Task { await switchMode(value) }
+          withAnimation(.easeInOut(duration: 0.2)) { selectMode(value) }
         } label: {
           Text(label)
             .font(.headline)
@@ -435,19 +489,31 @@ struct Home: View {
             .foregroundStyle(mode == value ? Color.primary : Color.secondary)
             .background(alignment: .bottom) {
               if mode == value {
-                Rectangle().fill(Theme.brandYellow).frame(height: 5)
+                Capsule().fill(Theme.brandYellow).frame(height: 4).offset(y: 4)
               }
             }
         }
         .buttonStyle(.plain)
         .frame(minHeight: 44)
+        .accessibilityAddTraits(mode == value ? .isSelected : [])
         .accessibilityIdentifier("tab-\(value)")
       }
     }
+    .animation(.easeInOut(duration: 0.2), value: mode)
   }
 
   private var updateNowButton: some View {
-    Button("立即更新") { Task { await importFeed() } }
+    Button {
+      Task { await importFeed() }
+    } label: {
+      HStack(spacing: 6) {
+        if importing { ProgressView().controlSize(.mini).tint(.black) }
+        Text(importing ? "更新中" : "立即更新")
+      }.font(.caption.bold()).foregroundStyle(.black)
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .background(Theme.brandYellow, in: Capsule())
+        .frame(minHeight: 44)
+    }
       .disabled(importing)
       .opacity(importing ? 0.45 : 1.0)
       .font(.subheadline.bold())
@@ -513,12 +579,12 @@ struct Home: View {
         Text("暂无可比较热度的讨论").font(.headline)
         Text("当前来源还没有提供回复数信号。").font(.footnote).foregroundStyle(.secondary)
         HStack(spacing: 12) {
-          Button("切换到最新") { Task { await switchMode("latest") } }
+          Button("切换到最新") { withAnimation(.easeInOut(duration: 0.2)) { selectMode("latest") } }
             .buttonStyle(.borderedProminent)
             .tint(.yellow)
             .foregroundStyle(.black)
             .accessibilityIdentifier("hot-empty-latest")
-          Button("切换到推荐") { Task { await switchMode("recommend") } }
+          Button("切换到推荐") { withAnimation(.easeInOut(duration: 0.2)) { selectMode("recommend") } }
         }
       }
       .padding(24)

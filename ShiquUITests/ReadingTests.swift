@@ -615,7 +615,7 @@ final class ReadingTests: XCTestCase {
       app.swipeUp(velocity: 650)
     }
     XCTAssertTrue(version.waitForExistence(timeout: 5))
-    XCTAssertTrue(version.label.contains("0.4.0"))
+    XCTAssertTrue(version.label.contains("0.5.0"))
   }
 
   func testM4OfflineCacheAndRecovery() {
@@ -645,6 +645,8 @@ final class ReadingTests: XCTestCase {
     app.launch()
     XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 6))
     XCTAssertTrue(app.descendants(matching: .any)["offline-banner"].waitForExistence(timeout: 8))
+    // Cover image is persisted in local Caches disk cache and loads while offline
+    XCTAssertTrue(app.descendants(matching: .any)["cover"].waitForExistence(timeout: 5))
     capture("M4-Offline-Cached")
     let yBefore = app.buttons["post-25"].frame.minY
 
@@ -732,5 +734,132 @@ final class ReadingTests: XCTestCase {
     start.press(forDuration: 0.02, thenDragTo: end)
     XCTAssertTrue(card.waitForExistence(timeout: 5))
     XCTAssertFalse(save.exists)
+  }
+
+  func testRetryAndSourceIconResilience() {
+    fixture("icon-demo")
+    openReader()
+    XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 6))
+
+    // 1. Official source logo renders via /v1/sources/{id}/icon
+    XCTAssertTrue(app.descendants(matching: .any)["source-logo-25"].waitForExistence(timeout: 6))
+
+    // 2. Transient 2 state write failures auto-retry silently without error banner
+    let like25 = app.buttons["like-25"]
+    XCTAssertTrue(like25.waitForExistence(timeout: 5))
+    fixture("fail-state/2")
+    like25.tap()
+    sleep(2)
+    XCTAssertFalse(app.descendants(matching: .any)["state-error-banner"].exists)
+    XCTAssertTrue(like25.label.contains("取消喜欢") || like25.label.contains("已喜欢"))
+
+    // 3. Rapid toggle during retries persists FINAL state (OFF, not ON)
+    fixture("fail-state/2")
+    like25.tap()  // OFF
+    like25.tap()  // ON
+    like25.tap()  // OFF (final intent)
+    sleep(2)
+    XCTAssertFalse(app.descendants(matching: .any)["state-error-banner"].exists)
+    app.buttons["post-25"].tap()
+    let detailLike = app.buttons["detail-like"]
+    XCTAssertTrue(detailLike.waitForExistence(timeout: 6))
+    XCTAssertFalse(detailLike.label.contains("已喜欢"))
+    app.buttons["返回"].tap()
+    XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 5))
+
+    // 4. Persistent 4 write failures show error banner after 3 retries exhaust, and manual retry succeeds
+    fixture("fail-state/4")
+    app.buttons["save-25"].tap()
+    XCTAssertTrue(app.descendants(matching: .any)["state-error-banner"].waitForExistence(timeout: 6))
+    app.buttons["重试"].firstMatch.tap()
+    sleep(1)
+    XCTAssertFalse(app.descendants(matching: .any)["state-error-banner"].exists)
+
+    // 5. Transient 2 offline failures on refresh recover silently without offline-banner
+    fixture("offline/2")
+    app.buttons["刷新"].tap()
+    sleep(2)
+    XCTAssertFalse(app.descendants(matching: .any)["offline-banner"].exists)
+
+    // 6. Transient 2 markRead failures auto-retry silently without error banner
+    fixture("fail-state/2")
+    app.buttons["post-25"].tap()
+    XCTAssertTrue(app.staticTexts["body"].waitForExistence(timeout: 6))
+    sleep(2)
+    XCTAssertFalse(app.descendants(matching: .any)["state-error-banner"].exists)
+    app.buttons["返回"].tap()
+  }
+
+  func testM5PartialOutage() {
+    openReader()
+    fixture("posts-down")
+    app.buttons["刷新"].tap()
+    let retry = app.buttons["offline-retry"]
+    XCTAssertTrue(retry.waitForExistence(timeout: 6))
+    XCTAssertTrue(app.buttons["post-25"].exists)
+    fixture("online")
+    retry.tap()
+    XCTAssertTrue(retry.waitForNonExistence(timeout: 6))
+  }
+
+  func testM5ReadingShortcuts() {
+    openReader()
+    let first = app.buttons["post-25"]
+    XCTAssertTrue(first.waitForExistence(timeout: 8))
+    capture("M5-Home")
+    first.press(forDuration: 1)
+    let copy = app.buttons["复制标题"].firstMatch
+    XCTAssertTrue(copy.waitForExistence(timeout: 5))
+    capture("M5-Shortcuts")
+    copy.tap()
+    app.buttons["home-search"].tap()
+    XCTAssertTrue(app.textFields["search-input"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+    capture("M5-Search")
+  }
+
+  private func waitForSelected(_ element: XCUIElement, timeout: TimeInterval = 5) -> Bool {
+    let deadline = Date().addingTimeInterval(timeout)
+    while Date() < deadline {
+      if element.exists && element.isSelected { return true }
+      usleep(100_000)
+    }
+    return element.exists && element.isSelected
+  }
+
+  func testHomeSwipeSwitchesTabs() {
+    fixture("m3")
+    openReader()
+    let recommend = app.buttons["tab-recommend"]
+    let latest = app.buttons["tab-latest"]
+    let hot = app.buttons["tab-hot"]
+    XCTAssertTrue(latest.waitForExistence(timeout: 6))
+    XCTAssertTrue(app.buttons["post-32"].waitForExistence(timeout: 6))
+    XCTAssertTrue(waitForSelected(latest))
+
+    // Vertical scroll must not switch tabs
+    app.swipeUp()
+    app.swipeDown()
+    XCTAssertTrue(waitForSelected(latest))
+
+    // Swipe right: latest -> recommend (without opening the card underneath)
+    app.swipeRight()
+    XCTAssertTrue(waitForSelected(recommend))
+    XCTAssertTrue(app.buttons["post-31"].waitForExistence(timeout: 5))
+
+    // Left boundary: stay on recommend
+    app.swipeRight()
+    XCTAssertTrue(waitForSelected(recommend))
+
+    // Swipe left: recommend -> latest -> hot
+    app.swipeLeft()
+    XCTAssertTrue(waitForSelected(latest))
+    app.swipeLeft()
+    XCTAssertTrue(waitForSelected(hot))
+    XCTAssertTrue(app.buttons["post-35"].waitForExistence(timeout: 6))
+
+    // Right boundary: stay on hot
+    app.swipeLeft()
+    XCTAssertTrue(waitForSelected(hot))
   }
 }

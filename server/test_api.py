@@ -162,6 +162,28 @@ class Authentication(unittest.TestCase):
 
 
 class Subscription(unittest.TestCase):
+    def test_refresh_repopulates_evicted_feed_despite_unchanged_etag(self):
+        from server.net import FetchResponse
+        from server.maintenance import cleanup
+
+        clock = [1_800_000_000]
+
+        def fetch(url, headers=None):
+            if headers.get("If-None-Match"):
+                return FetchResponse(304, url, {}, b"")
+            feed = _rss("<item><title>Archive</title><guid>old</guid><link>https://example.org/one</link></item>")
+            return FetchResponse(200, url, {"etag": "v1"}, feed)
+
+        with TemporaryDirectory() as directory:
+            app = create_app(directory, now=lambda: clock[0], fetch=fetch)
+            initialize(directory, "tester", PASSWORD)
+            with TestClient(app) as client:
+                login(client)
+                self.assertEqual(client.post("/v1/refresh").json(), 1)
+                cleanup(directory, now=lambda: clock[0] + 35 * 86400)
+                self.assertEqual(client.get("/v1/status").json()["usable"], 0)
+                self.assertEqual(client.post("/v1/refresh").json(), 1)
+
     def test_refresh(self):
         feed = b"""<rss><channel><item><title>Monday</title><guid>1</guid>
         <link>https://www.nasa.gov/news-release/one/</link>
@@ -225,7 +247,7 @@ class Deployment(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             data = response.json()
             self.assertEqual(data["ok"], True)
-            self.assertEqual(data["version"], "0.4.0")
+            self.assertEqual(data["version"], "0.5.0")
             self.assertTrue(data["arch"])
             self.assertNotIn("account", data)
 
@@ -364,6 +386,10 @@ class SchedulerTests(unittest.TestCase):
                 posts = client.get("/v1/posts").json()["items"]
                 self.assertEqual([p["title"] for p in posts], ["B1"])
                 status = client.get("/v1/status").json()
+                self.assertEqual(status["usable"], 1)
+                a, b = client.get("/v1/sources").json()
+                self.assertIsNone(a["sample_id"])
+                self.assertEqual(client.get(f"/v1/posts/{b['sample_id']}").json()["title"], "B1")
                 self.assertEqual(status["last_success"], 1000)
                 self.assertEqual(status["failing"], 1)
 
@@ -728,6 +754,12 @@ class SourceManagementTests(unittest.TestCase):
                 self.assertEqual(res.json()["source"]["last_added"], 1)
                 self.assertEqual(res.json()["source"]["last_success"], 2000)
 
+                changed = client.patch(f"/v1/sources/{sid}", json={"url": "https://news.example/new"})
+                self.assertIsNone(changed.json()["last_success"])
+                current = next(s for s in client.get("/v1/sources").json() if s["id"] == sid)
+                self.assertIsNone(current["sample_id"])
+                client.patch(f"/v1/sources/{sid}", json={"url": "https://news.example/rss"}).raise_for_status()
+                client.post(f"/v1/sources/{sid}/refresh").raise_for_status()
                 # Pause -> scheduler skips it and manual refresh returns 400
                 self.assertEqual(
                     client.patch(f"/v1/sources/{sid}", json={"enabled": False}).json()["enabled"],
@@ -1088,6 +1120,8 @@ class ForumDiscussionTests(unittest.TestCase):
                 self.assertEqual(ask["reply_count"], 0)
                 self.assertEqual(ask["discussion_url"], "https://news.ycombinator.com/item?id=1002")
                 self.assertIn("self-hosted tools", ask["body"])
+                hn = next(s for s in client.get("/v1/sources").json() if s["name"] == "Hacker News")
+                self.assertEqual(hn["sample_id"], ask["id"])
 
                 unk = client.get(f"/v1/posts/{items['Unknown Comment Count']['id']}").json()
                 self.assertIsNone(unk["reply_count"])
@@ -1363,7 +1397,7 @@ class MaintenanceAndRestoreTests(unittest.TestCase):
                     [
                         (1, "Old Ordinary", "old", "a", "RemovedSrc", "技术", old_ts, old_ts, "https://img.example/old.png", "[]", "summary"),
                         (2, "Old Saved", "saved body", "a", "RemovedSrc", "技术", old_ts, old_ts, "https://img.example/saved.png", '[{"type":"paragraph","text":"保留全文"}]', "full"),
-                        (3, "Fresh Story", "fresh", "a", "LiveSrc", "见闻", fresh_ts, fresh_ts, "https://img.example/new.png", "[]", "summary"),
+                        (3, "Fresh Story", "fresh", "a", "LiveSrc", "见闻", old_ts, fresh_ts, "https://img.example/new.png", "[]", "summary"),
                     ],
                 )
                 db.executemany(
@@ -1456,7 +1490,118 @@ class MaintenanceAndRestoreTests(unittest.TestCase):
                 orig_client.headers["Authorization"] = token
                 self.assertEqual(orig_client.get("/v1/stats").json(), {"read": 1, "saved": 1, "liked": 1})
 
+    def test_resolve_public_ip_doh_fallback(self):
+        from unittest.mock import patch
 
+        from server import net
 
+        # Fake-IP from system DNS falls back to DoH and returns the public IP
+        with patch.object(net, "_getaddrinfo_bounded", return_value=["198.18.0.38"]), patch.object(
+            net, "_doh_resolve_public_ip", return_value="192.0.66.108"
+        ) as doh_mock:
+            ip = net.resolve_public_ip("www.nasa.gov", 443)
+            self.assertEqual(ip, "192.0.66.108")
+            doh_mock.assert_called_once()
 
+        # Non-public system DNS with DoH returning None or private IP still rejects
+        with patch.object(net, "_getaddrinfo_bounded", return_value=["198.18.0.38"]), patch.object(
+            net, "_doh_resolve_public_ip", return_value=None
+        ):
+            with self.assertRaises(net.FetchError) as ctx:
+                net.resolve_public_ip("www.nasa.gov", 443)
+            self.assertEqual(ctx.exception.detail, "订阅地址没有解析到公网")
 
+        with patch.object(net, "_getaddrinfo_bounded", return_value=["10.0.0.1"]), patch.object(
+            net, "_doh_resolve_public_ip", return_value="127.0.0.1"
+        ):
+            with self.assertRaises(net.FetchError) as ctx:
+                net.resolve_public_ip("internal.example", 443)
+            self.assertEqual(ctx.exception.detail, "订阅地址没有解析到公网")
+
+        # IP literals MUST NEVER call DoH
+        for literal in ("127.0.0.1", "198.18.0.38"):
+            with patch.object(net, "_doh_resolve_public_ip") as doh_mock:
+                with self.assertRaises(net.FetchError) as ctx:
+                    net.resolve_public_ip(literal, 443)
+                self.assertEqual(ctx.exception.detail, "订阅地址没有解析到公网")
+                doh_mock.assert_not_called()
+
+    def test_source_icon_discovery_cache_and_hydration(self):
+        from server import source
+        from server.net import FetchResponse
+
+        self.assertEqual(
+            source.source_site_origin("https://hn.algolia.com/api/v1/search?tags=front_page"),
+            "https://news.ycombinator.com",
+        )
+        self.assertEqual(
+            source.source_site_origin("https://feeds.arstechnica.com/arstechnica/index"),
+            "https://arstechnica.com",
+        )
+        self.assertEqual(
+            source.source_site_origin("https://rss.example.com/feed"),
+            "https://example.com",
+        )
+
+        valid_png = b"\x89PNG\r\n\x1a\n" + (b"\x01\x02\x03\x04" * 40)
+        tiny_png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 20
+        calls: list[str] = []
+
+        def fake_fetch(url, headers=None):
+            calls.append(url)
+            if url == "https://news.example/":
+                html = (
+                    b"<html><head>"
+                    b'<link rel="icon" type="image/svg+xml" href="/logo.svg">'
+                    b'<link rel="icon" sizes="16x16" href="/tiny.png">'
+                    b'<link rel="apple-touch-icon" sizes="128x128" href="/apple.png">'
+                    b"</head></html>"
+                )
+                return FetchResponse(200, url, {"content-type": "text/html"}, html)
+            if url == "https://news.example/logo.svg":
+                return FetchResponse(200, url, {"content-type": "image/svg+xml"}, b"<svg>" + b"x" * 200)
+            if url == "https://news.example/tiny.png":
+                return FetchResponse(200, url, {"content-type": "image/png"}, tiny_png)
+            if url == "https://news.example/apple.png":
+                return FetchResponse(200, url, {"content-type": "image/png"}, valid_png)
+            return FetchResponse(404, url, {}, b"")
+
+        with TemporaryDirectory() as directory:
+            app = create_app(directory, demo=True, fetch=fake_fetch)
+            initialize(directory, LOGIN["name"], LOGIN["password"])
+            with TestClient(app) as client:
+                login(client)
+                created = client.post(
+                    "/v1/sources",
+                    json={"name": "样本 · 海岸手记", "url": "https://feeds.news.example/rss", "topic": "在路上"},
+                )
+                created.raise_for_status()
+                sid = created.json()["id"]
+
+                # Posts hydrate with source_icon
+                items = client.get("/v1/posts").json()["items"]
+                post25 = next(p for p in items if p["id"] == 25)
+                self.assertEqual(post25["source_icon"], f"/v1/sources/{sid}/icon")
+
+                # First fetch discovers apple-touch-icon and skips svg/tiny images
+                r1 = client.get(f"/v1/sources/{sid}/icon")
+                self.assertEqual(r1.status_code, 200)
+                self.assertEqual(r1.headers["content-type"], "image/png")
+                self.assertEqual(r1.content, valid_png)
+                self.assertNotIn("https://news.example/logo.svg", calls)
+                self.assertEqual(len(calls), 2)
+
+                # Second fetch hits media_cache without calling fake_fetch again
+                r2 = client.get(f"/v1/sources/{sid}/icon")
+                self.assertEqual(r2.status_code, 200)
+                self.assertEqual(r2.content, valid_png)
+                self.assertEqual(len(calls), 2)
+                from server.storage import database
+                with database(directory) as writer:
+                    writer.execute("BEGIN IMMEDIATE")
+                    self.assertEqual(client.get(f"/v1/sources/{sid}/icon").content, valid_png)
+                from server.maintenance import prune_media_cache
+                prune_media_cache(directory, max_bytes=0)
+                with database(directory) as writer:
+                    writer.execute("BEGIN IMMEDIATE")
+                    self.assertEqual(client.get(f"/v1/sources/{sid}/icon").content, valid_png)

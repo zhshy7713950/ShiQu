@@ -1,0 +1,19 @@
+Test Case '-[ShiquUITests.ReadingTests testAccount]' passed (37.030 seconds).
+Test Case '-[ShiquUITests.ReadingTests testBodyDedupAndSources]' passed (52.737 seconds).
+Test Case '-[ShiquUITests.ReadingTests testDetailCoverLayoutAndSwipeBack]' passed (20.663 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM3ChannelsForumAndRanking]' passed (54.633 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM3FoldersAndSearch]' passed (66.796 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM3HistoryLikesAndSaves]' passed (56.071 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM4DarkModeAndDynamicType]' passed (34.250 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM4OfflineCacheAndRecovery]' passed (33.641 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM5PartialOutage]' passed (13.538 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM5ReadingShortcuts]' passed (16.575 seconds).
+Test Case '-[ShiquUITests.ReadingTests testRead]' passed (24.914 seconds).
+Test Case '-[ShiquUITests.ReadingTests testRetryAndSourceIconResilience]' passed (30.948 seconds).
+Test Case '-[ShiquUITests.ReadingTests testScheduleWhileAppClosed]' passed (21.683 seconds).
+Test Case '-[ShiquUITests.ReadingTests testScroll]' passed (42.834 seconds).
+Test Case '-[ShiquUITests.ReadingTests testSource]' passed (33.595 seconds).
+	 Executed 15 tests, with 0 failures (0 unexpected) in 539.906 (539.918) seconds
+	 Executed 15 tests, with 0 failures (0 unexpected) in 539.906 (539.918) seconds
+	 Executed 15 tests, with 0 failures (0 unexpected) in 539.906 (539.919) seconds
+** TEST SUCCEEDED **

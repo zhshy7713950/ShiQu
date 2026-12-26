@@ -45,3 +45,12 @@ enum Theme {
       : Color.yellow.opacity(0.30)
   }
 }
+
+struct BrandMark: View {
+  let size: CGFloat
+  var body: some View {
+    Image("Mark").resizable().frame(width: size, height: size)
+      .clipShape(RoundedRectangle(cornerRadius: size * 0.235, style: .continuous))
+      .accessibilityHidden(true)
+  }
+}

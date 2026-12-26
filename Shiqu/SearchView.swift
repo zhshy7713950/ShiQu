@@ -14,6 +14,7 @@ struct SearchView: View {
   let reader: Reader
   @ObservedObject var store: LibraryStore
   let scope: SearchScope
+  @FocusState private var inputFocused: Bool
   @State private var query = ""
   @State private var submitted = ""
   @State private var results: [Post] = []
@@ -23,6 +24,7 @@ struct SearchView: View {
 
   private func performSearch(_ text: String) async {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    inputFocused = false
     submitted = trimmed
     failed = false
     guard !trimmed.isEmpty else {
@@ -57,12 +59,14 @@ struct SearchView: View {
           TextField(scope.placeholder, text: $query)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
+            .focused($inputFocused)
             .submitLabel(.search)
             .onSubmit { Task { await performSearch(query) } }
             .accessibilityIdentifier("search-input")
           if !query.isEmpty {
             Button {
               clear()
+              inputFocused = true
             } label: {
               Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
             }
@@ -93,17 +97,21 @@ struct SearchView: View {
             }
             .padding(30)
           } else if submitted.isEmpty {
-            Text(scope == .saved ? "输入关键词搜索你的收藏" : "输入关键词搜索全库文章、正文和讨论")
+            VStack(spacing: 14) {
+              Image(systemName: scope == .saved ? "bookmark" : "text.magnifyingglass")
+                .font(.title2.weight(.medium)).foregroundStyle(.black)
+                .frame(width: 54, height: 54).background(Theme.brandYellow, in: Circle())
+              Text(scope == .saved ? "输入关键词搜索你的收藏" : "输入关键词搜索全库文章、正文和讨论")
               .font(.footnote)
               .foregroundStyle(.secondary)
-              .padding(36)
+            }.frame(maxWidth: .infinity).padding(.top, 54)
           } else if results.isEmpty {
             VStack(spacing: 12) {
               Image(systemName: "magnifyingglass").font(.largeTitle).foregroundStyle(.secondary)
               Text("没有找到相关内容").font(.headline)
               Button("清空搜索") { clear() }
                 .buttonStyle(.borderedProminent)
-                .tint(.yellow)
+                .tint(Theme.brandYellow)
                 .foregroundStyle(.black)
                 .accessibilityIdentifier("clear-search")
             }
@@ -143,6 +151,8 @@ struct SearchView: View {
       }
       .background(Color(uiColor: .systemGroupedBackground))
     }
+    .onAppear { inputFocused = submitted.isEmpty }
+    .scrollDismissesKeyboard(.interactively)
     .navigationTitle(scope.title)
     .navigationBarTitleDisplayMode(.inline)
     .onChange(of: store.saveVersion) { _, _ in

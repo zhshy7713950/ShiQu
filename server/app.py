@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import platform
+import threading
 from pathlib import Path
 from time import time
 
@@ -13,7 +14,7 @@ from .net import FetchError
 from .storage import database, migrate
 
 ROOT = Path(__file__).parent
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 ALLOWED_IMAGE_TYPES = {
     "image/png",
     "image/jpeg",
@@ -48,10 +49,14 @@ def create_app(
 
             async def loop():
                 while True:
-                    await asyncio.to_thread(app.state.scheduler.tick)
-                    await asyncio.to_thread(
-                        _maybe_cleanup, directory, now, media_max_bytes
-                    )
+                    try:
+                        results = await asyncio.to_thread(app.state.scheduler.tick)
+                        if hasattr(app.state, "observation"):
+                            await asyncio.to_thread(app.state.observation.record, results)
+                        await asyncio.to_thread(_maybe_cleanup, directory, now, media_max_bytes)
+                    except Exception as error:
+                        # Keep polling after transient disk or worker failures.
+                        print("Scheduler cycle failed", type(error).__name__, flush=True)
                     await asyncio.sleep(poll_interval)
 
             task = asyncio.create_task(loop())
@@ -139,6 +144,72 @@ def create_app(
     library.register(routes, directory, now)
     scheduler = source.register(routes, directory, fetch, now)
     app.state.scheduler = scheduler
+
+    icon_lock = threading.Lock()
+    icon_origin_locks: dict[str, threading.Lock] = {}
+    icon_miss: dict[str, float] = {}
+
+    @routes.get("/v1/sources/{source_id}/icon")
+    def source_icon(source_id: int):
+        with database(directory) as db:
+            row = db.execute("SELECT url FROM sources WHERE id=?", (source_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "暂无来源图标")
+        origin = source.source_site_origin(row["url"])
+        if not origin:
+            raise HTTPException(404, "暂无来源图标")
+        cache_key = f"source-icon:{origin}"
+        cached = maintenance.get_cached_media(directory, cache_key, now=now)
+        if cached is not None:
+            body, ctype = cached
+            return Response(
+                content=body,
+                media_type=ctype,
+                headers={
+                    "X-Content-Type-Options": "nosniff",
+                    "Cache-Control": "private, max-age=86400",
+                },
+            )
+        ts = now()
+        with icon_lock:
+            missed_at = icon_miss.get(origin)
+            if missed_at is not None and ts - missed_at < 1800:
+                raise HTTPException(404, "暂无来源图标")
+            origin_lock = icon_origin_locks.get(origin)
+            if origin_lock is None:
+                origin_lock = threading.Lock()
+                icon_origin_locks[origin] = origin_lock
+        with origin_lock:
+            cached = maintenance.get_cached_media(directory, cache_key, now=now)
+            if cached is not None:
+                body, ctype = cached
+                return Response(
+                    content=body,
+                    media_type=ctype,
+                    headers={
+                        "X-Content-Type-Options": "nosniff",
+                        "Cache-Control": "private, max-age=86400",
+                    },
+                )
+            discovered = source.discover_source_icon(origin, scheduler.fetch)
+            if discovered is None:
+                with icon_lock:
+                    icon_miss[origin] = now()
+                raise HTTPException(404, "暂无来源图标")
+            body, ctype = discovered
+            maintenance.put_cached_media(
+                directory, cache_key, None, ctype, body, now=now, max_bytes=media_max_bytes
+            )
+            with icon_lock:
+                icon_miss.pop(origin, None)
+            return Response(
+                content=body,
+                media_type=ctype,
+                headers={
+                    "X-Content-Type-Options": "nosniff",
+                    "Cache-Control": "private, max-age=86400",
+                },
+            )
 
     @routes.get("/v1/posts/{post_id}/media/{slot}")
     def media(post_id: int, slot: str):

@@ -1,0 +1,8 @@
+test_changed_release (checks.test_m5.ObservationTests.test_changed_release) ... ok
+test_counts_only_window (checks.test_m5.ObservationTests.test_counts_only_window) ... ok
+test_gap (checks.test_m5.ObservationTests.test_gap) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.002s
+
+OK

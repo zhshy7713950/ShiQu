@@ -47,6 +47,11 @@ if options.poll_interval < 5.0:
     options.poll_interval = 5.0
 directory = options.data_dir or (".data/demo" if options.demo else ".data/library")
 if options.command == "serve":
+    release_catalog = Path("/app/m5-catalog.json")
+    observe = directory == "/shiqu/data" and release_catalog.is_file()
+    if observe:
+        from .observation import Observation, snapshot
+        snapshot(directory)
     overrides = {}
     if options.nasa_ip:
         overrides["www.nasa.gov"] = options.nasa_ip
@@ -68,6 +73,8 @@ if options.command == "serve":
         poll_interval=options.poll_interval,
         media_max_bytes=options.media_max_bytes,
     )
+    if observe:
+        app.state.observation = Observation(directory, release_catalog)
     uvicorn.run(app, host=options.host, port=options.port, access_log=False)
 elif options.command == "import-sources":
     migrate(directory)

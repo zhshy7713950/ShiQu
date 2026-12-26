@@ -1,0 +1,2 @@
+403110de922a0635d48f1a256457fa3db4fcd8c66fc7ee493a1bda0b42aaea1a  .build/m5/shiqu-src.tar.gz
+8b3846e47ae9a2adebec2bd9294e6292779c777762ccb89031ffd1c4f159db82  .build/ipa/Shiqu-0.5.0-b9-signed.ipa

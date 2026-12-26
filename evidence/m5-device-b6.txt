@@ -1,0 +1,31 @@
+M5 2026-12-26 00:41:32 +0000 build=6
+started
+saved=3 hidden=0 channels=7
+latest=10
+recommend=10
+hot=10
+id=1 enabled=true failures=0 sample=body
+id=2 enabled=true failures=0 sample=body
+id=3 enabled=true failures=0 sample=body
+id=4 enabled=true failures=0 sample=body
+id=5 enabled=true failures=0 sample=body
+id=6 enabled=true failures=0 sample=body
+id=7 enabled=true failures=0 sample=body
+id=8 enabled=true failures=0 sample=body
+id=9 enabled=true failures=0 sample=body
+id=10 enabled=true failures=0 sample=body
+id=11 enabled=true failures=0 sample=unavailable
+id=12 enabled=true failures=0 sample=body
+id=13 enabled=true failures=0 sample=body
+id=14 enabled=true failures=0 sample=body
+id=15 enabled=true failures=0 sample=body
+id=16 enabled=true failures=0 sample=body
+id=17 enabled=true failures=0 sample=body
+id=18 enabled=true failures=0 sample=body
+id=19 enabled=true failures=0 sample=body
+id=20 enabled=true failures=0 sample=body
+id=21 enabled=true failures=0 sample=body
+id=22 enabled=true failures=0 sample=body
+id=23 enabled=true failures=0 sample=unavailable
+id=24 enabled=true failures=0 sample=body
+verified=22/24

@@ -14,6 +14,7 @@ struct SourceItem: Decodable, Identifiable {
   let last_attempt: Int?
   let last_error: String
   let last_added: Int
+  let sample_id: Int?
 
   var intervalLabel: String {
     if interval_sec < 3600 { return "\(interval_sec / 60) 分钟" }
@@ -23,6 +24,10 @@ struct SourceItem: Decodable, Identifiable {
 
 struct SourcesView: View {
   let reader: Reader
+  @State private var issuesOnly = false
+  private var issues: [SourceItem] {
+    sources.filter { $0.enabled && ($0.failures > 0 || $0.last_success == nil || $0.sample_id == nil) }
+  }
   @State private var sources: [SourceItem] = []
   @State private var message = ""
   @State private var busyID: Int?
@@ -73,6 +78,9 @@ struct SourcesView: View {
     } catch let err as ServiceFailure {
       message = err.detail
       await reload()
+    } catch let error as URLError where error.code == .timedOut {
+      message = "等待超时，采集可能仍在继续。稍后下拉查看结果"
+      await reload()
     } catch {
       message = "刷新失败"
       await reload()
@@ -102,20 +110,29 @@ struct SourcesView: View {
       if sources.isEmpty {
         Text("还没有订阅源，点右上角添加").foregroundStyle(.secondary)
       }
-      ForEach(sources) { item in
+      if !issues.isEmpty || issuesOnly {
+        Toggle(isOn: $issuesOnly) {
+          Label("只看待检查的源（\(issues.count)）", systemImage: "line.3.horizontal.decrease.circle")
+            .font(.subheadline.weight(.medium))
+        }.tint(Theme.accentText(scheme))
+      }
+      ForEach(issuesOnly ? issues : sources) { item in
         VStack(alignment: .leading, spacing: 6) {
           HStack {
-            Text(item.name).font(.headline)
+            if busyID == item.id { ProgressView().controlSize(.small) }
+            Text(item.name).font(.headline).layoutPriority(1)
             Text("# \(item.topic)").font(.caption2.bold())
               .foregroundStyle(Theme.tagForeground(scheme))
               .padding(.horizontal, 8).padding(.vertical, 3)
               .background(Theme.tagBackground(scheme), in: Capsule())
             Spacer()
-            Text(!item.enabled ? "已暂停" : (item.failures > 0 ? "异常" : "正常"))
+            Text(!item.enabled ? "已暂停" : (item.failures > 0 ? "异常" : (item.last_success == nil ? "待更新" : (item.sample_id == nil ? "暂无文章" : "正常"))))
               .font(.caption.bold())
-              .foregroundStyle(!item.enabled ? Color.secondary : (item.failures > 0 ? Color.red : Color.green))
+              .foregroundStyle(!item.enabled ? Color.secondary : (item.failures > 0 ? Color.red : (item.sample_id == nil ? Color.secondary : Color.green)))
           }
           Text(item.url).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            .truncationMode(.middle)
+            .contextMenu { Button("复制订阅地址") { UIPasteboard.general.string = item.url } }
           HStack(spacing: 12) {
             Text("每 \(item.intervalLabel)")
             if let last = item.last_success {
@@ -162,7 +179,12 @@ struct SourcesView: View {
             .padding(.top, 4)
           }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
+        .swipeActions(edge: .leading) {
+          Button { Task { await refresh(item) } } label: {
+            Label("立即更新", systemImage: "arrow.clockwise")
+          }.tint(Theme.accentText(scheme)).disabled(!item.enabled || busyID != nil)
+        }
         .accessibilityIdentifier("source-\(item.id)")
       }
     }

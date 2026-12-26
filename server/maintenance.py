@@ -8,6 +8,7 @@ import json
 import os
 import sqlite3
 import tarfile
+from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import time
@@ -48,6 +49,19 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+@contextmanager
+def _cache_write(db):
+    # Optional cache maintenance must not block a reader during feed ingestion.
+    db.execute("PRAGMA busy_timeout=150")
+    try:
+        yield
+        db.commit()
+    except sqlite3.OperationalError as error:
+        db.rollback()
+        if getattr(error, "sqlite_errorcode", 0) & 255 != sqlite3.SQLITE_BUSY:
+            raise
+
+
 def get_cached_media(directory, url: str, now=time) -> tuple[bytes, str] | None:
     key = _media_key(url)
     file_path = _cache_dir(directory) / f"{key}.bin"
@@ -57,15 +71,16 @@ def get_cached_media(directory, url: str, now=time) -> tuple[bytes, str] | None:
         ).fetchone()
         if not row or not file_path.is_file():
             if row:
-                db.execute("DELETE FROM media_cache WHERE key=?", (key,))
+                with _cache_write(db):
+                    db.execute("DELETE FROM media_cache WHERE key=?", (key,))
             return None
         try:
             body = file_path.read_bytes()
         except OSError:
             return None
-        db.execute(
-            "UPDATE media_cache SET accessed_at=? WHERE key=?", (int(now()), key)
-        )
+        with _cache_write(db):
+            db.execute("UPDATE media_cache SET accessed_at=? WHERE key=? AND accessed_at<?",
+                       (int(now()), key, int(now()) - 60))
         return body, row["content_type"]
 
 
@@ -86,11 +101,13 @@ def put_cached_media(
     cdir = _cache_dir(directory)
     target = cdir / f"{key}.bin"
     tmp = cdir / f"{key}.tmp"
-    tmp.write_bytes(body)
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, target)
-    ts = int(now())
-    with database(directory) as db:
+    over_limit = False
+    with database(directory) as db, _cache_write(db):
+        db.execute("BEGIN IMMEDIATE")
+        tmp.write_bytes(body)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, target)
+        ts = int(now())
         db.execute(
             """INSERT INTO media_cache(key, url, post_id, content_type, size_bytes, accessed_at)
             VALUES(?,?,?,?,?,?)
@@ -101,7 +118,9 @@ def put_cached_media(
                 accessed_at=excluded.accessed_at""",
             (key, url, post_id, content_type, len(body), ts),
         )
-    prune_media_cache(directory, max_bytes=cap)
+        over_limit = db.execute("SELECT sum(size_bytes) FROM media_cache").fetchone()[0] > cap
+    if over_limit:
+        prune_media_cache(directory, max_bytes=cap)
 
 
 def prune_media_cache(directory, max_bytes: int | None = None) -> tuple[int, int]:
@@ -176,7 +195,7 @@ def cleanup(
             r["id"]
             for r in db.execute(
                 """SELECT id FROM posts
-                WHERE coalesce(published, collected, 0) < ?
+                WHERE coalesce(collected, published, 0) < ?
                 AND id NOT IN (SELECT post_id FROM saves)""",
                 (cutoff,),
             ).fetchall()
@@ -225,7 +244,7 @@ def _collect_counts(conn: sqlite3.Connection) -> dict[str, int]:
     }
 
 
-def backup_library(source_dir, output_path, now=time, version: str = "0.4.0") -> dict:
+def backup_library(source_dir, output_path, now=time, version: str = "0.5.0") -> dict:
     src_db = Path(source_dir) / "reader.sqlite"
     if not src_db.is_file():
         raise ValueError(f"找不到源数据库：{src_db}")

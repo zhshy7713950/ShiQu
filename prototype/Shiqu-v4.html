@@ -1,0 +1,278 @@
+<!doctype html><!-- Throwaway prototype: Phase 2: compare magazine, index and duration via ?variant=A/B/C -->
+<html lang="zh"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>拾趣 · 二期 · 设计预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9e8e4;color:#1b1c1e;font:15px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;display:flex;justify-content:center;align-items:center;height:100dvh;padding-bottom:65px}button{cursor:pointer;background:none;border:0;color:inherit;font:inherit;padding:0}svg{display:block}article{cursor:pointer}main{position:relative;display:flex;flex-direction:column;width:390px;height:min(834px,calc(100dvh - 95px));border-radius:42px;background:white;overflow:hidden;box-shadow:0 0 0 6px #242426,0 12px 28px #0002;--a:#eb6026}section{overflow:auto;flex:1;scrollbar-width:none}section::-webkit-scrollbar{display:none}header,footer,.row,.tools,.line,.switch,.status{display:flex;align-items:center;gap:12px}.status{height:48px;flex:none;padding:0 29px 0 35px;justify-content:space-between;font-size:16px;font-weight:650;position:relative}.status:before{content:"";position:absolute;left:50%;top:9px;transform:translateX(-50%);background:black;width:112px;height:31px;border-radius:24px}
+header{padding:8px 20px 12px;font-size:27px;font-weight:750}header button{font-size:15px}header>:last-child,.end{margin-left:auto}footer{justify-content:space-around;flex:none;padding:10px 12px 23px;border-top:1px solid #8883;position:relative}footer:after{content:"";width:128px;height:5px;border-radius:5px;background:#151515;position:absolute;bottom:7px}footer button{display:grid;justify-items:center;gap:4px;font-size:11px;color:#878789;width:64px}footer .on,.saved{color:var(--a);font-weight:600}.saved svg{fill:currentColor}h2,h3,p{margin:0}h3{text-wrap:balance;font-size:17px;line-height:1.43}p{line-height:1.65}small,.meta{font-size:12px;color:#858589}.art{overflow:hidden;position:relative}.tools{color:#797a7e;margin-top:13px;gap:22px;font-size:13px}.tools button,.row button{display:flex;align-items:center;gap:6px}.switch{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);border-radius:50px;padding:4px;background:#161619;color:white;box-shadow:0 6px 14px #0002;font-size:14px}.switch button{padding:9px 12px}.switch b{width:142px;text-align:center}
+.B{background:#f4f5f7;--a:#1d1e20}.B .status,.B header,.B footer,.tabs{background:white}.B header{padding-bottom:7px}.brand{background:#ffdd39;display:grid;place-items:center;width:33px;height:33px;border-radius:12px;transform:rotate(-8deg)}.tabs{display:flex;gap:25px;padding:7px 20px 14px;color:#8d8e95;font-size:16px}.tabs .on{color:#161619;font-weight:700;box-shadow:inset 0 -7px #ffdd39}.B section article{background:white;margin:9px 10px;padding:16px;border-radius:19px}.avatar{display:grid;place-items:center;border-radius:50%;width:38px;height:38px;background:#afdcd7;font-size:23px}.row small{display:block;margin-top:3px}.tag{font-size:12px;background:#fff6c9;color:#85630a;border-radius:12px;padding:4px 9px}.B p{margin:10px 0;font-size:16px;line-height:1.55}.B .art{height:180px;border-radius:12px}.B footer .on svg{background:#ffda2b;border-radius:9px;box-shadow:0 0 0 4px #ffda2b}.B .saved{color:#eb9611}
+.C{background:#faf7ef;--a:#a83c20;font-family:"Songti SC",serif}.C header{justify-content:space-between;padding:6px 22px 14px;font-size:29px;letter-spacing:4px}.C header>:last-child{margin:0}.C .status,.C footer,.sans{font-family:-apple-system,sans-serif}.cover{height:clamp(420px,55vh,485px);position:relative;color:#fff9ef}.cover .art{height:100%}.copy{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:end;background:linear-gradient(transparent 44%,#051e28e8);padding:24px}.copy h2{font-size:32px;line-height:1.28;letter-spacing:1px;margin:12px 0 18px}.copy .line{font-size:12px}.caps{font:600 11px Georgia;letter-spacing:2px}.issue{position:absolute;top:20px;left:22px;font:italic 19px Georgia}.index{margin:18px 22px 0;border-top:2px solid;display:flex;justify-content:space-between;align-items:center;padding-top:8px}.entry{display:flex;gap:14px;margin:16px 22px;padding-bottom:15px;border-bottom:1px solid #bbb6}.entry i{font:italic 24px Georgia;color:var(--a)}.entry h3{font-size:18px}.entry .art{height:65px;width:77px;flex:none}
+.E header{font-size:33px;letter-spacing:-1px;padding-top:0}.E header button{background:#f4f4f6;border-radius:50%;padding:9px}.E .lead{margin:0 20px 13px}.E .art{border-radius:17px;height:204px}.E .lead h2{text-wrap:balance;margin:8px 0;font-size:23px;line-height:1.27;letter-spacing:-.5px}.label{color:var(--a);font-weight:650;font-size:13px}.E .line{gap:7px}.E .lead .line{margin-top:10px}.E .entry{margin:0 20px 13px;gap:12px}.E .entry .art,.tile{width:91px;height:87px;border-radius:12px;flex:none}.tile{background:#e4ede8;color:#114e47;display:grid;place-items:center;font:italic bold 45px Georgia}.E footer{margin:0 14px 17px;border-radius:40px;padding:10px 5px;border:1px solid #eee;box-shadow:0 2px 15px #0001}.E footer:after{bottom:-12px}.E footer .on{background:#fff0e6;border-radius:40px;box-shadow:0 0 0 6px #fff0e6}.E .entry h3{margin:4px 0;font-size:16px}
+.detail{padding:8px 21px 60px}.detail h2{font-size:26px;margin:16px 0}.detail .art{height:230px;margin:18px 0}.detail p{font-size:17px;line-height:1.85;margin:15px 0}.detail button,.choice{padding:13px 16px;background:#8881;border-radius:15px;margin:5px}.sheet{gap:34px;padding:48px 0 0}.sheet main{height:828px;overflow:visible}.sheet section{border-radius:0}.sheet main:after{position:absolute;content:attr(data-caption);top:-50px;left:0;font-size:20px;font-weight:650;font-family:-apple-system,sans-serif}.sheet main{overflow:visible}.sheet .status{border-radius:42px 42px 0 0}.sheet footer{border-radius:0 0 42px 42px}.sheet .E footer{border-radius:42px}
+@media(max-width:480px){body{padding-bottom:57px}main{height:100%;width:100%;box-shadow:none;border-radius:0}.status{display:none}header{margin-top:6px}.switch{bottom:5px}}
+body:not(.sheet){padding:0}
+body:not(.sheet) main{height:min(828px,calc(100dvh - 32px))}
+.reader{background:#faf7ef;--a:#ac4325;color:#25261f}
+.reader section{position:relative}
+.reader .art{height:clamp(235px,37vh,318px)}
+.reader .art svg{object-fit:cover}
+.back{position:absolute;top:15px;left:18px;z-index:2;width:37px;height:37px;background:#fffffff0;border-radius:50%;display:grid;place-items:center;box-shadow:0 2px 8px #0001}
+.nopic{padding:21px 24px 0;text-align:right;letter-spacing:3px;font:bold 21px "Songti SC",serif}
+.paper{padding:22px 24px 30px}
+.kicker{display:flex;align-items:center;gap:10px;color:#a74a2c;font-size:13px;font-weight:650}
+.kicker span{font:600 11px Georgia;letter-spacing:1.7px}
+.kicker:before{content:"";width:22px;border-top:2px solid}
+.paper h2{font:700 28px/1.34 "Songti SC",serif;letter-spacing:.2px;margin:12px 0 15px;text-wrap:balance}
+.by{display:flex;gap:9px;align-items:center;font-size:13px;border-bottom:1px solid #dcd8ce;padding-bottom:15px;margin-bottom:16px}
+.by .avatar{width:29px;height:29px;font-size:17px}.by small{color:#77746b}
+.paper p{font-size:16px;line-height:1.86;letter-spacing:.35px;margin:0 0 13px}
+.paper h3{font:700 21px "Songti SC",serif;border-top:2px solid;padding-top:12px;margin-top:26px}
+.paper h3 small{font:italic 16px Georgia;color:#a74a2c}
+.reply{padding:16px 0 0;border-bottom:1px solid #dfdcd3}
+.reply b{font-size:13px}.reply p{font-size:15px;line-height:1.7;margin-top:6px}
+.reader footer{padding:13px 24px 25px;background:#fffcf6;justify-content:space-between}
+.reader footer button{font-size:14px;width:auto;display:flex;gap:7px;align-items:center;color:#46453e;padding:4px}
+.reader footer .saved{color:var(--a)}
+.reader footer .end{margin:0}
+@media(max-width:480px){body:not(.sheet) main{height:100dvh}.reader footer{padding-bottom:max(23px,env(safe-area-inset-bottom))}}
+.reader footer:after{left:50%;transform:translateX(-50%)}
+.reader .back{top:60px}
+@media(max-width:480px){.reader .back{top:12px}}
+.reader section{scroll-padding-top:64px}
+.B header{padding-bottom:12px}
+.B .hub{padding:12px}
+.box,.banner,.account{background:white;border-radius:20px;margin-bottom:12px;padding:17px}
+.banner{position:relative;overflow:hidden;background:#ccebf9;padding:23px 20px;color:#102f49;cursor:pointer}
+.banner>svg{position:absolute;height:100%;right:-8px;top:0;width:51%}
+.banner h2{font:800 27px "Songti SC",serif;margin-bottom:5px}
+.banner button{display:flex;align-items:center;gap:6px;margin-top:20px;border-radius:22px;padding:9px 15px;background:#ffdc36;color:#171b20;font-size:14px;font-weight:650}
+.hub h3{font-size:18px;margin:0 0 14px}
+.hub h3.row button{font-size:13px;font-weight:400;color:#747880}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px 5px;margin:0 -8px}
+.grid button{font-size:13px;display:grid;justify-items:center;gap:7px}
+.badge{display:grid;place-items:center;width:43px;height:43px;border-radius:16px}
+.hub .box .item{width:100%;text-align:left;display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid #ededee;border-radius:0;margin:0}
+.hub .item b{display:block;font-size:15px;line-height:1.45;font-weight:600}
+.hub .item small{display:block;margin-top:5px}
+.hub .item i{font:italic bold 21px Georgia;color:#d6733c;align-self:flex-start}
+.box.list{padding-bottom:4px}
+.box.list h3{margin-bottom:3px}
+.hub .box .item:first-of-type{border:none}
+.hub .art,.thumb{height:68px;width:80px;flex:none;border-radius:11px;display:grid;place-items:center}
+.hub .art svg{position:absolute}
+.hub .saved{color:#e7a013}
+.item>div:nth-child(2){flex:1}
+.hub .item button{padding:9px 3px}
+.shelves{display:flex;gap:10px;margin:2px 0 16px}
+.shelves button{flex:1;background:white;border-radius:17px;padding:14px;text-align:left;font-size:16px;font-weight:600}
+.shelves button small{font-weight:400;float:right}
+.shelves .row{margin-bottom:13px}
+.shelves button.selected{box-shadow:inset 0 0 0 2px #f5ce27}
+.account{background:linear-gradient(122deg,#ffed9d,#fff9de);padding:20px}
+.account h2{font-size:21px}
+.account .row small{color:#756733}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin-top:18px}
+.stats button+button{border-left:1px solid #2822131c}
+.stats b{display:block;font-size:21px;margin-bottom:3px}
+.stats button{font-size:13px}
+.pref{width:100%;text-align:left;height:52px;font-size:16px}
+.pref+.pref{border-top:1px solid #eee}
+.pref>svg:last-child{color:#bbb}
+.pref small{font-size:13px}
+.box.prefs{padding:3px 17px}
+.online{color:#278368}
+.online:before{content:"";display:inline-block;width:7px;height:7px;border-radius:10px;background:#45b58b;margin-right:6px}
+.finder{display:flex;align-items:center;padding:11px 13px;gap:7px;background:#f3f4f6;border-radius:13px;margin:0 0 15px}
+.finder input{border:none;outline:none;background:none;font:inherit;min-width:0;width:100%}
+.hub .empty{padding:30px 0;text-align:center;font-size:14px;color:#797d83}
+.hub .muted{font-size:13px;padding:0 12px;color:#81848a}
+.B header.sub{font-size:21px;justify-content:flex-start}
+header.sub>:last-child{margin:0}
+.B .hub .box .item[hidden]{display:none}
+.B footer:after{left:50%;transform:translateX(-50%)}
+.hub button:active,.hub article:active{opacity:.6}
+.large .paper p{font-size:20px}
+.noart .art{display:none}
+.hub .item b{text-wrap:balance}.hub .item b .unit{white-space:nowrap}.hub .box.list .item:has(i){padding:10px 0}.hub .item:has(i) .art,.hub .item:has(i) .thumb{height:57px;width:69px}
+body:not(.sheet){padding:0 0 60px}body:not(.sheet) main{height:min(828px,calc(100dvh - 88px))}.switch{white-space:nowrap;font-size:13px;z-index:4}.switch b{width:auto}.switch .demo{color:#ffdd39}.tabs{justify-content:space-between}.edition{padding:17px 20px 5px}.edition strong{font:700 23px 'Songti SC',serif}.edition small{display:block;margin-top:5px;color:#676970}.edition button,.link{color:#705318;font-size:14px}.B section article.lead4{position:relative;overflow:hidden;padding:0}.lead4 .art{height:248px;border-radius:0}.lead4 .copy{color:white;text-shadow:0 1px 4px #0009;bottom:auto;height:248px;padding:18px;background:linear-gradient(transparent 26%,#03252aeb 85%)}.copy h2{font:700 25px/1.28 'Songti SC',serif;margin:7px 0 0}.ribbon{text-shadow:none;position:absolute;top:0;left:19px;padding:12px 7px 18px;background:#ffdd39;color:#171819;font:bold italic 20px Georgia;clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%)}.reason{padding:14px 17px;font-size:14px;line-height:1.6}.reason b,.mark{box-shadow:inset 0 -7px #ffdd3977}.compact{margin:12px;background:white;border-radius:18px;padding:0 15px}.B .compact article{margin:0;padding:17px 0;display:flex;align-items:flex-start;gap:10px;border-radius:0;border-bottom:1px solid #eee}.compact i{font:italic 20px Georgia;color:#806008}.compact small,.story4 small{display:block;margin-top:6px}.B .compact .art{height:62px;width:70px;flex:none}.B .compact p,.B .story4 p{font-size:14px;color:#53555c;margin:6px 0 0}.compact h3{font-size:16px}.compact article>div:first-of-type{flex:1}.tray{background:#ffdd39;padding:18px;border-radius:18px;margin:12px}.tray strong{font-size:22px}.tray .row{margin-top:15px}.tray button,.seg button{flex:1;border-radius:12px;background:#fff8;padding:8px}.tray .active,.seg .active,.primary{background:#202124;color:white}.story4 h3{margin-top:9px;font-size:19px}.story4 .art{margin-top:12px}.event{background:#e9f4fa;color:#24506a;padding:10px;border-radius:11px;font-size:14px;display:block;width:100%;margin-top:12px}.seg{display:flex;gap:5px;background:#8881;border-radius:15px;padding:4px;margin:12px 0;font-size:14px}.quick{background:#fffdf8;border-left:3px solid #ffcf26;border-radius:4px 14px 14px 4px;margin:15px 0;padding:13px;font-size:14px;line-height:1.65}.quick ul{margin:6px 0;padding-left:18px}summary{cursor:pointer;font-weight:650}.paper .original{color:#696960;font:16px/1.5 Georgia}.panel4{padding:15px;line-height:1.65}.panel4 button,.action{padding:12px 0;width:100%;display:flex;text-align:left;align-items:center;gap:9px;border-bottom:1px solid #8882;overflow-wrap:anywhere}.panel4 button:last-child{border:0}.panel4 .primary{justify-content:center;border-radius:14px;margin:12px 0}.panel4 .box{padding:5px 15px}.panel4 h3{margin:15px 3px 8px}.panel4 small{font-size:13px;color:#696b73}.panel4 input,.panel4 select{width:100%;padding:10px;font:inherit;border:1px solid #ddd;border-radius:9px;margin:6px 0 12px;background:white}.panel4 .tray{margin:0 0 12px}.panel4 .tray small{color:#514317}.panel4 .tray button{background:none}.panel4 .dot{width:9px;height:9px;border-radius:50%;background:#20805d;flex:none}.panel4 .off{background:#dd812b}.panel4 .note{background:#def3ed;padding:10px;border-radius:12px;margin:10px 0;font-size:14px}.panel4 .end{max-width:55%;text-align:right}.paper .action{font-size:14px}.noart .lead4 .copy{position:relative;background:#24506a}@media(max-width:480px){body:not(.sheet) main{height:calc(100dvh - 56px)}.switch{bottom:6px;gap:6px}.switch button{padding:8px}.edition strong{font-size:21px}.tabs{gap:10px}}
+</style>
+<script>function coast(){
+let s=41,r=()=> (s=s*16807%2147483647)/2147483647,rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
+return `<svg viewBox="0 0 800 840" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#599fad"/><stop offset=".46" stop-color="#ffd399"/><stop offset=".65" stop-color="#ff935f"/></linearGradient>
+<linearGradient id="sea" x2=".1" y2="1"><stop stop-color="#67b2ad"/><stop offset="1" stop-color="#075477"/></linearGradient>
+<filter id="grain"><feTurbulence baseFrequency=".59" numOctaves="3" stitchTiles="stitch"/></filter>
+</defs>
+<path fill="url(#sky)" d="M0 0H800V840H0Z"/>
+<circle cx="557" cy="321" r="89" fill="#fff4c1"/>
+<g fill="#fff1c6" opacity=".7">${rep(24,i=>`<ellipse cx="${r()*950-75}" cy="${155+r()*230}" rx="${20+r()*105}" ry="${r()*3}"/>`)}</g>
+<path fill="#bd8272" d="M0 293L98 316 183 375 228 367 350 426 390 432H0 M800 330L725 350 650 408 583 432H800"/>
+<path fill="#586c80" d="M0 300L85 340 132 385 220 399 300 437H0 M800 364L740 385 703 421 645 435H800"/>
+<path fill="url(#sea)" d="M0 428H800V840H0Z"/>
+${rep(380,i=>{let x=r()*800,y=r()*360;return `<path stroke="${Math.abs(x-545)<r()*(65+y*.25)?'#ffdf96':i%3?'#c4e7cb':'#136578'}" opacity=".72" stroke-width="${1+r()*3}" d="M${x} ${428+y}h${3+r()*52}"/>`})}
+<g fill="#153e50"><path d="M0 315L65 345 95 380 138 391 180 422 237 434 248 447 0 459 M800 390L760 414 738 440 677 457 800 471"/></g>
+<g fill="#193443">${rep(6,i=>`<path transform="translate(${i*155-42} 0)" d="M0 690V534H156V690H139V625A61 61 0 0 0 17 625V690Z"/>`)}</g>
+<path stroke="#e79c65" stroke-width="5" d="M0 537H800"/>
+<g stroke="#173344" fill="none" stroke-width="2">${rep(5,i=>`<path d="M${i*203+25} 540v-129m-9 16h48m-25 0q95 16 203 0"/>`)}</g>
+${rep(3,i=>`<g transform="translate(${155+i*156} 474)"><rect width="154" height="59" rx="7" fill="#132f40"/><rect width="154" height="51" y="3" rx="5" fill="#f4532e"/><path fill="#ffdda2" d="M1 9h152v28H1z"/>${rep(7,j=>`<rect fill="#183e4a" x="${6+j*21}" y="12" width="16" height="21" rx="2"/>`)}<path stroke="#ffba6a" d="M1 46h152"/></g>`)}
+<path fill="#092f3c" d="M0 410L74 439 141 529 228 566 342 695 436 778 598 745 721 581 800 560V840H0"/>
+${rep(86,i=>{let x=r()*800,y=500+Math.min(x,800-x)*.92+r()*110;return `<path fill="${['#19494d','#0b3844','#092d3c'][i%3]}" transform="translate(${x} ${y}) scale(${.3+r()})" d="M0 -93L-13 -44 -6 -47 -25 -17 -12 -21 -32 10H32L12 -21 25 -17 6 -47 13 -44Z"/>`})}
+<g fill="none" stroke="#153a47" stroke-width="3"><path d="M276 292q12 -2 20 7 9 -13 24 -14m27 -20q7 0 13 5 3 -8 13 -9m-139 54q8 0 11 4 6 -8 12 -7"/></g>
+<path filter="url(#grain)" opacity=".23" d="M0 0H800V840H0Z"/></svg>`}
+function desk(){return `<svg viewBox="0 0 320 240" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="wall" x2=".9" y2=".5"><stop stop-color="#9b9075"/><stop offset=".6" stop-color="#ede2c7"/><stop offset=".61" stop-color="#c6b797"/><stop offset="1" stop-color="#b7aa90"/></linearGradient></defs><path fill="url(#wall)" d="M0 0H320V240H0Z"/><path fill="#bc8551" d="M0 176L320 147V240H0"/><path fill="#674628" d="M45 208L243 168 320 193 181 215Z"/><g transform="translate(52 40) rotate(-5 95 78)"><rect width="209" height="155" rx="12" fill="#34352d"/><rect width="198" height="155" rx="12" fill="#191c18"/><rect x="10" y="10" width="178" height="132" rx="3" fill="#ebe8d7"/><text x="25" y="52" font-family="monospace" font-size="21">SAT / 09:41</text><path d="M24 64H173" stroke="black"/><text x="23" y="119" font-size="50" font-family="Georgia">21°</text><circle cx="141" cy="100" r="21" fill="#24251f"/><circle cx="150" cy="91" r="18" fill="#ebe8d7"/></g></svg>`}
+</script><body><script>const titles=['沿海慢车，去看一场落进海里的日落','把闲置的 Kindle 改成桌面天气站','把全世界的电台装进一张地图','你的 NAS 上，有哪些舍不得删的小工具？'],src=['海岸手记','V2EX','Show HN','V2EX'],topics=['在路上','动手做','宝藏网站','家庭实验室'],authors=['林屿','阿木同学','波段漫游','小周'],desc=['坐了四个小时的慢车，最喜欢的却是过桥这十几秒。海面、夕阳，还有一列橘红的小火车。','翻出抽屉里吃灰三年的 Kindle，花了一个周末，把它改成了不用一直插电的天气站。','转动地球，点亮一座城市，就能听到当地的声音。我在深夜的厨房听完了一整场里斯本的爵士节目。','我先来。一个自动把家人发来的照片按月份归档的小脚本，跑了三年，几乎没管过它。'],more=['下午五点，站台上只剩下我们两个人。站长指了指山坡上的小路，说沿着它走到尽头，能看到整座桥。','屏幕每隔半小时刷新一次。白天显示温度和降雨，到了晚上只显示时间和明天的天气。','我喜欢把地图拖到从没去过的地方。几句听不懂的广告、一声报时，比旅行攻略更容易让人记住那座城。','最常打开的反而是一个很简单的家庭留言板。爸妈用它更新阳台上那几盆番茄的长势。']
+const paths={home:'M3 10l9-7 9 7v10H15v-7H9v7H3Z',find:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M16 8l-3 6-5 2 3-6Z',save:'M5 4q0-1 2-1h10q2 0 2 1v17l-7-5-7 5Z',me:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0Z',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',back:'M15 4l-8 8 8 8',next:'M9 4l8 8-8 8',msg:'M21 11a9 8 0 1 0-15 6l-1 4 6-2a9 8 0 0 0 10-8Z',heart:'M12 21L4 13C-3 5 7 0 12 7 17 0 27 5 20 13Z',menu:'M3 8h18M3 16h13',spark:'M12 2Q12 12 22 12Q12 12 12 22Q12 12 2 12Q12 12 12 2Z'}
+const icon=(k,n=22)=>`<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="${paths[k]}"/></svg>`
+const art=[coast(),desk()],image=i=>i<2?`<div class="art">${art[i]}</div>`:'',keys=['B','C','E'],names=['即刻风 · 社区','杂志风 · 深读','原生 + 杂志 · 混合'],nav=['首页','发现','收藏','我的'],params=new URLSearchParams(location.search),sheet=params.has('sheet')
+let v=Math.max(0,keys.indexOf(params.get('variant'))),tab=0,id=-1,mode=0,offset=0,saved=new Set(),liked=new Set()
+const btn=(s,fn,c='')=>`<button class="${c}" onclick="event.stopPropagation();${fn}">${s}</button>`,save=i=>btn(icon('save',19),'toggle('+i+',saved)',"end "+(saved.has(i)?'saved':'')),open=i=>`<article onclick="read(${i})">`,head=(s,x='search')=>`<header>${s}${btn(icon(x),'go(1)')}</header>`
+function VariantB(ids){return head('<span class="brand">'+icon('spark',25)+'</span>拾趣')+'<div class="tabs">'+['推荐','最新','热议'].map((s,i)=>btn(s,'mode='+i+';render()',mode===i?'on':'')).join('')+'</div><section>'+ids.map(i=>open(i)+`<div class="row"><span class="avatar" style="background:${['#bee4f5','#fbd5a6','#b4e6c8','#fad4db'][i]}">${['⛵','🐱','📻','🐳'][i]}</span><div><b>${authors[i]}</b><small>${src[i]} · ${[2,1,4,3][i]} 小时前</small></div><span class="tag end"># ${topics[i]}</span></div><p>${desc[i]}</p>${image(i)}<div class="tools">${btn(icon('heart',19)+( [386,172,95,62][i]+Number(liked.has(i)) ),'toggle('+i+',liked)',liked.has(i)?'saved':'')}${btn(icon('msg',19)+[42,86,17,136][i],'read('+i+');document.getElementById(\'comments\').scrollIntoView()')}${save(i)}</div></article>`).join('')+'</section>'}
+function phone(k){return `<main class="${keys[k]}" data-caption="${keys[k]}　${names[k]}"><div class="status">9:41<svg width="73" height="16" viewBox="0 0 73 16"><path d="M0 14v-4h3v4zm5 0V7h3v7zm5 0V4h3v10zm5 0V1h3v13zM23 5Q32 -3 41 5L32 15Z"/><rect x="47" y="2" width="23" height="12" rx="3" stroke="#777" fill="none"/><rect x="49" y="4" width="19" height="8" rx="2"/></svg></div>${content(k)}<footer>${nav.map((x,i)=>btn(icon(['home','find','save','me'][i],21)+x,'go('+i+')',tab===i?'on':'')).join('')}</footer></main>`}
+const counts=[42,86,17,136],faces=['⛵','🐱','📻','🐳']
+const replies=[
+['下次想坐在靠窗的位置，看海面慢慢变成金色。','我也走过这条小路。暮色里，桥下的海水像墨蓝色的玻璃。'],
+['求分享刷新脚本，手上也有一台闲置的。','如果能加一行通勤时间就更好了。'],
+['昨晚听到了冰岛的天气预报！','有些小镇的电台会直播当地球赛，连场边的加油声都听得很清楚。'],
+['我投相册备份一票。家里人换过好几部手机，照片还都在一个地方。','一个给爸妈做的家庭食谱。每年过年把新学的菜添进去，现在已经有六十多道了。','局域网剪贴板，手机和电脑之间传一行字特别方便。']]
+function oldReader(){
+const i=id
+return `${btn(icon('back',21),'read(-1)','back')}<section>${image(i)||'<div class="nopic">拾趣</div>'}
+<div class="paper"><div class="kicker">${topics[i]} <span>/　${['TRAVEL','DIY','DISCOVERY','DISCUSSION'][i]}</span></div>
+<h2>${i===0?'沿海慢车，去看一场<br>落进海里的日落':titles[i]}</h2>
+<div class="by"><span class="avatar">${faces[i]}</span><b>${authors[i]}</b><small>·　${src[i]}</small><small class="end">${[2,1,4,3][i]} 小时前</small></div>
+<p>${desc[i]}</p><p>${more[i]}</p>
+${i===0?'<p>最后一节车厢拐进山里，桥上又空了。我们收起相机，沿着原路慢慢走回去。身后的海还亮着。</p>':''}
+<h3 id="comments">精选讨论　<small>${counts[i]}</small></h3>
+${replies[i].map((s,j)=>`<div class="reply"><b>${['松果','二两风','岛屿来信'][j]}</b>　<small>${[32,23,12][j]} 分钟前</small><p>${s}</p></div>`).join('')}</div></section>
+<footer>${btn(icon('heart',21)+([386,172,95,62][i]+Number(liked.has(i))),'toggle('+i+',liked)',liked.has(i)?'saved':'')}${btn(icon('msg',21)+counts[i],"document.getElementById('comments').scrollIntoView({behavior:'smooth'})")}${btn(icon('save',20)+(saved.has(i)?'已收藏':'收藏'),'toggle('+i+',saved)',saved.has(i)?'saved':'')}</footer>`
+}
+Object.assign(paths,{
+clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+radio:'M2 8h20v12H2zM2 8L20 2M5 12h5m-5 4h5m9-2a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+disk:'M3 3h18v18H3zM3 12h18M6 8h2m-2 9h2m5-9h5m-5 9h5',
+plane:'M2 11L22 2l-8 20-4-8-8-3M10 14L22 2',
+tool:'M21 5l-5 5-3-3 5-5Q9 1 10 11L2 19l3 3 8-8Q23 15 21 5Z',
+rss:'M4 4a16 16 0 0 1 16 16M4 10a10 10 0 0 1 10 10M7 19a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+folder:'M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2Z',
+tune:'M3 7h4m6 0h8M3 17h9m6 0h3M13 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+book:'M12 6Q6 3 2 5v14q6-2 10 1 4-3 10-1V5Q17 3 12 6v14',
+sort:'M6 3v18l-4-4m4 4 4-4M18 21V3l-4 4m4-4 4 4',
+shuffle:'M3 6h3c5 0 7 12 12 12h3l-3-3m3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3l-3-3m3 3-3 3'
+})
+const planet=`<svg viewBox="0 0 180 160"><g transform="rotate(20 100 100)"><circle cx="108" cy="110" r="72" fill="#347dbc"/><g fill="none" stroke="#9edcec"><ellipse cx="108" cy="110" rx="36" ry="72"/><path d="M36 110h144M46 75h124M46 145h124M108 38v144"/></g><path fill="#89d4a4" d="M49 70l18-14 20-7 7 13-7 9 4 7-18 13-6 12-13-1-12-16zm20 34 22 5 17 12-7 14-10 5-1 14-12 10-2-26-10-15zm44-25 17-12 10-15 22 12 13 20-16 4-9 13-14-7-12 5-15-6zm4 25 21-4 9 12 12 4-9 12-3 13-17 8-3-19-12-5z"/></g><path d="M4 107Q31 64 47 85C67 116 -8 89 81 43" stroke="#254e6f" stroke-width="2" stroke-dasharray="4 5" fill="none"/><path d="M49 31L132 9 86 63 80 44Z" fill="#fff"/><path fill="#ef6741" d="M80 44L132 9 91 47 86 63Z"/><g fill="#ffcb2e"><path d="M25 20l4 11 11 4-11 4-4 11-4-11-11-4 11-4zM151 19l2 8 8 2-8 2-2 8-2-8-8-2 8-2Z"/></g></svg>`
+const avatar=`<svg width="62" height="62" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="#ffcf26"/><path d="M9 34C9 0 55 0 55 34" fill="none" stroke="#25231f" stroke-width="4"/><g fill="#25231f"><rect x="5" y="28" width="10" height="19" rx="5"/><rect x="49" y="28" width="10" height="19" rx="5"/><ellipse cx="24" cy="32" rx="2.5" ry="4"/><ellipse cx="40" cy="32" rx="2.5" ry="4"/></g><path d="M25 41q7 9 14 0" fill="none" stroke="#24211f" stroke-width="3" stroke-linecap="round"/></svg>`
+let panel='',folder=0,reverse=false,rank=0,query='',seen=new Set([0,1]),prefs=new Set(['自动加载图片','显示原文链接'])
+saved=new Set([1,2,0,3])
+const colors=['#dbf1ff','#ffead9','#e5e2ff','#d9f4e8'],ink=['#287aab','#c76825','#6a58c3','#21826c'],glyph=['plane','tool','radio','disk']
+const thumb=i=>image(i)||`<div class="thumb" style="background:${colors[i]};color:${ink[i]}">${icon(glyph[i],33)}</div>`
+const jump=s=>{panel=s;query='';render()}
+const rows=(ids,hot=false)=>ids.map((i,j)=>open(i).replace('<article','<article class="item"')+(hot?'<i>0'+(j+1)+'</i>':thumb(i))+`<div><b> ${titles[i].replace('桌面天气站','<span class="unit">桌面天气站</span>')}</b><small>${src[i]} · ${hot?counts[i]+' 条讨论':topics[i]}</small></div>${hot?thumb(i):save(i)}</article>`).join('')
+const sub=s=>'<header class="sub">'+btn(icon('back'),"jump('')")+'<span>'+s+'</span></header>'
+function channels4(){document.querySelector(".grid").scrollIntoView()} function discover(){
+return head('发现').replace('go(1)',"jump('搜索')")+`<section class="hub"><div class="banner" onclick="channels4()">${planet}<h2>浏览频道</h2>从感兴趣的主题开始阅读${btn(icon('shuffle',17)+'浏览频道','channels4()')}</div>
+<div class="box"><h3>探索频道</h3><div class="grid">${topics.map((s,i)=>btn(`<span class="badge" style="background:${colors[i]};color:${ink[i]}">${icon(glyph[i],24)}</span>`+s,"jump('"+s+"')")).join('')}</div></div>
+<div class="box list"><h3 class="row">大家在聊${btn('换一批 '+icon('shuffle',15),'rank=1-rank;render()','end')}</h3>${rows(rank?[0,2,1]:[3,1,0],true)}</div></section>`
+}
+function library(){
+let ids=[...saved].filter(i=>!folder||(folder===1?[1,3]:[0,2]).includes(i))
+if(reverse)ids.reverse()
+return head('收藏').replace('go(1)',"jump('搜索收藏')")+`<section class="hub"><div class="shelves">${['工具与折腾','世界见闻'].map((s,j)=>btn(`<span class="row" style="color:${ink[j+1]}">${icon('folder',26)}<small class="end">${[...saved].filter(i=>i%2!==j).length} 篇</small></span>`+s,'folder=folder==='+ (j+1)+'?0:'+(j+1)+';render()',folder===j+1?'selected':'')).join('')}</div><div class="box list"><h3 class="row">${folder?['','工具与折腾','世界见闻'][folder]:'全部收藏'}<small>${ids.length+(folder?0:bookmarks.size)}</small>${btn((reverse?'最早收藏':'最近收藏')+icon('sort',16),'reverse=!reverse;render()','end')}</h3>${!folder?[...bookmarks].map(i=>to4(moreLinks[i])).join(""):""}${rows(ids)||bookmarks.size&&" "||'<p class="empty">还没有收藏，点帖子上的书签就能保存。</p>'}</div></section>`
+}
+const pref=(k,s,n='')=>btn(icon(k,21)+s+'<small class="end '+(s==='极空间 Z2S'?'online':'')+'">'+n+'</small>'+icon('next',15),"jump('"+s+"')",'row pref')
+function mine(){return '<header>我的'+btn(icon('tune'),"jump('阅读偏好')")+'</header><section class="hub"><div class="account"><div class="row">'+avatar+'<div><h2>拾趣读者</h2><small>今天也有新发现</small></div></div><div class="stats">'+['最近读过','我的收藏','喜欢'].map((s,i)=>btn('<b>'+[seen,{size:saved.size+bookmarks.size},liked][i].size+'</b>'+s,i===1?'go(2)':"jump('"+s+"')")).join('')+'</div></div><div class="box prefs">'+pref('clock','阅读历史')+pref('heart','我的喜欢')+pref('book','阅读偏好')+'</div><div class="box prefs">'+pref('disk','极空间 Z2S','已连接')+pref('rss','信息源','3 个')+pref('spark','AI 管理','模型与费用')+'</div><div class="box prefs">'+pref('tune','兴趣与屏蔽')+'</div><p class="muted">设计预览 · 设备状态与内容均为模拟数据</p></section>'}
+function filterRows(q){
+ query=q
+ document.querySelectorAll('.item').forEach(el=>el.hidden=!el.textContent.toLowerCase().includes(q.trim().toLowerCase()))
+ document.querySelector('.empty').hidden=!!document.querySelector('.item:not([hidden])')
+}
+function subview(){
+let search=panel.startsWith('搜索'),ids=search?(tab===2?[...saved]:[0,1,2,3]):panel.includes('喜欢')?[...liked]:['最近读过','阅读历史'].includes(panel)?[...seen]:topics.includes(panel)?[topics.indexOf(panel)]:null
+let opts={'阅读偏好':['自动加载图片','大号正文字体'],'兴趣与屏蔽':topics.map(t=>'隐藏「'+t+'」'),'信息源':['海岸手记','V2EX','Show HN'],'极空间 Z2S':['容器运行正常','上次更新 · 5 分钟前'],'AI 翻译与摘要':['未配置模型，当前展示原文']}[panel]
+return sub(panel)+'<section class="hub"><div class="box">'+(ids?(search?'<label class="finder">'+icon('search',18)+'<input type="search" placeholder="搜索标题、来源或频道" oninput="filterRows(this.value)"></label>':'')+rows(ids)+'<p class="empty" '+(ids.length?'hidden':'')+'>'+(search?'没有找到相关内容':'这里还没有内容')+'</p>':opts.map(s=>['阅读偏好','兴趣与屏蔽'].includes(panel)?btn(s+'<small class="end">'+(prefs.has(s)?'已开启':'关闭')+'</small>',"toggle('"+s+"',prefs)",'row pref'):'<div class="row pref">'+s+'</div>').join(''))+'</div>'+(opts?'<p class="muted">仅供界面预览，未连接真实服务。</p>':'')+'</section>'
+}
+const variants=['A','B','C'],labels=['封面杂志','速览目录','按时间选'],mins=[6,4,2,3],why=['沿着站长指的小路，找到拍下整座桥的角度。','利用墨水屏的低功耗，给旧设备一个新用途。','从一张地图出发，听见城市日常的声音。','三种家人真的会用到的家庭服务器小工具。']
+let layout=Math.max(0,variants.indexOf(params.get('variant'))),past=false,limit=0,split=false,lang=0,feedback={},revised=new Set()
+seen.clear();saved=new Set([1]);src[0]='Coast Notes';authors[0]='Lin Yu';mode=0
+const moreLinks=['电台地图开放城市搜索','试用手记：小城电台也能搜到了']
+const group=()=>split?'':btn('同一事件 · 3 个来源　查看不同观点 ›',"jump('事件聚合')",'event')
+const meta4=i=>src[i]+(i===0||i===2?' · 译':'')+' · '+mins[i]+' 分钟'+(seen.has(i)?' · 已读':'')
+function card4(i){return open(i).replace('<article','<article class="story4"')+`<div class="row"><small>${meta4(i)}</small><span class="tag end">${topics[i]}</span></div><h3>${titles[i]}</h3>${image(i)}<p>${i===3?'原帖':'✦ AI 摘要'} · ${i===3?desc[i]:why[i]}</p>${i===2&&mode!==2?group():''}<div class="tools">${btn(icon('heart',19)+(liked.has(i)?'喜欢了':'喜欢'),'toggle('+i+',liked)')}${btn(icon('msg',19)+counts[i],'discuss('+i+')')}${save(i)}</div></article>`}
+function discuss(i){read(i);document.getElementById('comments').scrollIntoView()}
+function compact4(ids,start=1){return '<div class="compact">'+ids.map((i,j)=>open(i)+`<i>0${start+j}</i><div><h3>${titles[i]}</h3><small>${meta4(i)}</small><p>${why[i]}</p>${i===2&&mode!==2?group():''}</div>${image(i)||save(i)}</article>`).join('')+'</div>'}
+function VariantA4(ids){let i=ids[0];return !image(i)?card4(i)+compact4(ids.slice(1),2):open(i).replace('<article','<article class="lead4"')+image(i)+`<div class="copy"><span class="ribbon">01</span><div>${meta4(i)}</div><h2>${titles[i]}</h2></div><div class="reason row"><div><b>入选理由</b>　${why[i]}</div>${save(i)}</div></article>`+compact4(ids.slice(1),2)}
+function VariantC4(ids){return '<div class="tray"><strong>现在想读多久？</strong><div class="row">'+[0,3,5].map(n=>btn(n?n+' 分钟内':'全部','limit='+n+';render()',limit===n?'active':'')).join('')+'</div></div>'+ids.filter(i=>!limit||mins[i]<=limit).sort((a,b)=>mins[a]-mins[b]).map(card4).join('')}
+function content(){
+ if(panel)return extra4()||subview()
+ if(tab)return [null,discover,library,mine][tab]()
+ let ids=(mode?[[0],[2,0,1,3],[1,0,3,2],[3,1,0,2]][mode]:past?[1,3]:[0,2,1,3]).filter(i=>!prefs.has('隐藏「'+topics[i]+'」'))
+ let top=head('<span class="brand">'+icon('spark',25)+'</span>拾趣').replace('go(1)',"jump('搜索')")+'<div class="tabs">'+['精选','推荐','最新','热议'].map((s,i)=>btn(s,'mode='+i+';past=false;render()',mode===i?'on':'')).join('')+'</div><section>'
+ let intro=`<div class="row edition"><div><strong>${past?'昨日':'今日'}精选 · ${ids.length} 篇</strong><small>12 月 ${past?25:26} 日　共 ${ids.reduce((s,i)=>s+mins[i],0)} 分钟　已读 ${ids.filter(i=>seen.has(i)).length}/${ids.length+(folder?0:bookmarks.size)}</small></div>${btn(past?'回到今天':'往期 '+icon('next',14),past?'past=false;render()':"jump('往期精选')",'end')}</div>`
+ return top+(!ids.length?'<div class="box">频道已全部隐藏</div>':mode?ids.map(i=>card4(i)+(i===2&&(split||mode===2)?related4():'')).join(''):intro+[VariantA4,compact4,VariantC4][layout](ids))+'</section>'
+}
+function related4(){return moreLinks.map((s,j)=>'<article onclick="jump(moreLinks['+j+'])"><small>'+['产品日志','城市周刊'][j]+'</small><h3>'+s+'</h3></article>').join('')}
+const english=[['After four hours on the slow train, my favorite part was the few seconds on the bridge. Just the sea, the sunset and a little orange train.','At five, only the two of us were left on the platform. The stationmaster pointed to a hillside path. From the end, he said, you could see the whole bridge.'],[],['Spin the globe and light up a city to tune in. Late one night in my kitchen I listened to a whole jazz show from Lisbon.','I drag the map to places I’ve never been. An unfamiliar ad or a time signal can make a city more memorable than a guidebook.'],[]]
+function reader(){let i=id,foreign=english[i].length,parts=[desc[i],more[i]],en=i===0?'Sunset from the coastal train':'A world of radio on one map',out=oldReader(),notes=[['慢车沿海行驶约四小时','过桥的十几秒是旅途亮点','站旁小路尽头能看见整座桥'],['旧 Kindle 改作天气站','每半小时更新','夜间只显示时间和次日天气'],['按城市收听当地电台','作者听完一场里斯本爵士节目','广告与报时也留下城市印象']][i]
+ let seg=foreign?'<div class="seg">'+['中文','原文','双语对照'].map((s,j)=>btn(s,'lang='+j+';stay()',lang===j?'active':'')).join('')+'</div>':''
+ let quick=notes?`<details class="quick" open><summary>✦ AI 速读</summary><ul>${notes.map(s=>'<li>'+s+'</li>').join('')}</ul><small>基于全文 · 示例结果已缓存 ${revised.has(i)?'· 已重新生成':''}</small></details>`:''
+ let copy=parts.map((s,j)=>(foreign&&lang?'<p class="original">'+english[i][j]+'</p>':'')+(!foreign||lang!==1?'<p>'+s+'</p>':'')).join('')
+ let info=`<details class="quick"><summary>${['旅行手记','实用工具','独特视角','经验分享'][i]} · 为什么推荐</summary>${why[i]}<br>示例评分 86 / 100<br>信息价值 22 · 深度 16 · 可信度 17<br>新颖度 13 · 实用性 9 · 表达 9</details><details><summary>${feedback[i]||'反馈与纠错'}</summary>${['翻译不准确','摘要遗漏','评分不合理','讨论总结有偏差'].map(s=>btn(s,"feedback[id]='已记录 · "+s+"';stay()",'action')).join('')}${btn('重新生成（模拟）',"if(current()){revised.add(id);feedback[id]='已重新生成（模拟）'}else feedback[id]='暂停生成 · 保留原文';stay()",'action')}</details>`
+ let discussion=['读者聊起过桥时的光线与拍摄位置。','有人想看脚本，也有人建议加入通勤时间。','听众分享了天气预报和小镇球赛直播。','照片备份、家庭食谱和剪贴板各有支持者。'][i]
+ out=out.slice(0,out.indexOf('<p>'))+seg+quick+copy+info+out.slice(out.indexOf('<h3 id="comments"'))
+ if(foreign&&lang)out=out.replace(/<h2>.*?<\/h2>/,'<h2>'+en+'</h2>')
+ return out.replace('</h3>','</h3><div class="quick">✦ 讨论速览 · 采样 '+replies[i].length+' 条<br>'+discussion+'</div>').replace(replies[i][0]+'</p>',replies[i][0]+'</p>'+(foreign?'<details><summary>查看评论原文</summary>'+(i?'I heard the weather forecast from Iceland last night!':'Next time I want a window seat to watch the sea turn gold.')+'</details>':''))
+}
+function stay(){render(document.querySelector('section').scrollTop)}
+
+const platforms=['火山引擎','智谱 GLM','商汤日日新','OpenAI 兼容'],pool=[['豆包轻量','豆包通用','ep-demo'],['GLM 示例'],['商汤示例'],[]].map(list=>list.map(name=>({name,key:1}))),keyCount=[1,1,1,0],disabled=new Set(),log4=[],bookmarks=new Set(),jobs=['标题翻译','全文翻译','摘要','评分','事件判断','每日精选'],chosen={},links=['地图增加按城市名称检索的入口，可以直接定位当地电台。','小城搜索更方便了，不过同名城市还需要结合地区判断。']
+let platform=0,allOn=true,budget=10,model=0,url4='',down=false
+const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const available=(p,m)=>allOn&&!down&&!disabled.has(p+'-'+m.key)&&!m.off&&!m.empty
+const current=()=>pool.flatMap((ms,p)=>ms.filter(m=>available(p,m)).map(m=>platforms[p]+' · '+m.name))[0]
+const line4=(s,f,t='')=>btn(s+'<small class="end">'+t+'</small>'+icon('next',14),f),to4=(s,t='')=>line4(s,"jump('"+s+"')",t),box4=s=>'<div class="box">'+s+'</div>',dot4=x=>'<i class="dot '+(x?'':'off')+'"></i>'
+function simulate(n){let before=current();if(n===0)pool[0].filter(a=>a.name==='豆包轻量').forEach(a=>a.empty=true);if(n===1)disabled.add('0-1');if(n===2)down=true;if(n===3){disabled.delete('0-1');down=false;pool[0].forEach(a=>a.empty=false)}log4.unshift([ '轻量额度用尽','方舟 Key 1 失效','免费资源用尽','恢复示例资源'][n]+'<br>'+(before||'暂停')+' → '+(current()||'暂停，等待确认付费'));render()}
+function extra4(){let s='',back4='',ms=pool[platform],m=ms[model],p=platform,provider=platforms[p],j=moreLinks.indexOf(panel)
+ if(panel==='往期精选')s=box4(line4('12 月 25 日 · 周五',"past=true;jump('')",'2 篇'))
+ else if(panel==='事件聚合')s='<h2>电台地图新增城市搜索</h2><p>同一次更新，三种视角</p>'+box4(line4('使用体验 · '+titles[2],'read(2)')+moreLinks.map((x,j)=>to4(x,['公告','评测'][j])).join(''))+btn(split?'重新聚合':'拆开这组报道',"split=!split;jump('')",'primary')+'<small>拆开后在推荐和最新中查看，已收藏的报道会保留。</small>'
+ else if(j>=0){back4=tab===2||split||mode===2?'':'事件聚合';s='<h2>'+panel+'</h2><p>'+links[j]+'</p>'+btn(bookmarks.has(j)?'已收藏 · 取消':'收藏这篇报道','toggle('+j+',bookmarks)','primary')}
+ else if(panel==='AI 管理')s=`<div class="tray"><small>本月费用 · 自动付费关闭</small><br><strong>¥ 0.00 / ¥ ${budget}</strong><br>下一次自动调用<br><b>${current()||'已暂停 · 保留原文'}</b></div>${box4(line4('AI 功能','allOn=!allOn;render()',allOn?'已开启':'关闭')+to4('模拟故障','试试自动切换'))}<h3>模型平台</h3>${box4(platforms.map((x,i)=>line4(dot4(pool[i].some(a=>available(i,a)))+x,'platform='+i+";jump('"+x+"')",keyCount[i]?keyCount[i]+' Key · '+pool[i].length+' 模型':'配置')).join(''))}${box4(['功能与模型','预算与用量','切换记录'].map(x=>to4(x)).join(''))}`
+ else if(panel==='模拟故障'){back4='AI 管理';s='<div class="tray">下一次自动调用<br><strong>'+(current()||'暂停 · 保留原文')+'</strong></div>'+box4(['豆包轻量额度耗尽','火山引擎 Key 1 失效','所有免费额度耗尽','恢复示例资源'].map((x,i)=>line4(x,'simulate('+i+')')).join(''))+'<h3>最近一次切换</h3><div class="note">'+(log4[0]||'依次点选上面的场景')+'</div><small>示例假定模型额度独立。免费资源用尽时停止调用，付费需另行确认。</small>'+to4('切换记录')}
+ else if(panel==='切换记录'){back4='AI 管理';s=log4.map(x=>'<div class="note">'+x+'</div>').join('')||'还没有切换记录'}
+ else if(panel===provider){back4='AI 管理';s=(p===3?'<label>Base URL（仅示例）<input value="'+url4+'" placeholder="https://example.com/v1" onchange="url4=esc(this.value)"></label>':'')+box4(Array.from({length:keyCount[p]},(_,i)=>line4('Key '+(i+1)+' · •••• DEMO',"toggle('"+p+'-'+(i+1)+"',disabled)",disabled.has(p+'-'+(i+1))?'恢复':'停用')).join('')+line4('＋ 添加模拟 Key','keyCount[platform]++;render()'))+'<h3>模型与接入点</h3>'+box4(ms.map((a,i)=>line4(dot4(available(p,a))+a.name,'model='+i+";jump('模型设置')",'Key '+a.key+' · '+(a.empty?'额度耗尽':available(p,a)?'可用':'暂停'))).join('')+(keyCount[p]?to4('添加模型 ID'):'请先添加模拟 Key'))+to4('模拟故障')}
+ else if(panel==='添加模型 ID'||panel==='模型设置'){back4=provider;let add=panel==='添加模型 ID';s='<label>Model ID 或 Endpoint ID<input id="mid" placeholder="ep-demo-02" value="'+(add?'':m.name)+'"></label>使用密钥<select id="kid">'+Array.from({length:keyCount[p]},(_,i)=>'<option '+(!add&&m.key===i+1?'selected':'')+' value="'+(i+1)+'">Key '+(i+1)+'</option>').join('')+'</select>'+btn('保存模型','saveModel('+add+')','primary')+(add?'':box4(line4(m.off?'启用':'停用','pool[platform][model].off=!pool[platform][model].off;render()')+line4('设为平台首选','pool[platform].unshift(pool[platform].splice(model,1)[0]);jump(platforms[platform])')+line4('移除模型','pool[platform].splice(model,1);jump(platforms[platform])')))}
+ else if(panel==='预算与用量'){back4='AI 管理';s='每月预算（元）<input type="number" min="0" value="'+budget+'" onchange="budget=Math.max(0,+this.value);render()">'+box4('<p>当前费用　¥0.00</p><p>提醒阈值　¥'+(budget*.8).toFixed(2)+'</p><p>自动付费　关闭</p>')+'免费额度耗尽后暂停，等待确认。'}
+ else if(panel==='功能与模型'){back4='AI 管理';s=jobs.map((x,i)=>x+'<select onchange="chosen['+i+']=this.selectedIndex">'+['自动选择',...pool.flatMap((a,p)=>a.map(m=>platforms[p]+' · '+m.name)),'关闭'].map((name,k)=>'<option '+(chosen[i]===k?'selected':'')+'>'+name+'</option>').join('')+'</select>').join('')}
+ else return ''
+ return '<header class="sub">'+btn(icon('back'),"jump('"+back4+"')")+'<span>'+panel+'</span></header><section class="panel4">'+s+'<p><small>设计预览 · 模拟数据，刷新即重置</small></p></section>'}
+function saveModel(add){let name=esc(document.getElementById('mid').value.trim()),key=+document.getElementById('kid').value;if(!name)return;let ms=pool[platform];if(add)ms.push({name,key});else Object.assign(ms[model],{name,key});jump(platforms[platform])}
+function cycle4(d){layout=(layout+d+3)%3;tab=mode=0;id=-1;panel='';let u=new URL(location);u.searchParams.set('variant',variants[layout]);u.hash='';try{history.replaceState(null,'',u)}catch{}render()}
+function bar4(){return '<div class="switch">'+btn(icon('back',18),'cycle4(-1)')+'<b>'+variants[layout]+' · '+labels[layout]+'</b>'+btn(icon('next',18),'cycle4(1)')+btn('模拟切换',"id=-1;tab=3;jump('模拟故障')",'demo')+'</div>'}
+
+function screen(){
+ let base=phone(0).replace('B　即刻风 · 社区',['首页','发现','收藏','个人中心'][tab])
+ return id<0?base:base.slice(0,base.indexOf('<header')).replace('class="B"','class="reader"')+reader()+'</main>'
+}
+function render(y=0){
+ document.body.className=(sheet?'sheet ':'')+(prefs.has('大号正文字体')?'large ':'')+(!prefs.has('自动加载图片')?'noart':'')
+ document.body.innerHTML=params.has('tour')?['双语阅读','AI 管理','一个 Key · 多模型'].map((title,i)=>{id=i?-1:0;lang=2;tab=i?3:0;panel=['','AI 管理','火山引擎'][i];return screen().replace(/data-caption="[^"]*"/,'data-caption="'+title+'"')}).join(''):sheet?[0,1,2].map(i=>{layout=i;return screen().replace('data-caption="首页"','data-caption="'+variants[i]+' · '+labels[i]+'"')}).join(''):screen()+bar4()
+ let input=document.querySelector('input')
+ if(input&&panel.startsWith("搜索")){input.value=query;filterRows(query);input.focus()}
+ document.querySelector('section').scrollTop=params.has('tour')?290:y
+}
+function toggle(i,set){
+ const top=document.querySelector('section').scrollTop
+ if(set.has(i))set.delete(i)
+ else if(set===saved)saved=new Set([i,...saved])
+ else set.add(i)
+ render(top)
+}
+let positions=[0,0,0,0]
+function go(t){if(!panel)positions[tab]=document.querySelector('section').scrollTop;panel=query='';tab=t;id=-1;render(positions[t])}
+function read(i){
+ if(i<0&&history.state?.post!=null){history.back();return}
+ if(i>=0){lang=0;offset=document.querySelector('section').scrollTop;seen=new Set([i,...seen]);history.pushState({post:i},'','#post-'+i)}
+ id=i;render(i<0?offset:0)
+}
+onpopstate=()=>{id=history.state?.post??-1;render(id<0?offset:0)}
+onkeydown=e=>{if(!e.target.matches('input,select,textarea,[contenteditable]')&&['ArrowLeft','ArrowRight'].includes(e.key))cycle4(e.key==='ArrowLeft'?-1:1);if(e.key==='Escape'){if(id>=0)read(-1);else if(panel)jump('')}}
+id=history.state?.post??-1
+render()
+</script></body></html>
