@@ -1,0 +1,7 @@
+V24_PRE_BACKUP: {"posts": 15, "sources": 1, "entries": 15, "saves": 2, "folders": 1, "read_history": 1, "likes": 1, "hidden_topics": 0, "sessions": 0}
+V24_PASS: rollback=ok double_start_once=ok default_ai_off=ok legacy_client=ok
+V25_PASS: providers=4 keys=2 models_and_ep=3 binding_isolation=ok validation=ok
+V28_PASS: preflight_zero_outbound=ok minimal_payload=ok free_probe=ok timeout_fallback=ok
+V27_PASS: race_1_win=ok idempotent_settle=ok alert_once=ok rollover=ok reconcile=ok
+V26_PASS: zero_plaintext=ok key_separate=ok missing_key_readable=ok both_recoveries=ok revoked_401=ok
+M6 DRILL PASS (V24–V28)

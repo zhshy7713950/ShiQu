@@ -1,0 +1,49 @@
+test_login_expiry_and_revocation (server.test_api.Authentication.test_login_expiry_and_revocation) ... ok
+test_private_without_credentials (server.test_api.Authentication.test_private_without_credentials) ... ok
+test_reset_invalidates_existing_sessions (server.test_api.Authentication.test_reset_invalidates_existing_sessions) ... ok
+test_atom_feed_and_redirect_to_private_ip_blocked (server.test_api.BodyExtractionTests.test_atom_feed_and_redirect_to_private_ip_blocked) ... ok
+test_full_summary_unauthorized_failed_and_noise_filtering (server.test_api.BodyExtractionTests.test_full_summary_unauthorized_failed_and_noise_filtering) ... ok
+test_catalog_import_idempotent_rejects_private_and_keeps_paused_state (server.test_api.CatalogAndProtocolTests.test_catalog_import_idempotent_rejects_private_and_keeps_paused_state) ... ok
+test_rss1_rdf_v2ex_and_lobsters_json_parsing (server.test_api.CatalogAndProtocolTests.test_rss1_rdf_v2ex_and_lobsters_json_parsing) ... ok
+test_channels_hide_restore_and_all_hidden_flag (server.test_api.ChannelsAndMaskingTests.test_channels_hide_restore_and_all_hidden_flag) ... ok
+test_cross_source_dedup_keeps_discussions_and_distinct_params (server.test_api.DeduplicationTests.test_cross_source_dedup_keeps_discussions_and_distinct_params) ... ok
+test_healthz_is_public_and_minimal (server.test_api.Deployment.test_healthz_is_public_and_minimal) ... ok
+test_migrate_is_idempotent_on_m1_schema (server.test_api.Deployment.test_migrate_is_idempotent_on_m1_schema) ... ok
+test_net_rejects_non_public_and_bad_redirects (server.test_api.Deployment.test_net_rejects_non_public_and_bad_redirects) ... ok
+test_restart_preserves_account_session_and_posts (server.test_api.Deployment.test_restart_preserves_account_session_and_posts) ... ok
+test_hn_json_distinguishes_link_text_zero_unknown_and_dedup (server.test_api.ForumDiscussionTests.test_hn_json_distinguishes_link_text_zero_unknown_and_dedup) ... ok
+test_auth_required_for_m3_personal_routes (server.test_api.HistoryAndLikesTests.test_auth_required_for_m3_personal_routes) ... ok
+test_read_history_and_likes_idempotent_across_sessions (server.test_api.HistoryAndLikesTests.test_read_history_and_likes_idempotent_across_sessions) ... ok
+test_consistent_backup_restore_to_isolated_dir_and_reject_corrupt_or_existing (server.test_api.MaintenanceAndRestoreTests.test_consistent_backup_restore_to_isolated_dir_and_reject_corrupt_or_existing) ... ok
+test_resolve_public_ip_doh_fallback (server.test_api.MaintenanceAndRestoreTests.test_resolve_public_ip_doh_fallback) ... ok
+test_retention_cleanup_prunes_old_ordinary_posts_preserves_saves_and_caps_media (server.test_api.MaintenanceAndRestoreTests.test_retention_cleanup_prunes_old_ordinary_posts_preserves_saves_and_caps_media) ... ok
+test_source_icon_discovery_cache_and_hydration (server.test_api.MaintenanceAndRestoreTests.test_source_icon_discovery_cache_and_hydration) ... ok
+test_recommend_latest_hot_paging_and_discover_consistency (server.test_api.RankingTests.test_recommend_latest_hot_paging_and_discover_consistency) ... ok
+test_discussion_has_no_image (server.test_api.Reading.test_discussion_has_no_image) ... ok
+test_insert_and_retry_do_not_change_snapshot (server.test_api.Reading.test_insert_and_retry_do_not_change_snapshot) ... ok
+test_no_demo_content_in_clean_library (server.test_api.Reading.test_no_demo_content_in_clean_library) ... ok
+test_page_order_across_tied_times (server.test_api.Reading.test_page_order_across_tied_times) ... ok
+test_read_first_story (server.test_api.Reading.test_read_first_story) ... ok
+test_saves_persist_across_restart_and_folders_organize (server.test_api.SavesAndFoldersTests.test_saves_persist_across_restart_and_folders_organize) ... ok
+test_scheduled_tick_runs_once_per_window_and_recovers_after_faults (server.test_api.SchedulerTests.test_scheduled_tick_runs_once_per_window_and_recovers_after_faults) ... ok
+test_search_all_and_saved_scopes (server.test_api.SearchTests.test_search_all_and_saved_scopes) ... ok
+test_source_crud_pause_resume_and_delete_preserves_posts (server.test_api.SourceManagementTests.test_source_crud_pause_resume_and_delete_preserves_posts) ... ok
+test_non_public_destination_rejected (server.test_api.Subscription.test_non_public_destination_rejected) ... ok
+test_refresh (server.test_api.Subscription.test_refresh) ... ok
+test_refresh_repopulates_evicted_feed_despite_unchanged_etag (server.test_api.Subscription.test_refresh_repopulates_evicted_feed_despite_unchanged_etag) ... ok
+test_timeout_keeps_library (server.test_api.Subscription.test_timeout_keeps_library) ... ok
+test_changed_release (checks.test_m5.ObservationTests.test_changed_release) ... ok
+test_counts_only_window (checks.test_m5.ObservationTests.test_counts_only_window) ... ok
+test_gap (checks.test_m5.ObservationTests.test_gap) ... ok
+test_idempotent_double_start_defaults_off_and_preserves_phase1_client (server.test_m6.TestCard24Migration.test_idempotent_double_start_defaults_off_and_preserves_phase1_client) ... ok
+test_mid_migration_failure_rolls_back_and_retries_cleanly (server.test_m6.TestCard24Migration.test_mid_migration_failure_rolls_back_and_retries_cleanly) ... ok
+test_four_providers_multi_keys_models_endpoints_bindings_and_validation (server.test_m6.TestCard25Profiles.test_four_providers_multi_keys_models_endpoints_bindings_and_validation) ... ok
+test_encryption_desensitization_missing_key_recovery_and_revoked_device (server.test_m6.TestCard26Secrets.test_encryption_desensitization_missing_key_recovery_and_revoked_device) ... ok
+test_concurrency_alert_rollover_unknown_grant_timeout_and_reconcile (server.test_m6.TestCard27Ledger.test_concurrency_alert_rollover_unknown_grant_timeout_and_reconcile) ... ok
+test_controlled_title_translation_privacy_timeout_fallback_and_free_probe (server.test_m6.TestCard28FirstRun.test_controlled_title_translation_privacy_timeout_fallback_and_free_probe) ... ok
+
+----------------------------------------------------------------------
+Ran 43 tests in 28.318s
+
+OK
+Snapshot IDs [25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]

@@ -8,13 +8,13 @@ from time import time
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 
-from . import library, maintenance, source
+from . import ai, library, maintenance, source
 from .auth import protected_routes
 from .net import FetchError
 from .storage import database, migrate
 
 ROOT = Path(__file__).parent
-VERSION = "0.5.0"
+VERSION = "1.0.1"
 ALLOWED_IMAGE_TYPES = {
     "image/png",
     "image/jpeg",
@@ -33,9 +33,12 @@ def create_app(
     background=False,
     poll_interval=15.0,
     media_max_bytes: int | None = None,
+    ai_transport=None,
+    secret_key=None,
+    secret_key_path=None,
 ):
     Path(directory).mkdir(mode=0o700, parents=True, exist_ok=True)
-    migrate(directory)
+    migrate(directory, now=now)
     with database(directory) as db:
         if demo:
             from .samples import seed
@@ -139,10 +142,21 @@ def create_app(
                 raise HTTPException(404, "找不到文章")
             item = library.hydrate_posts(db, [row], include_blocks=True)[0]
         item["discussions"] = source.discussions_for_post(directory, post_id)
+        ai_title = ai.latest_title_result(directory, post_id)
+        if ai_title is not None:
+            item["ai_title"] = ai_title
         return item
 
     library.register(routes, directory, now)
     scheduler = source.register(routes, directory, fetch, now)
+    ai.register(
+        routes,
+        directory,
+        now=now,
+        ai_transport=ai_transport,
+        secret_key=secret_key,
+        secret_key_path=secret_key_path,
+    )
     app.state.scheduler = scheduler
 
     icon_lock = threading.Lock()

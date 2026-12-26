@@ -244,7 +244,7 @@ def _collect_counts(conn: sqlite3.Connection) -> dict[str, int]:
     }
 
 
-def backup_library(source_dir, output_path, now=time, version: str = "0.5.0") -> dict:
+def backup_library(source_dir, output_path, now=time, version: str = "1.0.1") -> dict:
     src_db = Path(source_dir) / "reader.sqlite"
     if not src_db.is_file():
         raise ValueError(f"找不到源数据库：{src_db}")

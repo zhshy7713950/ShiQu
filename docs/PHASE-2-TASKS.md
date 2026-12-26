@@ -2,7 +2,7 @@
 
 [二期规格](PHASE-2.md) · [集中验收](PHASE-2-ACCEPTANCE.md) · [一期 M5](M5.md) · [A 版原型](../prototype/Shiqu-v4.html)
 
-**开发自测 0/30，集中验收 0/6。当前等待一期 M5 集中验收。** 任务从 24 号接续一期。全部为二期必交项，批次和直接依赖决定顺序。
+**开发自测 5/30，集中验收 0/6。当前停在 M6 集中验收（分支 `v1.0.1`）。** 任务从 24 号接续一期。全部为二期必交项，批次和直接依赖决定顺序。
 
 | 批次 | 用户集中查看 | 卡号 | 初估 | 结论 |
 | --- | --- | --- | ---: | --- |
@@ -42,11 +42,11 @@
 
 | 状态 | 开发卡 | 直接依赖 | 估算 | 验收 |
 | --- | --- | --- | ---: | --- |
-| 待开发 | [24 从一期副本升级并继续阅读](../.scratch/phase-2/issues/24-migration.md) | 23 | 1 人日 | [V24](PHASE-2-ACCEPTANCE.md#v24) |
-| 待开发 | [25 管理平台、Key 与多个模型 ID](../.scratch/phase-2/issues/25-profiles.md) | 24 | 1 人日 | [V25](PHASE-2-ACCEPTANCE.md#v25) |
-| 待开发 | [26 安全录入与恢复平台密钥](../.scratch/phase-2/issues/26-secrets.md) | 25 | 1 人日 | [V26](PHASE-2-ACCEPTANCE.md#v26) |
-| 待开发 | [27 预留预算并核对调用账单](../.scratch/phase-2/issues/27-ledger.md) | 24 | 1.5 人日 | [V27](PHASE-2-ACCEPTANCE.md#v27) |
-| 待开发 | [28 受控完成一次标题翻译](../.scratch/phase-2/issues/28-first-run.md) | 26、27 | 1 人日 | [V28](PHASE-2-ACCEPTANCE.md#v28) |
+| 自测通过 | [24 从一期副本升级并继续阅读](../.scratch/phase-2/issues/24-migration.md) | 23 | 1 人日 | [V24](PHASE-2-ACCEPTANCE.md#v24) |
+| 自测通过 | [25 管理平台、Key 与多个模型 ID](../.scratch/phase-2/issues/25-profiles.md) | 24 | 1 人日 | [V25](PHASE-2-ACCEPTANCE.md#v25) |
+| 自测通过 | [26 安全录入与恢复平台密钥](../.scratch/phase-2/issues/26-secrets.md) | 25 | 1 人日 | [V26](PHASE-2-ACCEPTANCE.md#v26) |
+| 自测通过 | [27 预留预算并核对调用账单](../.scratch/phase-2/issues/27-ledger.md) | 24 | 1.5 人日 | [V27](PHASE-2-ACCEPTANCE.md#v27) |
+| 自测通过 | [28 受控完成一次标题翻译](../.scratch/phase-2/issues/28-first-run.md) | 26、27 | 1 人日 | [V28](PHASE-2-ACCEPTANCE.md#v28) |
 
 <a id="m7"></a>
 

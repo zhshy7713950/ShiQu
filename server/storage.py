@@ -1,6 +1,7 @@
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
+from time import time
 
 DEFAULT_NASA_URL = "https://www.nasa.gov/news-release/feed/"
 
@@ -26,7 +27,7 @@ def _ensure_column(db, table, column, definition):
         db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
 
-def migrate(directory):
+def migrate(directory, *, now=time, _on_m6_step=None):
     with database(directory) as db:
         db.execute(
             "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
@@ -126,3 +127,187 @@ def migrate(directory):
             db.execute(
                 "INSERT INTO meta(key, value) VALUES('default_source_seeded', '1')"
             )
+
+    _migrate_m6(directory, now=now, _on_m6_step=_on_m6_step)
+
+
+def _migrate_m6(directory, *, now=time, _on_m6_step=None):
+    db_path = Path(directory) / "reader.sqlite"
+    # isolation_level=None lets BEGIN IMMEDIATE / COMMIT / ROLLBACK wrap SQLite DDL atomically.
+    conn = sqlite3.connect(db_path, timeout=10.0, isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA busy_timeout=5000")
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)"
+        )
+        if conn.execute(
+            "SELECT 1 FROM schema_migrations WHERE version='m6_v1'"
+        ).fetchone():
+            return
+
+        ts = int(now())
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            source_cols = {
+                row["name"] for row in conn.execute("PRAGMA table_info(sources)")
+            }
+            if "allow_ai" not in source_cols:
+                conn.execute(
+                    "ALTER TABLE sources ADD COLUMN allow_ai INTEGER NOT NULL DEFAULT 1"
+                )
+
+            conn.execute("""CREATE TABLE IF NOT EXISTS ai_settings (
+                id INTEGER PRIMARY KEY CHECK(id=1),
+                enabled INTEGER NOT NULL DEFAULT 0,
+                paid_enabled INTEGER NOT NULL DEFAULT 0,
+                monthly_budget_micro_yuan INTEGER NOT NULL DEFAULT 10000000,
+                daily_request_limit INTEGER,
+                daily_token_limit INTEGER,
+                alert_threshold_pct INTEGER NOT NULL DEFAULT 80,
+                updated_at INTEGER NOT NULL DEFAULT 0
+            )""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS ai_providers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                kind TEXT NOT NULL,
+                base_url TEXT NOT NULL,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                priority INTEGER NOT NULL DEFAULT 100,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS ai_keys (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                provider_id INTEGER NOT NULL REFERENCES ai_providers(id) ON DELETE CASCADE,
+                name TEXT NOT NULL,
+                secret_ciphertext BLOB,
+                secret_nonce BLOB,
+                secret_tag BLOB,
+                secret_key_id TEXT NOT NULL DEFAULT '',
+                secret_fingerprint TEXT NOT NULL DEFAULT '',
+                key_version INTEGER NOT NULL DEFAULT 1,
+                quota_group TEXT NOT NULL DEFAULT '',
+                enabled INTEGER NOT NULL DEFAULT 1,
+                priority INTEGER NOT NULL DEFAULT 100,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                UNIQUE(provider_id, name)
+            )""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS ai_models (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                provider_id INTEGER NOT NULL REFERENCES ai_providers(id) ON DELETE CASCADE,
+                model_id TEXT NOT NULL,
+                display_name TEXT NOT NULL DEFAULT '',
+                is_endpoint INTEGER NOT NULL DEFAULT 0,
+                capabilities TEXT NOT NULL DEFAULT '["title_translate"]',
+                pricing_tier TEXT NOT NULL DEFAULT 'unknown',
+                input_price_micro_per_1k INTEGER,
+                output_price_micro_per_1k INTEGER,
+                reasoning_price_micro_per_1k INTEGER,
+                max_context_tokens INTEGER NOT NULL DEFAULT 8192,
+                max_output_tokens INTEGER NOT NULL DEFAULT 1024,
+                thinking_supported INTEGER NOT NULL DEFAULT 0,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                priority INTEGER NOT NULL DEFAULT 100,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                UNIQUE(provider_id, model_id)
+            )""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS ai_key_models (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                key_id INTEGER NOT NULL REFERENCES ai_keys(id) ON DELETE CASCADE,
+                model_id INTEGER NOT NULL REFERENCES ai_models(id) ON DELETE CASCADE,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                priority INTEGER NOT NULL DEFAULT 100,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                UNIQUE(key_id, model_id)
+            )""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS ai_ledger (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                request_id TEXT NOT NULL UNIQUE,
+                post_id INTEGER REFERENCES posts(id) ON DELETE SET NULL,
+                task_type TEXT NOT NULL,
+                provider_id INTEGER,
+                key_id INTEGER,
+                model_row_id INTEGER,
+                model_id TEXT NOT NULL DEFAULT '',
+                binding_id INTEGER,
+                pricing_tier TEXT NOT NULL,
+                is_billable INTEGER NOT NULL,
+                status TEXT NOT NULL,
+                day_key TEXT NOT NULL,
+                month_key TEXT NOT NULL,
+                reserved_micro_yuan INTEGER NOT NULL DEFAULT 0,
+                actual_micro_yuan INTEGER,
+                reserved_tokens INTEGER NOT NULL DEFAULT 0,
+                input_tokens INTEGER NOT NULL DEFAULT 0,
+                output_tokens INTEGER NOT NULL DEFAULT 0,
+                reasoning_tokens INTEGER NOT NULL DEFAULT 0,
+                settlement_id TEXT,
+                error_code TEXT NOT NULL DEFAULT '',
+                note TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS ai_alerts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                month_key TEXT NOT NULL,
+                alert_type TEXT NOT NULL,
+                message TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                acknowledged_at INTEGER,
+                UNIQUE(month_key, alert_type)
+            )""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS ai_results (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+                task_type TEXT NOT NULL,
+                target_lang TEXT NOT NULL DEFAULT 'zh-Hans',
+                content_hash TEXT NOT NULL,
+                source_text TEXT NOT NULL,
+                result_text TEXT NOT NULL,
+                provider_name TEXT NOT NULL DEFAULT '',
+                model_id TEXT NOT NULL DEFAULT '',
+                ledger_id INTEGER REFERENCES ai_ledger(id) ON DELETE SET NULL,
+                created_at INTEGER NOT NULL
+            )""")
+            conn.execute("""CREATE TABLE IF NOT EXISTS ai_jobs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                post_id INTEGER REFERENCES posts(id) ON DELETE CASCADE,
+                task_type TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'queued',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )""")
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_ai_ledger_day ON ai_ledger(day_key, status)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_ai_ledger_month ON ai_ledger(month_key, status)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_ai_results_post ON ai_results(post_id, task_type, target_lang, created_at DESC)"
+            )
+            conn.execute(
+                """INSERT OR IGNORE INTO ai_settings(
+                    id, enabled, paid_enabled, monthly_budget_micro_yuan,
+                    daily_request_limit, daily_token_limit, alert_threshold_pct, updated_at
+                ) VALUES(1, 0, 0, 10000000, NULL, NULL, 80, ?)""",
+                (ts,),
+            )
+            if _on_m6_step is not None:
+                _on_m6_step(conn)
+            conn.execute(
+                "INSERT INTO schema_migrations(version, applied_at) VALUES('m6_v1', ?)",
+                (ts,),
+            )
+            conn.execute("COMMIT")
+        except BaseException:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
+    finally:
+        conn.close()

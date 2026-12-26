@@ -247,7 +247,7 @@ class Deployment(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             data = response.json()
             self.assertEqual(data["ok"], True)
-            self.assertEqual(data["version"], "0.5.0")
+            self.assertEqual(data["version"], "1.0.1")
             self.assertTrue(data["arch"])
             self.assertNotIn("account", data)
 
@@ -431,6 +431,39 @@ class SchedulerTests(unittest.TestCase):
 
 
 class BodyExtractionTests(unittest.TestCase):
+    def test_inline_emoji_folded_and_tiny_icons_dropped(self):
+        import json
+        from server.extract import extract_blocks
+        from server.source import _rewrite_blocks_for_post
+
+        html = (
+            '<p><img src="https://cdn.example.org/hero.jpg" width="739" height="415" alt="hero"/></p>'
+            '<p><img src="https://s.w.org/images/core/emoji/17.0.2/72x72/1f6d2.png" alt="🛒" class="wp-smiley" style="height: 1em;"/>京东公布 2026 年年终奖</p>'
+            '<p><img src="https://track.example.org/p.gif" width="1" height="1" alt=""/></p>'
+            '<p><img src="https://cdn.example.org/photo.jpg" width="800" height="450" alt="photo"/></p>'
+        )
+        blocks = extract_blocks(html, "https://example.org/post", "Title")
+        self.assertEqual([b["type"] for b in blocks], ["image", "paragraph", "image"])
+        self.assertEqual(blocks[0]["url"], "https://cdn.example.org/hero.jpg")
+        self.assertEqual(blocks[1]["text"], "🛒 京东公布 2026 年年终奖")
+        self.assertEqual(blocks[2]["url"], "https://cdn.example.org/photo.jpg")
+
+        # Legacy stored blocks with emoji image blocks fold on read without shifting real media slots
+        legacy = json.dumps(
+            [
+                {"type": "image", "url": "https://cdn.example.org/hero.jpg", "alt": "hero"},
+                {"type": "image", "url": "https://s.w.org/images/core/emoji/17.0.2/72x72/1f6d2.png", "alt": "🛒"},
+                {"type": "paragraph", "text": "京东公布 2026 年年终奖"},
+                {"type": "image", "url": "https://cdn.example.org/photo.jpg", "alt": "photo"},
+            ],
+            ensure_ascii=False,
+        )
+        rewritten = _rewrite_blocks_for_post(42, legacy)
+        self.assertEqual([b["type"] for b in rewritten], ["image", "paragraph", "image"])
+        self.assertEqual(rewritten[0]["url"], "/v1/posts/42/media/0")
+        self.assertEqual(rewritten[1]["text"], "🛒 京东公布 2026 年年终奖")
+        self.assertEqual(rewritten[2]["url"], "/v1/posts/42/media/2")
+
     def test_full_summary_unauthorized_failed_and_noise_filtering(self):
         from server.net import FetchError, FetchResponse
         from server.storage import database

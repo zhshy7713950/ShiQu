@@ -56,13 +56,14 @@ struct Account: View {
   @Binding var selectedTab: Int
   @State private var devices: [Device] = []
   @State private var status: ServiceStatus?
+  @State private var aiEnabled: Bool?
   @State private var failed = false
   @State private var statDestination: StatDestination?
   @Environment(\.colorScheme) private var scheme
 
   private var versionText: String {
-    let ver = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.5.0"
-    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "8"
+    let ver = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.1"
+    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "12"
     return "拾趣 \(ver) (\(build))"
   }
 
@@ -71,6 +72,11 @@ struct Account: View {
       if let remove { _ = try await reader.data("/v1/sessions/\(remove)", method: "DELETE") }
       devices = try await reader.load("/v1/sessions")
       status = try await reader.load("/v1/status")
+      if let ov: AIOverview = try? await reader.load("/v1/ai/overview") {
+        aiEnabled = ov.settings.enabled
+      } else {
+        aiEnabled = nil
+      }
       await store.loadStats()
       await store.loadChannels()
       failed = false
@@ -179,6 +185,21 @@ struct Account: View {
           }
         }
         .accessibilityIdentifier("manage-sources")
+
+        NavigationLink {
+          AIManagementView(reader: reader)
+        } label: {
+          HStack {
+            Label("AI 管理", systemImage: "sparkles")
+            Spacer()
+            if let on = aiEnabled {
+              Text(on ? "已开启" : "已关闭")
+                .font(.caption)
+                .foregroundStyle(on ? Color.green : Color.secondary)
+            }
+          }
+        }
+        .accessibilityIdentifier("manage-ai")
       }
       Section("登录设备") {
         ForEach(devices) { device in

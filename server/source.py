@@ -20,6 +20,7 @@ from .extract import (
     blocks_to_text,
     canonicalize_url,
     extract_blocks,
+    is_emoji_image_url,
     make_excerpt,
     parse_feed,
 )
@@ -91,6 +92,7 @@ def _source_dict(row) -> dict:
         "topic": row["topic"],
         "interval_sec": row["interval_sec"],
         "allow_extract": bool(row["allow_extract"]),
+        "allow_ai": bool(row["allow_ai"]) if "allow_ai" in row.keys() else True,
         "enabled": bool(row["enabled"]),
         "next_due": row["next_due"],
         "failures": row["failures"],
@@ -238,18 +240,29 @@ def _rewrite_blocks_for_post(post_id: int, raw_blocks: str | None) -> list[dict]
     except (ValueError, TypeError):
         return []
     media_idx = 0
+    pending_emoji = ""
     out: list[dict] = []
     for blk in blocks:
         if blk.get("type") == "image":
+            raw_url = blk.get("url") or ""
+            slot = media_idx
+            media_idx += 1
+            if is_emoji_image_url(raw_url):
+                alt = (blk.get("alt") or "").strip()
+                if alt:
+                    pending_emoji = f"{pending_emoji}{alt} " if pending_emoji else f"{alt} "
+                continue
             out.append(
                 {
                     "type": "image",
-                    "url": f"/v1/posts/{post_id}/media/{media_idx}",
+                    "url": f"/v1/posts/{post_id}/media/{slot}",
                     "alt": blk.get("alt", ""),
                 }
             )
-            media_idx += 1
         else:
+            if pending_emoji and blk.get("type") in ("paragraph", "heading", "list_item"):
+                blk = dict(blk, text=f"{pending_emoji}{blk.get('text') or ''}")
+                pending_emoji = ""
             out.append(blk)
     return out
 
@@ -806,6 +819,7 @@ class SourceCreate(BaseModel):
     topic: str = Field(default="未分类", min_length=1, max_length=32)
     interval_sec: int = Field(default=7200, ge=MIN_INTERVAL, le=MAX_INTERVAL)
     allow_extract: bool = False
+    allow_ai: bool = True
 
 
 class SourceUpdate(BaseModel):
@@ -814,6 +828,7 @@ class SourceUpdate(BaseModel):
     topic: str | None = Field(default=None, min_length=1, max_length=32)
     interval_sec: int | None = Field(default=None, ge=MIN_INTERVAL, le=MAX_INTERVAL)
     allow_extract: bool | None = None
+    allow_ai: bool | None = None
     enabled: bool | None = None
 
 
@@ -917,9 +932,9 @@ def register(routes, directory, fetch, now) -> Scheduler:
             ).fetchone():
                 raise HTTPException(409, "该订阅地址已存在")
             cur = db.execute(
-                """INSERT INTO sources(name, url, canonical_url, topic, interval_sec, allow_extract, enabled, next_due)
-                VALUES(?,?,?,?,?,?,1,?)""",
-                (name, url, canonical, topic, payload.interval_sec, int(payload.allow_extract), int(now())),
+                """INSERT INTO sources(name, url, canonical_url, topic, interval_sec, allow_extract, allow_ai, enabled, next_due)
+                VALUES(?,?,?,?,?,?,?,1,?)""",
+                (name, url, canonical, topic, payload.interval_sec, int(payload.allow_extract), int(payload.allow_ai), int(now())),
             )
             row = db.execute("SELECT * FROM sources WHERE id=?", (cur.lastrowid,)).fetchone()
         return _source_dict(row)
@@ -952,6 +967,7 @@ def register(routes, directory, fetch, now) -> Scheduler:
             topic = (payload.topic.strip() or "未分类") if payload.topic is not None else row["topic"]
             interval_sec = payload.interval_sec if payload.interval_sec is not None else row["interval_sec"]
             allow_extract = int(payload.allow_extract) if payload.allow_extract is not None else row["allow_extract"]
+            allow_ai = int(payload.allow_ai) if payload.allow_ai is not None else row["allow_ai"]
             enabled = int(payload.enabled) if payload.enabled is not None else row["enabled"]
             failures = row["failures"]
             next_due = row["next_due"]
@@ -1000,8 +1016,8 @@ def register(routes, directory, fetch, now) -> Scheduler:
                     )
             db.execute(
                 """UPDATE sources SET name=?, url=?, canonical_url=?, topic=?, interval_sec=?,
-                allow_extract=?, enabled=?, failures=?, next_due=? WHERE id=?""",
-                (name, url, canonical, topic, interval_sec, allow_extract, enabled, failures, next_due, source_id),
+                allow_extract=?, allow_ai=?, enabled=?, failures=?, next_due=? WHERE id=?""",
+                (name, url, canonical, topic, interval_sec, allow_extract, allow_ai, enabled, failures, next_due, source_id),
             )
             updated = db.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
         return _source_dict(updated)

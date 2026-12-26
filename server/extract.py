@@ -88,6 +88,32 @@ RDF_NS = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}"
 RSS1_NS = "{http://purl.org/rss/1.0/}"
 
 
+_EMOJI_URL_MARKERS = ("/images/core/emoji/", "/twemoji/")
+_INLINE_EM_STYLE_RE = re.compile(r"(?:width|height)\s*:\s*1(?:\.0+)?em", re.IGNORECASE)
+_EMOJI_CLASS_TOKENS = {"wp-smiley", "emoji", "twemoji"}
+
+
+def is_emoji_image_url(url: str) -> bool:
+    low = (url or "").lower()
+    return any(marker in low for marker in _EMOJI_URL_MARKERS)
+
+
+def _is_inline_emoji_or_icon(attr_map: dict[str, str | None], url: str) -> bool:
+    if is_emoji_image_url(url):
+        return True
+    cls_tokens = set((attr_map.get("class") or "").lower().split())
+    if cls_tokens & _EMOJI_CLASS_TOKENS:
+        return True
+    style = attr_map.get("style") or ""
+    if _INLINE_EM_STYLE_RE.search(style):
+        return True
+    w = _parse_non_negative_int(attr_map.get("width"))
+    h = _parse_non_negative_int(attr_map.get("height"))
+    if w is not None and h is not None and 0 < max(w, h) <= 48:
+        return True
+    return False
+
+
 def _parse_non_negative_int(value) -> int | None:
     if value is None or isinstance(value, bool):
         return None
@@ -240,12 +266,19 @@ class _BlockParser(HTMLParser):
             src = attr_map.get("src") or attr_map.get("data-src") or ""
             img_url = _safe_http_url(src, self.base_url)
             if img_url:
+                alt = (attr_map.get("alt") or "").strip()
+                if _is_inline_emoji_or_icon(attr_map, img_url):
+                    if alt:
+                        if not self._in_block_tag:
+                            self._in_block_tag = "p"
+                        self._buf.append(alt + " ")
+                    return
                 self._flush()
                 self._target().append(
                     {
                         "type": "image",
                         "url": img_url,
-                        "alt": (attr_map.get("alt") or "").strip(),
+                        "alt": alt,
                     }
                 )
             return

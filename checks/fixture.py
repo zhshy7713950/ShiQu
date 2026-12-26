@@ -90,7 +90,26 @@ def fixture(directory):
             )
         return safe_fetch(url, headers=headers, timeout=12.0, ip_overrides=overrides)
 
-    app = create_app(directory, demo=True, fetch=fetch, background=True, poll_interval=1.0)
+    def mock_ai_transport(url, payload, headers):
+        msg = payload.get("messages", [{}])[-1].get("content", "")
+        reply = "OK" if msg == "Reply with OK." else f"译文：{msg}"
+        body = json.dumps(
+            {
+                "choices": [{"message": {"content": reply}}],
+                "usage": {"prompt_tokens": 24, "completion_tokens": 10},
+            },
+            ensure_ascii=False,
+        ).encode("utf-8")
+        return FetchResponse(200, url, {"content-type": "application/json"}, body)
+
+    app = create_app(
+        directory,
+        demo=True,
+        fetch=fetch,
+        background=True,
+        poll_interval=1.0,
+        ai_transport=mock_ai_transport,
+    )
 
     @app.post("/fixture/library")
     def library():
@@ -171,6 +190,14 @@ def fixture(directory):
             db.execute("DELETE FROM saves")
             db.execute("DELETE FROM folders")
             db.execute("DELETE FROM hidden_topics")
+            db.execute("DELETE FROM ai_results")
+            db.execute("DELETE FROM ai_ledger")
+            db.execute("DELETE FROM ai_alerts")
+            db.execute("DELETE FROM ai_key_models")
+            db.execute("DELETE FROM ai_models")
+            db.execute("DELETE FROM ai_keys")
+            db.execute("DELETE FROM ai_providers")
+            db.execute("UPDATE ai_settings SET enabled=0, paid_enabled=0, monthly_budget_micro_yuan=10000000, daily_request_limit=NULL, daily_token_limit=NULL WHERE id=1")
             db.execute("DELETE FROM entries")
             db.execute("DELETE FROM posts")
             db.execute("DELETE FROM sources")

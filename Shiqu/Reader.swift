@@ -23,6 +23,18 @@ struct Discussion: Codable {
   let reply_count: Int?
 }
 
+struct AITitleResult: Codable {
+  let original_title: String
+  let translated_title: String
+  let provider_name: String
+  let model_id: String
+  let input_tokens: Int
+  let output_tokens: Int
+  let actual_micro_yuan: Int?
+  let pricing_tier: String
+  let created_at: Int
+}
+
 struct Post: Codable, Identifiable {
   let id: Int
   let title, body, author, source, topic: String
@@ -44,6 +56,7 @@ struct Post: Codable, Identifiable {
   let discussion_url: String?
   let reply_count: Int?
   let score: Int?
+  let ai_title: AITitleResult?
   var date: Date { Date(timeIntervalSince1970: Double(published ?? collected ?? 0)) }
 }
 

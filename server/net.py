@@ -352,3 +352,70 @@ def safe_fetch(
                 conn.close()
 
     raise FetchError(502, "订阅跳转次数过多")
+
+
+def safe_post_json(
+    url: str,
+    payload: dict,
+    *,
+    headers: dict[str, str] | None = None,
+    timeout: float = 15.0,
+    max_bytes: int = 1_000_000,
+    ip_overrides: dict[str, str] | None = None,
+    resolver=None,
+) -> FetchResponse:
+    """Send a strict HTTPS JSON POST to a pinned public IP with no redirects."""
+    target = validate_public_url(url)
+    parts = urlsplit(target)
+    if parts.scheme != "https":
+        raise FetchError(400, "AI 接口必须使用 HTTPS 地址")
+    host = parts.hostname or ""
+    port = parts.port or 443
+    resolve_fn = resolver or (
+        lambda h, p: resolve_public_ip(
+            h, p, timeout=min(3.0, timeout), ip_overrides=ip_overrides
+        )
+    )
+    target_ip = resolve_fn(host, port)
+    if not is_public_ip(target_ip):
+        raise FetchError(502, "AI 接口地址没有解析到公网")
+
+    path = parts.path or "/"
+    if parts.query:
+        path = f"{path}?{parts.query}"
+
+    body_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    req_headers = {
+        "User-Agent": "Shiqu/1.0.1 (+personal-reader)",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "Host": host if (parts.port is None or parts.port == 443) else f"{host}:{port}",
+    }
+    if headers:
+        req_headers.update(headers)
+
+    conn: _PinnedHTTPSConnection | None = None
+    try:
+        conn = _PinnedHTTPSConnection(target_ip, host, port, timeout)
+        conn.request("POST", path, body=body_bytes, headers=req_headers)
+        resp = conn.getresponse()
+        resp_headers = {k.lower(): v for k, v in resp.getheaders()}
+        if resp.status in REDIRECT_STATUSES:
+            raise FetchError(502, "AI 接口不允许重定向")
+        raw = _decompress_body(
+            _read_bounded(resp, max_bytes),
+            resp_headers.get("content-encoding", ""),
+            max_bytes,
+        )
+        return FetchResponse(resp.status, target, resp_headers, raw)
+    except FetchError:
+        raise
+    except TimeoutError:
+        raise
+    except socket.timeout as exc:
+        raise TimeoutError from exc
+    except (OSError, ssl.SSLError, http.client.HTTPException) as exc:
+        raise FetchError(502, "无法连接 AI 接口") from exc
+    finally:
+        if conn is not None:
+            conn.close()

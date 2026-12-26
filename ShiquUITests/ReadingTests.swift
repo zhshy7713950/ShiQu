@@ -615,7 +615,7 @@ final class ReadingTests: XCTestCase {
       app.swipeUp(velocity: 650)
     }
     XCTAssertTrue(version.waitForExistence(timeout: 5))
-    XCTAssertTrue(version.label.contains("0.5.0"))
+    XCTAssertTrue(version.label.contains("1.0.1"))
   }
 
   func testM4OfflineCacheAndRecovery() {
@@ -861,5 +861,152 @@ final class ReadingTests: XCTestCase {
     // Right boundary: stay on hot
     app.swipeLeft()
     XCTAssertTrue(waitForSelected(hot))
+  }
+
+  func testM6AIManagementAndControlledTranslation() {
+    openReader()
+    // 1. Default AI OFF -> opening article shows original title & tapping translate fails cleanly
+    app.buttons["post-25"].tap()
+    let transBtn = app.buttons["translate-title-button"]
+    XCTAssertTrue(transBtn.waitForExistence(timeout: 6))
+    transBtn.tap()
+    XCTAssertTrue(app.staticTexts["translate-title-error"].waitForExistence(timeout: 5))
+    app.buttons["返回"].tap()
+
+    // 2. Configure provider, mock key, Model ID, endpoint, binding, and enable AI in 我的 -> AI 管理
+    app.buttons["我的"].tap()
+    let aiMenu = app.buttons["manage-ai"]
+    XCTAssertTrue(aiMenu.waitForExistence(timeout: 6))
+    aiMenu.tap()
+    XCTAssertTrue(app.navigationBars["AI 管理"].waitForExistence(timeout: 6))
+
+    app.buttons["ai-add-provider"].tap()
+    let pName = app.textFields["ai-provider-name-field"]
+    XCTAssertTrue(pName.waitForExistence(timeout: 5))
+    pName.tap()
+    pName.typeText("火山模拟")
+    app.buttons["ai-provider-save"].tap()
+
+    let provRow = app.buttons["ai-provider-火山模拟"]
+    XCTAssertTrue(provRow.waitForExistence(timeout: 6))
+    provRow.tap()
+
+    // Add mock key
+    app.buttons["ai-add-key"].tap()
+    let kName = app.textFields["ai-key-name-field"]
+    XCTAssertTrue(kName.waitForExistence(timeout: 5))
+    kName.tap()
+    kName.typeText("Key1")
+    let kSecret = app.secureTextFields["ai-key-secret-field"]
+    kSecret.tap()
+    kSecret.typeText("SYNTH-UI-DEMO-KEY")
+    app.buttons["ai-key-save"].tap()
+
+    // Add model ID #1
+    app.buttons["ai-add-model"].tap()
+    let mField = app.textFields["ai-model-id-field"]
+    XCTAssertTrue(mField.waitForExistence(timeout: 5))
+    mField.tap()
+    mField.typeText("doubao-lite")
+    app.buttons["ai-model-save"].tap()
+
+    // Add model ID #2 (ep endpoint)
+    let addModel2 = app.buttons["ai-add-model"]
+    XCTAssertTrue(addModel2.waitForExistence(timeout: 5))
+    addModel2.tap()
+    XCTAssertTrue(mField.waitForExistence(timeout: 5))
+    mField.tap()
+    mField.typeText("ep-demo-01")
+    app.buttons["ai-model-save"].tap()
+
+    // Bind Key1 -> BOTH models in one multi-select save
+    let bindBtn = app.buttons["ai-add-binding"]
+    XCTAssertTrue(bindBtn.waitForExistence(timeout: 6))
+    bindBtn.tap()
+    let secondModel = app.buttons["ai-bind-model-ep-demo-01"]
+    XCTAssertTrue(secondModel.waitForExistence(timeout: 5))
+    secondModel.tap()
+    app.buttons["ai-binding-save"].tap()
+
+    // Verify tapping "停用" on ep-demo-01 does NOT remove it and flips to "启用"
+    let toggleEP = app.buttons["ai-binding-toggle-ep-demo-01"]
+    scrollTo(toggleEP)
+    XCTAssertTrue(toggleEP.waitForExistence(timeout: 6))
+    toggleEP.tap()
+    let deadline = Date().addingTimeInterval(5)
+    while Date() < deadline {
+      if toggleEP.label == "启用" { break }
+      usleep(100_000)
+    }
+    XCTAssertEqual(toggleEP.label, "启用")
+    XCTAssertTrue(app.buttons["ai-binding-remove-ep-demo-01"].exists)
+
+    // Verify tapping "改优先级" opens PriorityEditSheet cleanly without crashing
+    let priorityBtn = app.buttons["ai-binding-priority-ep-demo-01"]
+    XCTAssertTrue(priorityBtn.waitForExistence(timeout: 5))
+    priorityBtn.tap()
+    XCTAssertTrue(app.navigationBars["修改优先级"].waitForExistence(timeout: 5))
+    let pField = app.textFields["ai-priority-field"]
+    XCTAssertTrue(pField.waitForExistence(timeout: 5))
+    app.buttons["ai-priority-save"].tap()
+    XCTAssertTrue(app.buttons["ai-binding-priority-ep-demo-01"].waitForExistence(timeout: 5))
+
+    // Verify tapping "替换密钥" opens sheet and does NOT delete Key1
+    let replaceKey = app.buttons["ai-key-replace-Key1"]
+    app.swipeDown()
+    XCTAssertTrue(replaceKey.waitForExistence(timeout: 5))
+    replaceKey.tap()
+    XCTAssertTrue(app.navigationBars["替换密钥"].waitForExistence(timeout: 5))
+    app.buttons["取消"].tap()
+    XCTAssertTrue(app.buttons["ai-key-replace-Key1"].waitForExistence(timeout: 5))
+
+    // Return to AI 管理 and enable AI
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    let masterToggle = app.switches["ai-master-toggle"]
+    XCTAssertTrue(masterToggle.waitForExistence(timeout: 6))
+    let switchControl = masterToggle.switches.firstMatch
+    if switchControl.exists {
+      switchControl.tap()
+    } else {
+      masterToggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+    }
+    XCTAssertTrue(app.staticTexts["AI 功能"].waitForExistence(timeout: 3))
+    let enabledDeadline = Date().addingTimeInterval(5)
+    while Date() < enabledDeadline {
+      if (masterToggle.value as? String) == "1" { break }
+      usleep(100_000)
+    }
+    XCTAssertEqual(masterToggle.value as? String, "1")
+    capture("M6-AI-Overview")
+
+    // Re-enter provider detail and verify inline probe result appears directly below 免费探测
+    provRow.tap()
+    let probeBtn = app.buttons["ai-binding-probe-doubao-lite"]
+    scrollTo(probeBtn)
+    XCTAssertTrue(probeBtn.waitForExistence(timeout: 6))
+    probeBtn.tap()
+    XCTAssertTrue(app.descendants(matching: .any)["ai-binding-probe-result-doubao-lite"].waitForExistence(timeout: 6))
+
+    // Regression: delete a model (cascading its binding) then immediately open "添加模型" without crashing
+    let delModelBtn = app.buttons["ai-model-delete-ep-demo-01"]
+    app.swipeDown()
+    XCTAssertTrue(delModelBtn.waitForExistence(timeout: 6))
+    delModelBtn.tap()
+    XCTAssertTrue(delModelBtn.waitForNonExistence(timeout: 6))
+    let addModelAfterDelete = app.buttons["ai-add-model"]
+    XCTAssertTrue(addModelAfterDelete.waitForExistence(timeout: 5))
+    addModelAfterDelete.tap()
+    XCTAssertTrue(app.navigationBars["添加模型"].waitForExistence(timeout: 5))
+    app.buttons["取消"].tap()
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+
+    // 3. Return to article and perform controlled title translation
+    app.buttons["首页"].tap()
+    app.buttons["post-25"].tap()
+    XCTAssertTrue(app.buttons["translate-title-button"].waitForExistence(timeout: 6))
+    app.buttons["translate-title-button"].tap()
+    XCTAssertTrue(app.staticTexts["ai-translated-title"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.staticTexts["ai-title-meta"].waitForExistence(timeout: 5))
+    capture("M6-Title-Translated")
   }
 }

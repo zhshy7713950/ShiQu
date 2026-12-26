@@ -174,11 +174,25 @@ private struct BlockImage: View {
       ?? (loadedPath == path ? picture : nil)
     Group {
       if let currentPicture {
-        Image(uiImage: currentPicture)
-          .resizable()
-          .scaledToFit()
-          .clipShape(RoundedRectangle(cornerRadius: 12))
-          .accessibilityLabel(alt.isEmpty ? "正文配图" : alt)
+        let maxPx = max(
+          currentPicture.size.width * currentPicture.scale,
+          currentPicture.size.height * currentPicture.scale
+        )
+        if maxPx <= 16 {
+          EmptyView()
+        } else if maxPx <= 96 {
+          Image(uiImage: currentPicture)
+            .resizable()
+            .scaledToFit()
+            .frame(maxWidth: 28, maxHeight: 28)
+            .accessibilityLabel(alt.isEmpty ? "图标" : alt)
+        } else {
+          Image(uiImage: currentPicture)
+            .resizable()
+            .scaledToFit()
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .accessibilityLabel(alt.isEmpty ? "正文配图" : alt)
+        }
       } else if !(loadedPath == path && missing) {
         Color.clear.frame(height: 1)
       }
@@ -329,6 +343,9 @@ struct Detail: View {
   @State private var markedRead = false
   @State private var openedURL: PresentedURL?
   @State private var coverFailed = false
+  @State private var aiTitle: AITitleResult?
+  @State private var translatingTitle = false
+  @State private var translateError = ""
   @GestureState private var swipeBack: SwipeBackState = .idle
   @State private var dismissedOffset: CGFloat? = nil
   @Environment(\.colorScheme) private var scheme
@@ -370,6 +387,8 @@ struct Detail: View {
     do {
       let loaded: Post = try await reader.load("/v1/posts/\(id)")
       story = loaded
+      aiTitle = loaded.ai_title
+      translateError = ""
       store.ingest([loaded])
       if !markedRead {
         let ok = await store.markRead(id)
@@ -391,6 +410,43 @@ struct Detail: View {
   private func openInApp(_ raw: String) {
     if let url = isHTTP(raw) {
       openedURL = PresentedURL(url: url)
+    }
+  }
+
+  private func translateTitle() async {
+    guard !translatingTitle else { return }
+    translatingTitle = true
+    translateError = ""
+    defer { translatingTitle = false }
+    do {
+      struct TranslateResp: Decodable {
+        let original_title: String
+        let translated_title: String
+        let provider_name: String
+        let model_id: String
+        let pricing_tier: String
+        let created_at: Int
+        let usage: Usage
+        struct Usage: Decodable {
+          let input_tokens: Int
+          let output_tokens: Int
+          let actual_micro_yuan: Int?
+        }
+      }
+      let res: TranslateResp = try await reader.load("/v1/posts/\(id)/ai/title-translate", method: "POST")
+      aiTitle = AITitleResult(
+        original_title: res.original_title,
+        translated_title: res.translated_title,
+        provider_name: res.provider_name,
+        model_id: res.model_id,
+        input_tokens: res.usage.input_tokens,
+        output_tokens: res.usage.output_tokens,
+        actual_micro_yuan: res.usage.actual_micro_yuan,
+        pricing_tier: res.pricing_tier,
+        created_at: res.created_at
+      )
+    } catch {
+      translateError = Session.describeNetworkError(error)
     }
   }
 
@@ -423,7 +479,47 @@ struct Detail: View {
             let kicker = post.post_kind == "discussion" ? "DISCUSSION" : (post.image == nil ? "READING" : "STORY")
             Text("━━   \(post.topic)   /   \(kicker)")
               .font(.footnote.bold()).foregroundStyle(Theme.accentText(scheme))
-            Text(post.title).font(.system(.title, design: .serif, weight: .bold)).lineSpacing(6)
+            if let translated = aiTitle {
+              VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                  Text("译")
+                    .font(.caption.bold())
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Theme.brandYellow, in: RoundedRectangle(cornerRadius: 5))
+                    .foregroundStyle(.black)
+                  Text(translated.translated_title)
+                    .font(.system(.title, design: .serif, weight: .bold))
+                    .lineSpacing(6)
+                    .accessibilityIdentifier("ai-translated-title")
+                }
+                Text("原标题：\(translated.original_title)")
+                  .font(.footnote)
+                  .foregroundStyle(.secondary)
+                Text("AI 来源：\(translated.provider_name) · \(translated.model_id) · \(translated.input_tokens + translated.output_tokens) Tokens")
+                  .font(.caption2)
+                  .foregroundStyle(.secondary)
+                  .accessibilityIdentifier("ai-title-meta")
+              }
+            } else {
+              Text(post.title).font(.system(.title, design: .serif, weight: .bold)).lineSpacing(6)
+              HStack(spacing: 10) {
+                Button {
+                  Task { await translateTitle() }
+                } label: {
+                  Label(translatingTitle ? "翻译中…" : "翻译标题", systemImage: "sparkles")
+                    .font(.caption.bold())
+                }
+                .disabled(translatingTitle)
+                .accessibilityIdentifier("translate-title-button")
+                if !translateError.isEmpty {
+                  Text(translateError)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .accessibilityIdentifier("translate-title-error")
+                }
+              }
+            }
             Byline(reader: reader, post: post)
             let articleURL = isHTTP(post.link)
             let discussionURL = isHTTP(post.discussion_url)
