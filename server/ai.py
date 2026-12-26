@@ -463,12 +463,14 @@ def _select_next_candidate(db, master_key: bytes | None, task_type: str = "title
 def _month_usage(db, month_key: str) -> dict:
     row = db.execute(
         """SELECT
-            coalesce(sum(CASE WHEN status IN ('settled','reconciled') THEN coalesce(actual_micro_yuan, 0) ELSE 0 END), 0) AS settled_micro,
+            coalesce((SELECT settled_micro FROM ai_monthly_archive WHERE month_key=?1),0)
+            + coalesce(sum(CASE WHEN status IN ('settled','reconciled') THEN coalesce(actual_micro_yuan, 0) ELSE 0 END), 0) AS settled_micro,
             coalesce(sum(CASE WHEN status = 'reserved' THEN reserved_micro_yuan ELSE 0 END), 0) AS reserved_micro,
             coalesce(sum(CASE WHEN status = 'pending_reconcile' THEN reserved_micro_yuan ELSE 0 END), 0) AS pending_micro,
             coalesce(sum(CASE WHEN status = 'pending_reconcile' THEN 1 ELSE 0 END), 0) AS pending_count,
-            coalesce(sum(CASE WHEN status IN ('settled','reconciled') THEN input_tokens + output_tokens + reasoning_tokens ELSE 0 END), 0) AS tokens
-        FROM ai_ledger WHERE month_key = ?""",
+            coalesce((SELECT tokens FROM ai_monthly_archive WHERE month_key=?1),0)
+            + coalesce(sum(CASE WHEN status IN ('settled','reconciled') THEN input_tokens + output_tokens + reasoning_tokens ELSE 0 END), 0) AS tokens
+        FROM ai_ledger WHERE month_key = ?1""",
         (month_key,),
     ).fetchone()
     settled = int(row["settled_micro"])
@@ -1807,6 +1809,9 @@ def register(
                 WHERE id=?""",
                 (new_status, actual, payload.note.strip()[:200], ts, ledger_id),
             )
+            db.execute("""UPDATE ai_jobs SET status='failed', safe_to_retry=0,
+                error_code='reconciled', error_message='已核账，未自动重发', updated_at=?
+                WHERE last_ledger_id=? AND status='pending_reconcile'""", (ts, ledger_id))
             if new_status == "reconciled" and bool(row["is_billable"]):
                 settings = _get_settings(db)
                 _maybe_record_budget_alert(

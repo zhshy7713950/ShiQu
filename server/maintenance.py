@@ -191,12 +191,15 @@ def cleanup(
     posts_deleted = 0
     with database(directory) as db:
         db.execute("BEGIN IMMEDIATE")
+        _expire_ai(db, ts)
+        _respect_permissions(db)
         old_ids = [
             r["id"]
             for r in db.execute(
                 """SELECT id FROM posts
                 WHERE coalesce(collected, published, 0) < ?
-                AND id NOT IN (SELECT post_id FROM saves)""",
+                AND id NOT IN (SELECT post_id FROM saves)
+                AND NOT EXISTS (SELECT 1 FROM ai_jobs WHERE post_id=posts.id AND status='running')""",
                 (cutoff,),
             ).fetchall()
         ]
@@ -219,6 +222,10 @@ def cleanup(
                       AND (translated_title IS NULL OR trim(translated_title) = '')""",
                     old_ids,
                 )
+            _forget_completed(db, f"post_id IN ({placeholders})", old_ids)
+            db.execute(f"""UPDATE ai_jobs SET post_id=NULL, payload_json='{{}}', safe_to_retry=0,
+                status=CASE WHEN status='queued' THEN 'cancelled' ELSE status END
+                WHERE post_id IN ({placeholders})""", old_ids)
             # entries.post references posts(id) without ON DELETE CASCADE, so delete entries first
             entries_deleted = db.execute(
                 f"DELETE FROM entries WHERE post IN ({placeholders})", old_ids
@@ -244,20 +251,18 @@ def cleanup(
     }
 
 
+LEGACY_COUNTS = {"posts", "sources", "entries", "saves", "folders", "read_history",
+                 "likes", "hidden_topics", "sessions"}
+PHASE2_COUNTS = {"ai_jobs", "ai_ledger", "ai_results", "ai_feedback", "ai_monthly_archive",
+                 "daily_editions", "daily_edition_items", "post_comments", "ai_keys", "ai_models",
+                 "ai_settings", "ai_providers", "ai_key_models", "post_scores"}
+
+
 def _collect_counts(conn: sqlite3.Connection) -> dict[str, int]:
-    tables = [
-        "posts",
-        "sources",
-        "entries",
-        "saves",
-        "folders",
-        "read_history",
-        "likes",
-        "hidden_topics",
-        "sessions",
-    ]
+    tables = sorted(LEGACY_COUNTS | PHASE2_COUNTS)
+    existing = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     return {
-        t: int(conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0]) for t in tables
+        t: int(conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0]) for t in tables if t in existing
     }
 
 
@@ -284,6 +289,7 @@ def backup_library(source_dir, output_path, now=time, version: str = "1.0.1") ->
 
         manifest = {
             "version": version,
+            "count_tables": sorted(counts),
             "created_at": int(now()),
             "sha256": _sha256_file(snap_path),
             "counts": counts,
@@ -319,7 +325,8 @@ def restore_library(backup_path, target_dir) -> dict:
     if _target_has_db(dest):
         raise ValueError("目标目录已存在数据，拒绝覆盖；请指定空目录或独立测试卷")
 
-    with TemporaryDirectory() as tmpdir:
+    dest.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=dest) as tmpdir:
         stage = Path(tmpdir)
         try:
             with tarfile.open(archive, "r:gz") as tar:
@@ -339,6 +346,8 @@ def restore_library(backup_path, target_dir) -> dict:
                     max_size = 1_000_000 if m.name == "manifest.json" else MAX_BACKUP_MEMBER_BYTES
                     if m.size < 0 or m.size > max_size:
                         raise ValueError(f"备份条目超出大小限制：{m.name}")
+                    if m.name in names:
+                        raise ValueError("备份包有重复条目")
                     names.add(m.name)
                 if names != {"manifest.json", "reader.sqlite"}:
                     raise ValueError("备份包缺少必要文件（manifest.json 或 reader.sqlite）")
@@ -358,7 +367,7 @@ def restore_library(backup_path, target_dir) -> dict:
                             if total_read > max_size:
                                 raise ValueError(f"备份条目解压超出大小限制：{m.name}")
                             dst_fh.write(chunk)
-        except tarfile.TarError as exc:
+        except (tarfile.TarError, EOFError, OSError) as exc:
             raise ValueError("备份文件格式无效或已损坏") from exc
 
         manifest_path = stage / "manifest.json"
@@ -368,6 +377,13 @@ def restore_library(backup_path, target_dir) -> dict:
         except (ValueError, UnicodeDecodeError) as exc:
             raise ValueError("备份清单 manifest.json 已损坏") from exc
 
+        from .app import VERSION
+        if not isinstance(manifest, dict) or not isinstance(manifest.get("version"), str):
+            raise ValueError("备份版本缺失")
+        version = manifest["version"].split(".")
+        if (len(version) != 3 or not all(v.isdecimal() for v in version)
+                or tuple(map(int, version)) > tuple(map(int, VERSION.split(".")))):
+            raise ValueError("不支持的备份版本")
         expected_hash = str(manifest.get("sha256") or "")
         actual_hash = _sha256_file(snap_path)
         if not expected_hash or actual_hash != expected_hash:
@@ -393,16 +409,115 @@ def restore_library(backup_path, target_dir) -> dict:
         except sqlite3.DatabaseError as exc:
             raise ValueError("备份数据库无法读取或已损坏") from exc
 
-        # Re-check right before installing into target directory
+        # Migrate and verify the isolated copy before publishing any database.
+        try:
+            migrate(stage)
+            with database(stage) as db:
+                counts = _collect_counts(db)
+                expected = manifest.get("counts")
+                if not (LEGACY_COUNTS | PHASE2_COUNTS) <= counts.keys():
+                    raise ValueError("恢复后缺少必要数据表")
+                if (not isinstance(expected, dict) or not LEGACY_COUNTS <= expected.keys()
+                        or manifest.get("count_tables", sorted(expected)) != sorted(expected)
+                        or any(counts.get(k) != v for k, v in expected.items())):
+                    raise ValueError("恢复计数与清单不符")
+                if db.execute("PRAGMA foreign_key_check").fetchone():
+                    raise ValueError("恢复后存在失效关联")
+        except sqlite3.DatabaseError as exc:
+            raise ValueError("备份迁移失败") from exc
         if _target_has_db(dest):
-            raise ValueError("目标目录已存在数据，拒绝覆盖；请指定空目录或独立测试卷")
-        dest.mkdir(mode=0o700, parents=True, exist_ok=True)
-        tmp_dest = dest / "reader.sqlite.restoring"
-        tmp_dest.write_bytes(snap_path.read_bytes())
-        os.chmod(tmp_dest, 0o600)
-        os.replace(tmp_dest, dest / "reader.sqlite")
-
-    migrate(dest)
-    with database(dest) as db:
-        counts = _collect_counts(db)
+            raise ValueError("目标目录已存在数据，拒绝覆盖")
+        os.chmod(snap_path, 0o600)
+        try:
+            os.link(snap_path, dest / "reader.sqlite")
+        except FileExistsError as exc:
+            raise ValueError("目标目录已存在数据，拒绝覆盖") from exc
     return {"manifest": manifest, "counts": counts}
+
+
+def storage_usage(directory, media_max_bytes=None):
+    """Logical payload sizes, excluding SQLite page overhead and free space."""
+    groups = {
+        'posts': ('posts', 'entries'), 'results': ('ai_results', 'post_scores'),
+        'comments': ('post_comments', 'post_comment_sync'), 'jobs': ('ai_jobs',),
+        'ledger': ('ai_ledger',), 'feedback': ('ai_feedback',),
+        'editions': ('daily_editions', 'daily_edition_items'),
+    }
+    with database(directory) as db:
+        db.execute('BEGIN')
+        report = {}
+        for group, tables in groups.items():
+            size = 0
+            for table in tables:
+                fields = db.execute(f'PRAGMA table_info({table})')
+                expr = '+'.join(f'coalesce(length(cast("{r["name"]}" as blob)),0)' for r in fields)
+                count, payload = db.execute(f'SELECT count(*),sum({expr}) FROM {table}').fetchone()
+                if table == tables[0]:
+                    report[group] = {'count': count}
+                size += payload or 0
+            report[group]['bytes'] = size
+        report['media'] = dict(db.execute("""SELECT count(*) AS count,
+            coalesce(sum(size_bytes),0) AS bytes FROM media_cache""").fetchone())
+        report['media_limit'] = DEFAULT_MEDIA_MAX_BYTES if media_max_bytes is None else media_max_bytes
+        return report
+
+
+def _forget_completed(db, condition, params=()):
+    db.execute(f"""UPDATE ai_jobs SET dedupe_key='', result_id=NULL, payload_json='{{}}'
+        WHERE status='succeeded' AND {condition}""", params)
+
+
+def clear_ai_cache(directory):
+    with database(directory) as db:
+        db.execute('BEGIN IMMEDIATE')
+        _forget_completed(db, "post_id NOT IN (SELECT post_id FROM saves)")
+        db.execute("""UPDATE daily_edition_items SET translated_title=NULL
+            WHERE post_id IS NOT NULL AND post_id NOT IN (SELECT post_id FROM saves)""")
+        for table in ('ai_results', 'post_comments', 'post_comment_sync', 'post_scores'):
+            db.execute(f'DELETE FROM {table} WHERE post_id NOT IN (SELECT post_id FROM saves)')
+        _respect_permissions(db)
+
+
+def _expire_ai(db, ts):
+    from .ai_edition import beijing_date_key
+
+    cutoff = ts - 30 * 86400
+    db.execute("DELETE FROM daily_editions WHERE date_key < ?", (beijing_date_key(ts-29*86400),))
+    db.execute("""DELETE FROM ai_jobs WHERE
+        ((status='succeeded' AND updated_at < ?) OR
+         (status IN ('failed','cancelled') AND updated_at < ?))
+        AND NOT EXISTS (SELECT 1 FROM ai_ledger WHERE id=ai_jobs.last_ledger_id
+                        AND status IN ('reserved','pending_reconcile'))""", (ts-7*86400, cutoff))
+    db.execute("DELETE FROM ai_routing_events WHERE created_at < ?", (cutoff,))
+    closed = "status IN ('settled','reconciled','released') AND updated_at < ?"
+    db.execute(f"""INSERT INTO ai_monthly_archive
+        SELECT month_key, count(*), sum(coalesce(actual_micro_yuan,0)),
+            sum(CASE WHEN status='released' THEN 0 ELSE input_tokens+output_tokens+reasoning_tokens END)
+        FROM ai_ledger WHERE {closed} GROUP BY month_key
+        ON CONFLICT(month_key) DO UPDATE SET requests=requests+excluded.requests,
+            settled_micro=settled_micro+excluded.settled_micro, tokens=tokens+excluded.tokens""", (cutoff,))
+    db.execute(f"DELETE FROM ai_ledger WHERE {closed}", (cutoff,))
+
+
+def _respect_permissions(db):
+    from .ai_comments import _resolve_post_comment_permission
+    from .ai_reading import _check_source_allow_ai
+
+    posts = db.execute("""SELECT id, source, discussion_url FROM posts WHERE id IN (
+        SELECT post_id FROM ai_results UNION SELECT post_id FROM post_comments
+        UNION SELECT post_id FROM post_scores WHERE source_kind='ai'
+        UNION SELECT post_id FROM daily_edition_items WHERE translated_title IS NOT NULL)""").fetchall()
+    for post in posts:
+        pid = (post["id"],)
+        permission = _resolve_post_comment_permission(db, post)
+        if permission["policy"] == "none":
+            db.execute("DELETE FROM post_comments WHERE post_id=?", pid)
+        if not _check_source_allow_ai(db, post):
+            _forget_completed(db, "post_id=?", pid)
+            db.execute("DELETE FROM post_scores WHERE post_id=? AND source_kind='ai'", pid)
+            db.execute("UPDATE daily_edition_items SET translated_title=NULL WHERE post_id=?", pid)
+            db.execute("DELETE FROM ai_results WHERE post_id=?", pid)
+        elif not permission["can_ai"]:
+            _forget_completed(db, "post_id=? AND task_type IN ('comment_translate','discussion_overview')", pid)
+            db.execute("""DELETE FROM ai_results WHERE post_id=?
+                AND task_type IN ('comment_translate','discussion_overview')""", pid)

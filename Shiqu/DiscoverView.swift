@@ -385,6 +385,7 @@ struct HiddenTopicsView: View {
               Text("\(channel.count) 篇").font(.caption).foregroundStyle(.secondary)
             }
           }
+          .tint(Theme.statusHealthy)
           .accessibilityIdentifier("hide-topic-\(channel.topic)")
         }
       }

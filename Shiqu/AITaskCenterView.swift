@@ -756,7 +756,7 @@ struct AITaskCenterView: View {
       .frame(maxWidth: .infinity)
       .padding(.vertical, 9)
       .background(
-        selected ? Theme.brandYellow : Color(uiColor: .tertiarySystemGroupedBackground),
+        selected ? Theme.aiTrayBackground(scheme) : Color(uiColor: .tertiarySystemGroupedBackground),
         in: RoundedRectangle(cornerRadius: 12, style: .continuous)
       )
     }

@@ -84,6 +84,7 @@ final class ReadingTests: XCTestCase {
     selectLatestTab()
     XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 6))
     app.buttons["我的"].tap()
+    scrollTo(app.buttons["刷新设备"])
     capture("Device")
     fixture("revoke")
     app.buttons["刷新设备"].tap()
@@ -1115,6 +1116,22 @@ final class ReadingTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["ai-translated-title"].waitForExistence(timeout: 6))
     XCTAssertTrue(app.staticTexts["ai-title-meta"].waitForExistence(timeout: 5))
     capture("M6-Title-Translated")
+  }
+
+  func testM11Storage() {
+    fixture("m7-seed")
+    openReader()
+    app.buttons["我的"].tap()
+    let entry = app.buttons["manage-storage"]
+    scrollTo(entry)
+    entry.tap()
+    let clear = app.buttons["清理 AI 缓存"]
+    XCTAssertTrue(clear.waitForExistence(timeout: 6))
+    scrollTo(clear)
+    capture("M11-Storage")
+    clear.tap()
+    app.buttons["确认清理"].tap()
+    XCTAssertTrue(app.staticTexts["清理完成"].waitForExistence(timeout: 6))
   }
 
   func testM7RoutingControlsAndTaskCenter() {

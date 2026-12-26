@@ -273,6 +273,7 @@ struct Page: Decodable {
 
 @main
 struct ShiquApp: App {
+  @Environment(\.scenePhase) private var scenePhase
   @StateObject private var session = Session()
   var body: some Scene {
     WindowGroup {
@@ -281,6 +282,9 @@ struct ShiquApp: App {
       } else {
         Login(session: session)
       }
+    }
+    .onChange(of: scenePhase) { _, phase in
+      if phase == .active { AppIconSelection.shared.refresh() }
     }
   }
 }
@@ -624,7 +628,8 @@ struct Home: View {
     consecutiveOfflineFailures = 0
     guard nextMode != "edition" else { return }
     restoreCachedMode(nextMode)
-    let action: Load = feed.snapshot == nil ? .accept : .refresh
+    // Re-rank on entry even when interests changed without new posts.
+    let action: Load = (nextMode == "recommend" || feed.snapshot == nil) ? .accept : .refresh
     Task { await fetch(action) }
   }
 

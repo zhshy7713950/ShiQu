@@ -92,6 +92,10 @@ def _compute_score_hash(post_row) -> str:
     return hashlib.sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
 
+def is_promotional(title: str, body: str) -> bool:
+    return bool(_PROMO_RE.search(f"{title}\n{body[:500]}"))
+
+
 def screen_post_locally(db, post_row) -> dict:
     """Run deterministic local dedup/promo/reprint/evidence screening before any AI call."""
     pid = int(post_row["id"])
@@ -129,8 +133,7 @@ def screen_post_locally(db, post_row) -> dict:
                 }
 
     # 2. Promotional / ad filter.
-    probe = f"{title}\n{body[:500]}"
-    if _PROMO_RE.search(probe):
+    if is_promotional(title, body):
         return {
             "screen_status": "filtered_promo",
             "is_candidate": False,

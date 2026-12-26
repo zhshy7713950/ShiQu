@@ -1,0 +1,34 @@
+2026-12-26 · iPhone 17 模拟器 · iOS 27.3 · 1.0.1 (23)
+初次存储入口未实现，testM11Storage 失败；实现后独立通过。全量首轮 23/24。
+bash checks/ui.sh "$SIMULATOR"
+Test Case '-[ShiquUITests.ReadingTests testAccount]' failed (44.978 seconds).
+Test Case '-[ShiquUITests.ReadingTests testBodyDedupAndSources]' passed (54.571 seconds).
+Test Case '-[ShiquUITests.ReadingTests testDetailCoverLayoutAndSwipeBack]' passed (21.830 seconds).
+Test Case '-[ShiquUITests.ReadingTests testHomeSwipeSwitchesTabs]' passed (22.786 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM10DailyEditionAndFallback]' passed (68.020 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM11Storage]' passed (15.725 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM3ChannelsForumAndRanking]' passed (56.426 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM3FoldersAndSearch]' passed (68.006 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM3HistoryLikesAndSaves]' passed (58.483 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM4DarkModeAndDynamicType]' passed (36.144 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM4OfflineCacheAndRecovery]' passed (36.063 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM5PartialOutage]' passed (14.481 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM5ReadingShortcuts]' passed (17.885 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM6AIManagementAndControlledTranslation]' passed (76.173 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM7RoutingControlsAndTaskCenter]' passed (57.391 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM8ChineseReadingAndSummary]' passed (62.301 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM9RecommendDiscussionAndEvents]' passed (54.767 seconds).
+Test Case '-[ShiquUITests.ReadingTests testPullToRefreshAcceptsNewPosts]' passed (20.033 seconds).
+Test Case '-[ShiquUITests.ReadingTests testRead]' passed (26.040 seconds).
+Test Case '-[ShiquUITests.ReadingTests testRetryAndSourceIconResilience]' passed (32.215 seconds).
+Test Case '-[ShiquUITests.ReadingTests testScheduleWhileAppClosed]' passed (24.171 seconds).
+Test Case '-[ShiquUITests.ReadingTests testScroll]' passed (43.236 seconds).
+Test Case '-[ShiquUITests.ReadingTests testSource]' passed (38.690 seconds).
+Test Case '-[ShiquUITests.ReadingTests testTabReselectScrollsToTop]' passed (95.624 seconds).
+	 Executed 24 tests, with 1 failure (0 unexpected) in 1046.041 (1046.064) seconds
+testAccount 新增存储行后刷新设备不在首屏。滚动定位后再执行撤销，保留退出与受保护页面断言。
+最终关联复验 -only-testing:ShiquUITests/ReadingTests/testAccount -only-testing:ShiquUITests/ReadingTests/testM11Storage
+Test Case '-[ShiquUITests.ReadingTests testAccount]' passed (42.833 seconds).
+    t =    15.91s Added attachment named 'M11-Storage'
+Test Case '-[ShiquUITests.ReadingTests testM11Storage]' passed (18.682 seconds).
+	 Executed 2 tests, with 0 failures (0 unexpected) in 61.515 (61.519) seconds

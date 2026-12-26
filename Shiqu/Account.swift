@@ -134,6 +134,7 @@ struct Account: View {
         .listRowBackground(Theme.accountCardBackground(scheme))
       }
       Section("阅读与偏好") {
+        AppIconMenu()
         NavigationLink {
           PostCollectionView(
             reader: reader,
@@ -210,6 +211,12 @@ struct Account: View {
           }
         }
         .accessibilityIdentifier("manage-ai")
+        NavigationLink {
+          StorageView(reader: reader)
+        } label: {
+          Label("存储管理", systemImage: "internaldrive")
+        }
+        .accessibilityIdentifier("manage-storage")
       }
       Section("登录设备") {
         ForEach(devices) { device in
@@ -280,5 +287,119 @@ struct Account: View {
       Text(label).font(.caption).foregroundStyle(.secondary)
     }
     .frame(maxWidth: .infinity)
+  }
+}
+
+private struct StorageView: View {
+  struct Usage: Decodable {
+    let count: Int
+    let bytes: Int64
+  }
+  struct Report: Decodable {
+    let posts, jobs, results, comments, ledger, feedback, editions, media: Usage
+    let media_limit: Int64
+  }
+  let reader: Reader
+  @State private var report: Report?
+  @State private var busy = false
+  @State private var message = ""
+  @State private var action = ""
+  @State private var confirming = false
+
+  private func row(_ name: String, _ value: Usage) -> some View {
+    LabeledContent("\(name) · \(value.count)", value: ByteCountFormatter.string(
+      fromByteCount: value.bytes, countStyle: .file))
+  }
+
+  private func refresh(_ operation: String = "") async {
+    guard !busy else { return }
+    busy = true
+    defer { busy = false }
+    message = ""
+    do {
+      if !operation.isEmpty {
+        _ = try await reader.data("/v1/storage/" + operation, method: "DELETE")
+      }
+      report = try await reader.load("/v1/storage")
+      if !operation.isEmpty { message = "清理完成" }
+    } catch {
+      message = "无法确认存储状态，请下拉刷新。"
+    }
+  }
+
+  var body: some View {
+    List {
+      if let r = report {
+        Section {
+          row("文章", r.posts)
+          row("译文、摘要与评分", r.results)
+          row("评论", r.comments)
+          row("任务", r.jobs)
+          row("调用明细", r.ledger)
+          row("精选刊物", r.editions)
+          row("反馈", r.feedback)
+          row("图片", r.media)
+        } header: {
+          Text("NAS 分类占用")
+        } footer: {
+          Text("按数据内容估算，清理后数据库空间可复用。图片上限 " +
+            ByteCountFormatter.string(fromByteCount: r.media_limit, countStyle: .binary) + "。")
+        }
+        Section {
+          Button("清理 AI 缓存") { action = "cache"; confirming = true }
+          Button("清理过期数据") { action = "expired"; confirming = true }
+        } footer: {
+          Text("保留收藏及获准结果、未结账记录和月汇总。反馈可在 AI 管理中单独删除。")
+        }
+        .disabled(busy)
+      }
+      if busy { ProgressView() }
+      if !message.isEmpty { Text(message) }
+    }
+    .navigationTitle("存储管理")
+    .task { await refresh() }
+    .refreshable { await refresh() }
+    .confirmationDialog(action == "cache" ? "清除未收藏文章的译文、摘要、评分和评论？重新生成可能产生费用。" :
+      "清理过期文章、刊物、任务及调用明细？", isPresented: $confirming, titleVisibility: .visible) {
+      Button("确认清理", role: .destructive) { Task { await refresh(action) } }
+      Button("取消", role: .cancel) {}
+    }
+  }
+}
+
+private struct AppIconMenu: View {
+  @ObservedObject private var icon = AppIconSelection.shared
+  @State private var changing = false
+  @State private var failed = false
+
+  var body: some View {
+    if UIApplication.shared.supportsAlternateIcons {
+      Picker(selection: Binding(get: { icon.current }, set: changeIcon)) {
+        Text("好奇眼").tag("CuriousEyes" as String?)
+        Text("元气星（默认）").tag(nil as String?)
+        Text("拾星猫").tag("StarCat" as String?)
+      } label: {
+        Label("应用图标", systemImage: "app.dashed")
+      }
+      .pickerStyle(.menu)
+      .disabled(changing)
+      .alert("图标更换失败，请稍后重试", isPresented: $failed) {
+        Button("好", role: .cancel) {}
+      }
+    }
+  }
+
+  private func changeIcon(_ name: String?) {
+    guard !changing, name != icon.current else { return }
+    changing = true
+    Task { @MainActor in
+      do {
+        try await UIApplication.shared.setAlternateIconName(name)
+      } catch {
+        failed = true
+      }
+      icon.refresh()
+      changing = false
+    }
   }
 }

@@ -1,0 +1,2 @@
+1501c151b35c497322915dafaf80fda4e095e2914ebbff8c820305b0741498cf Shiqu-1.0.1-b23-signed.ipa
+943ed58eaa61ddda4237e7503150ae2cf41a656fbc466dd6eafe3efb3d81db62 shiqu-src.tar.gz

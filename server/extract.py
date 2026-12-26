@@ -482,10 +482,17 @@ def _is_full_html(fragment: str) -> bool:
     return len(plain) >= 120 or "<h2" in fragment.lower() or "<li" in fragment.lower() or fragment.lower().count("<p") >= 2
 
 
+def feed_size_limit(url: str) -> int:
+    # Wechat2RSS includes the formatted HTML of twenty articles in each feed.
+    if re.fullmatch(r"https://wechat2rss\.xlab\.app/feed/[0-9a-f]{40}\.xml", url):
+        return 5_000_000
+    return LIMIT
+
+
 def parse_feed(
     data: bytes, collected: int, source_name: str, base_url: str = ""
 ) -> list[dict]:
-    if len(data) > LIMIT:
+    if len(data) > feed_size_limit(base_url):
         raise ValueError("订阅内容超出大小限制")
     stripped = data.lstrip(b"\xef\xbb\xbf \t\r\n")
     if stripped.startswith(b"{"):

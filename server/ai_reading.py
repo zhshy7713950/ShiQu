@@ -1187,7 +1187,7 @@ def _feedback_dict(row) -> dict:
     keys = set(row.keys())
     return {
         "id": int(row["id"]),
-        "post_id": int(row["post_id"]),
+        "post_id": int(row["post_id"] or 0),
         "post_title": str(row["post_title"]) if "post_title" in keys else "",
         "result_id": row["result_id"],
         "target_type": str(row["target_type"]),
@@ -1440,7 +1440,7 @@ def register_reading(routes, directory, *, now=time, transport, current_master_k
             created = db.execute(
                 """SELECT f.*, coalesce(
                     (SELECT r.result_text FROM ai_results r WHERE r.post_id = p.id AND r.task_type = 'title_translate' AND r.status = 'ready' ORDER BY r.id DESC LIMIT 1),
-                    p.title, ''
+                    p.title, '原文已过期'
                 ) AS post_title
                 FROM ai_feedback f LEFT JOIN posts p ON p.id = f.post_id
                 WHERE f.id=?""",
@@ -1464,7 +1464,7 @@ def register_reading(routes, directory, *, now=time, transport, current_master_k
             rows = db.execute(
                 f"""SELECT f.*, coalesce(
                     (SELECT r.result_text FROM ai_results r WHERE r.post_id = p.id AND r.task_type = 'title_translate' AND r.status = 'ready' ORDER BY r.id DESC LIMIT 1),
-                    p.title, ''
+                    p.title, '原文已过期'
                 ) AS post_title
                 FROM ai_feedback f LEFT JOIN posts p ON p.id = f.post_id
                 {where} ORDER BY f.id DESC LIMIT ?""",

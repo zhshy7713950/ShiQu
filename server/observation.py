@@ -1,4 +1,6 @@
 """Opt-in Z2S release observation. Never log addresses, credentials or titles."""
+from collections import deque
+from threading import Lock
 import hashlib
 import json
 import os
@@ -50,7 +52,13 @@ class Observation:
         self.previous = time.monotonic(), time.process_time()
         self.next_log = 0
         self.boot = int(time.time())
+        self.read_lock = Lock()
+        self.read_ms = {k: deque(maxlen=512) for k in ("on", "off")}
         self.attempts = self.errors = self.added = 0
+
+    def record_read(self, enabled, ms):
+        with self.read_lock:
+            self.read_ms["on" if enabled else "off"].append(round(ms, 2))
 
     def record(self, results):
         self.attempts += sum(not r.get("skipped") for r in results)
@@ -63,8 +71,22 @@ class Observation:
             rows = db.execute("""SELECT id, failures, last_success, next_due,
                 (SELECT count(*) FROM entries WHERE source_id=sources.id AND post IS NOT NULL) AS articles
                 FROM sources WHERE enabled=1""").fetchall()
+            queue = db.execute("SELECT count(*) FROM ai_jobs WHERE status IN ('queued','running')").fetchone()[0]
+            enabled = bool(db.execute("SELECT enabled FROM ai_settings WHERE id=1").fetchone()[0])
+            media = db.execute("SELECT coalesce(sum(size_bytes),0) FROM media_cache").fetchone()[0]
+        disk = media
+        for path in self.root.glob("reader.sqlite*"):
+            try:
+                disk += path.stat().st_size
+            except FileNotFoundError:
+                pass  # WAL may have been checkpointed.
+        with self.read_lock:
+            reads = {k: list(v) for k, v in self.read_ms.items()}
+            for v in self.read_ms.values():
+                v.clear()
         wall, cpu = time.monotonic(), time.process_time()
-        data = dict(release=self.release, ts=now, boot=self.boot, attempts=self.attempts, errors=self.errors,
+        data = dict(queue=queue, ai_enabled=enabled, disk_bytes=disk, read_ms=reads,
+                    release=self.release, ts=now, boot=self.boot, attempts=self.attempts, errors=self.errors,
                     added=self.added, cpu_pct=round(100*(cpu-self.previous[1])/max(.01, wall-self.previous[0]), 2),
                     peak_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
                     overdue=sum(r["next_due"] < now-60 for r in rows),

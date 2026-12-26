@@ -2,7 +2,7 @@
 
 [二期规格](PHASE-2.md) · [集中验收](PHASE-2-ACCEPTANCE.md) · [一期 M5](M5.md) · [A 版原型](../prototype/Shiqu-v4.html)
 
-**开发自测 25/30，集中验收 2/6。M10（卡 44～48）开发自测已完成，待用户集中验收。** 任务从 24 号接续一期。全部为二期必交项，批次和直接依赖决定顺序。
+**开发自测通过 26/30，集中验收 2/6。M11 本地开发与隔离自测已覆盖 49～53，50～53 仍缺实机或签收证据。** 任务从 24 号接续一期。全部为二期必交项，批次和直接依赖决定顺序。
 
 | 批次 | 用户集中查看 | 卡号 | 初估 | 结论 |
 | --- | --- | --- | ---: | --- |
@@ -108,15 +108,17 @@
 
 ## M11 迁移、七日试读与交付
 
-[本批集中验收](PHASE-2-ACCEPTANCE.md#m11) · 前置 M10 通过
+[本批集中验收](PHASE-2-ACCEPTANCE.md#m11) · [候选包、复验与缺口](M11.md)
+
+按用户本轮指令先做 M11 隔离开发。M8～M10 结论未变，未升级线上 NAS 或手机。51、52 的实测窗口须在 50 实机复验后启动，53 只完成候选包核查。
 
 | 状态 | 开发卡 | 直接依赖 | 估算 | 验收 |
 | --- | --- | --- | ---: | --- |
-| 待开发 | [49 管理存储并保护收藏](../.scratch/phase-2/issues/49-retention.md) | 47、42、38 | 1 人日 | [V49](PHASE-2-ACCEPTANCE.md#v49) |
-| 待开发 | [50 在 Z2S 演练升级、隔离恢复与回退](../.scratch/phase-2/issues/50-restore.md) | 49、48 | 1.5 人日 | [V50](PHASE-2-ACCEPTANCE.md#v50) |
-| 待开发 | [51 真机验证阅读与资源占用](../.scratch/phase-2/issues/51-device.md) | 50 | 1 人日 | [V51](PHASE-2-ACCEPTANCE.md#v51) |
-| 待开发 | [52 连续七天对比真实阅读体验](../.scratch/phase-2/issues/52-trial.md) | 50 | 1 人日 | [V52](PHASE-2-ACCEPTANCE.md#v52) |
-| 待开发 | [53 核对二期交付并集中签收](../.scratch/phase-2/issues/53-release.md) | 51、52 | 0.5 人日 | [V53](PHASE-2-ACCEPTANCE.md#v53) |
+| 自测通过 | [49 管理存储并保护收藏](../.scratch/phase-2/issues/49-retention.md) | 47、42、38 | 1 人日 | [V49](PHASE-2-ACCEPTANCE.md#v49) |
+| 待实测 · Z2S 与同签名覆盖 | [50 在 Z2S 演练升级、隔离恢复与回退](../.scratch/phase-2/issues/50-restore.md) | 49、48 | 1.5 人日 | [V50](PHASE-2-ACCEPTANCE.md#v50) |
+| 待实测 · 真机和 24 小时 | [51 真机验证阅读与资源占用](../.scratch/phase-2/issues/51-device.md) | 50 | 1 人日 | [V51](PHASE-2-ACCEPTANCE.md#v51) |
+| 待实测 · 同版七日与账单 | [52 连续七天对比真实阅读体验](../.scratch/phase-2/issues/52-trial.md) | 50 | 1 人日 | [V52](PHASE-2-ACCEPTANCE.md#v52) |
+| 待验 · 缺同版证据 | [53 核对二期交付并集中签收](../.scratch/phase-2/issues/53-release.md) | 51、52 | 0.5 人日 | [V53](PHASE-2-ACCEPTANCE.md#v53) |
 
 ## 首批启动指令
 

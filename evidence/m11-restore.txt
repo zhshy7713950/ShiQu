@@ -1,0 +1,27 @@
+2026-12-26 · Mac · 1.0.1 (23) · 已从 NAS 候选归档解包，未连接生产卷
+python -m checks.verify_restore
+CLEANUP: {"cutoff": 1795698804, "posts_deleted": 1, "entries_deleted": 1, "media_deleted": 1, "media_bytes": 450, "posts_remaining": 2, "saves_remaining": 1}
+BACKUP: {"version": "1.0.1", "count_tables": ["ai_feedback", "ai_jobs", "ai_key_models", "ai_keys", "ai_ledger", "ai_models", "ai_monthly_archive", "ai_providers", "ai_results", "ai_settings", "daily_edition_items", "daily_editions", "entries", "folders", "hidden_topics", "likes", "post_comments", "post_scores", "posts", "read_history", "saves", "sessions", "sources"], "created_at": 1798290804, "sha256": "dd3d36d119c692b047971d3da5287150dfcd85eb5b3d3a52d1e9def9a1b73119", "counts": {"ai_feedback": 0, "ai_jobs": 0, "ai_key_models": 0, "ai_keys": 0, "ai_ledger": 0, "ai_models": 0, "ai_monthly_archive": 0, "ai_providers": 0, "ai_results": 0, "ai_settings": 1, "daily_edition_items": 0, "daily_editions": 0, "entries": 2, "folders": 1, "hidden_topics": 1, "likes": 1, "post_comments": 0, "post_scores": 0, "posts": 2, "read_history": 1, "saves": 1, "sessions": 1, "sources": 1}}
+CORRUPT_REJECTED: 备份文件格式无效或已损坏
+EXISTING_REJECTED: 目标目录已存在数据，拒绝覆盖；请指定空目录或独立测试卷
+RESTORE: {"ai_feedback": 0, "ai_jobs": 0, "ai_key_models": 0, "ai_keys": 0, "ai_ledger": 0, "ai_models": 0, "ai_monthly_archive": 0, "ai_providers": 0, "ai_results": 0, "ai_settings": 1, "daily_edition_items": 0, "daily_editions": 0, "entries": 2, "folders": 1, "hidden_topics": 1, "likes": 1, "post_comments": 0, "post_scores": 0, "posts": 2, "read_history": 1, "saves": 1, "sessions": 1, "sources": 1}
+RESTORE DRILL PASS
+python -m unittest server.test_m11 -v
+test_incomplete_phase2_schema_is_rejected (server.test_m11.RestoreTests.test_incomplete_phase2_schema_is_rejected) ... ok
+test_unknown_version_cannot_install (server.test_m11.RestoreTests.test_unknown_version_cannot_install) ... ok
+test_upgrade_and_rebuild_without_master_key (server.test_m11.RestoreTests.test_upgrade_and_rebuild_without_master_key) ... ok
+test_private_storage_and_manual_cache (server.test_m11.StorageTests.test_private_storage_and_manual_cache) ... ok
+test_retention_boundaries_and_protected_records (server.test_m11.StorageTests.test_retention_boundaries_and_protected_records) ... ok
+test_revoked_saved_score_is_no_longer_readable (server.test_m11.StorageTests.test_revoked_saved_score_is_no_longer_readable) ... ok
+test_saved_discussion_requires_permission (server.test_m11.StorageTests.test_saved_discussion_requires_permission) ... ok
+test_scheduled_cycle_keeps_saved_translation_and_pending_job (server.test_m11.StorageTests.test_scheduled_cycle_keeps_saved_translation_and_pending_job) ... ok
+test_two_gib_limit_with_sparse_files (server.test_m11.StorageTests.test_two_gib_limit_with_sparse_files) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 2.924s
+
+OK
+V50 phase1 {'entries': 15, 'folders': 1, 'hidden_topics': 0, 'likes': 1, 'posts': 15, 'read_history': 1, 'saves': 2, 'sessions': 1, 'sources': 1} restored {'ai_feedback': 0, 'ai_jobs': 1, 'ai_key_models': 3, 'ai_keys': 2, 'ai_ledger': 1, 'ai_models': 2, 'ai_monthly_archive': 0, 'ai_providers': 1, 'ai_results': 1, 'ai_settings': 1, 'daily_edition_items': 0, 'daily_editions': 0, 'entries': 15, 'folders': 1, 'hidden_topics': 0, 'likes': 1, 'post_comments': 0, 'post_scores': 0, 'posts': 15, 'read_history': 2, 'saves': 3, 'sessions': 1, 'sources': 1} sha256 b5bc16880d1f3555975299ba77281f20d06d3eff355ff110399f72a35a7c4e6f
+V49 AI cache {'count': 2, 'bytes': 105} {'count': 1, 'bytes': 53}
+V49 before {'posts': {'count': 15, 'bytes': 4478}, 'results': {'count': 0, 'bytes': 0}, 'comments': {'count': 1, 'bytes': 33}, 'jobs': {'count': 5, 'bytes': 277}, 'ledger': {'count': 3, 'bytes': 241}, 'feedback': {'count': 1, 'bytes': 32}, 'editions': {'count': 2, 'bytes': 134}, 'media': {'count': 0, 'bytes': 0}, 'media_limit': 2147483648} after {'posts': {'count': 14, 'bytes': 4186}, 'results': {'count': 0, 'bytes': 0}, 'comments': {'count': 0, 'bytes': 0}, 'jobs': {'count': 3, 'bytes': 167}, 'ledger': {'count': 2, 'bytes': 168}, 'feedback': {'count': 1, 'bytes': 31}, 'editions': {'count': 1, 'bytes': 67}, 'media': {'count': 0, 'bytes': 0}, 'media_limit': 2147483648}
+V49 sparse media {'count': 2, 'bytes': 2147483649} {'count': 1, 'bytes': 1073741824}

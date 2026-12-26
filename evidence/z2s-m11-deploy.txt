@@ -1,0 +1,47 @@
+Z2S shiqu · 2026-12-26 21:30–21:33 (UTC+8) · 最新工作树部署记录（M11 本地改动）
+
+本地工作树打包
+  包路径: .build/m11/shiqu-src.tar.gz
+  包大小: 185892 bytes
+  SHA-256: 943ed58eaa61ddda4237e7503150ae2cf41a656fbc466dd6eafe3efb3d81db62
+  内容: server/*.py（27 个，含 test_m11.py）、requirements.txt、m5-catalog.json、checks/{__init__,verify_restore}.py
+  本地校验: server 单元测试 85/85 通过；checks.m11_release.verify 确认包内文件与当前工作树逐文件一致
+  覆盖前远程包备份: .build/backup/shiqu-src-before-m11.tar.gz
+  备份 SHA-256: 08abb47ad0344887b292a49ed63f64e49b2eb21c38a8c449d5098869de825c35（与 .build/m10/shiqu-src.tar.gz 一致）
+  覆盖前数据库快照: .build/backup/reader-before-m11.sqlite
+
+上传与重启
+  远程目标: /sata1/my/data/shiqu/shiqu-src.tar.gz
+  上传响应: HTTP 200，远程 size=185892，change_time=1798291866
+  远程文件 SHA-256 与本地一致: 943ed58eaa61ddda4237e7503150ae2cf41a656fbc466dd6eafe3efb3d81db62
+  重启方式: 极空间本地网关 /zdocker/container_op?container_id=e2b65dfbcb64ce60740a77709a4c8ff2fea593785e1a41085d5770247fbcc30d&action=restart，响应 code=200
+  容器状态: shiqu running（重启后容器 ID 仍为 e2b65dfbcb64ce60740a77709a4c8ff2fea593785e1a41085d5770247fbcc30d）
+  新启动观察指纹: 369459cc18d4（旧 4d64157778ba）；boot=1798291924（旧 1798288001）
+  说明: 容器侧指纹包含首次部署遗留的 AppleDouble 文件（.___init__.py 等 8 个）；仅当前发布包 27 个 .py 的指纹为 3b6249055e40
+  新生成标记: data/m5-start-369459cc18d4、data/m5-restore-ok-369459cc18d4
+
+健康检查
+  GET http://127.0.0.1:10002/healthz -> {"ok":true,"version":"1.0.1","arch":"aarch64"}（重启后约 22.3 秒）
+  GET http://127.0.0.1:10002/v1/posts -> HTTP 401（未登录拒绝正常）
+  GET http://127.0.0.1:10002/v1/events -> HTTP 401
+  GET http://127.0.0.1:10002/v1/storage -> HTTP 401（M11 新路由已加载，非 404）
+  DELETE http://127.0.0.1:10002/v1/storage/cache -> HTTP 401（未授权未执行）
+  DELETE http://127.0.0.1:10002/v1/storage/expired -> HTTP 401（未授权未执行）
+  GET http://127.0.0.1:10002/v1/editions/today -> HTTP 401
+
+数据迁移核对（重启前快照 vs 重启后数据库）
+  PRAGMA integrity_check: ok
+  posts 648 -> 648；entries 657 -> 657；sessions 2 -> 2；sources 24 -> 24；saves 0 -> 0；read_history 123 -> 123；folders 0 -> 0；hidden_topics 0 -> 0
+  schema_migrations 5 -> 6（已应用 m11_v1）
+  说明: 部署仅覆盖源码归档并重启容器，/shiqu/data 数据卷保持原样。
+
+iPhone 真机原位升级
+  构建: DEVELOPMENT_TEAM=XK9466FZ8C bash checks/package_ipa.sh 24 1.0.1
+  包路径: .build/ipa/Shiqu-1.0.1-b24-signed.ipa
+  IPA SHA-256: f8dd01c97e342984217a6974861be1d5a7fada1195c66e3dccdd60b53a8e694b
+  包信息: bundle local.shiyue.Shiqu，version 1.0.1，bundleVersion 24，arm64，签名团队 XK9466FZ8C，codesign --verify --deep --strict 通过
+  说明: 原候选 Build 23 构建于 21:07；21:25 的 4 处本地 Swift UI 调整（AIManagementView/AITaskCenterView/DiscoverView/Sources 的配色与开关样式）晚于 Build 23，故以 Build 24 重新签名构建，包含当前全部最新本地改动
+  安装: xcrun devicectl device install app --device 00008150-00024CE13608401C .build/device-derived/Build/Products/Release-iphoneos/Shiqu.app
+  设备: ZhaSy（iPhone 17 Pro，iOS 27.2.1 24B156）
+  安装前: version 1.0.1，bundleVersion 22
+  安装后核验: bundle local.shiyue.Shiqu，version 1.0.1，bundleVersion 24（原位覆盖升级，未卸载）

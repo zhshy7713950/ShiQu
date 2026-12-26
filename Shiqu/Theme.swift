@@ -187,10 +187,21 @@ struct ShiquSectionHeader: View {
   }
 }
 
+@MainActor
+final class AppIconSelection: ObservableObject {
+  static let shared = AppIconSelection()
+  @Published private(set) var current = UIApplication.shared.alternateIconName
+
+  func refresh() {
+    current = UIApplication.shared.alternateIconName
+  }
+}
+
 struct BrandMark: View {
+  @ObservedObject private var icon = AppIconSelection.shared
   let size: CGFloat
   var body: some View {
-    Image("Mark").resizable().frame(width: size, height: size)
+    Image("Mark" + (icon.current ?? "")).resizable().frame(width: size, height: size)
       .clipShape(RoundedRectangle(cornerRadius: size * 0.235, style: .continuous))
       .accessibilityHidden(true)
   }

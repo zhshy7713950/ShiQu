@@ -128,11 +128,20 @@ def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_s
                 "INSERT INTO meta(key, value) VALUES('default_source_seeded', '1')"
             )
 
+        _ensure_column(db, "sources", "subscribed_at", "INTEGER")
+        # Legacy subscriptions have no creation time. Freeze the earliest known
+        # collection once so later retention cannot make an old feed look new.
+        db.execute("""UPDATE sources SET subscribed_at = coalesce((
+            SELECT min(p.collected) FROM entries e JOIN posts p ON p.id=e.post
+            WHERE e.source_id=sources.id
+        ), 0) WHERE subscribed_at IS NULL""")
+
     _migrate_m6(directory, now=now, _on_m6_step=_on_m6_step)
     _migrate_m7(directory, now=now, _on_m7_step=_on_m7_step)
     _migrate_m8(directory, now=now, _on_m8_step=_on_m8_step)
     _migrate_m9(directory, now=now, _on_m9_step=_on_m9_step)
     _migrate_m10(directory, now=now, _on_m10_step=_on_m10_step)
+    _migrate_m11(directory, now)
 
 
 def _migrate_m6(directory, *, now=time, _on_m6_step=None):
@@ -806,3 +815,27 @@ def _migrate_m10(directory, *, now=time, _on_m10_step=None):
             raise
     finally:
         conn.close()
+
+
+def _migrate_m11(directory, now):
+    with database(directory) as db:
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT 1 FROM schema_migrations WHERE version='m11_v1'").fetchone():
+            return
+        db.execute("""CREATE TABLE ai_monthly_archive (
+            month_key TEXT PRIMARY KEY, requests INTEGER NOT NULL,
+            settled_micro INTEGER NOT NULL, tokens INTEGER NOT NULL)""")
+        # Feedback outlives posts. Never associate an orphan with a reused post id.
+        db.execute("ALTER TABLE ai_feedback RENAME TO old_feedback")
+        db.execute("""CREATE TABLE ai_feedback (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            post_id INTEGER REFERENCES posts(id) ON DELETE SET NULL,
+            result_id INTEGER REFERENCES ai_results(id) ON DELETE SET NULL,
+            target_type TEXT NOT NULL, issue_type TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '', result_model_id TEXT NOT NULL DEFAULT '',
+            result_content_hash TEXT NOT NULL DEFAULT '', result_rule_version TEXT NOT NULL DEFAULT '',
+            created_at INTEGER NOT NULL)""")
+        db.execute("INSERT INTO ai_feedback SELECT * FROM old_feedback")
+        db.execute("DROP TABLE old_feedback")
+        db.execute("CREATE INDEX idx_ai_feedback_post ON ai_feedback(post_id, created_at DESC)")
+        db.execute("INSERT INTO schema_migrations VALUES('m11_v1', ?)", (int(now()),))

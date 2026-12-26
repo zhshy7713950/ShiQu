@@ -1,5 +1,6 @@
 """Summarize the first 24 hours in a Z2S m5.jsonl export, starting with the selected build."""
 import argparse
+from statistics import median
 import json
 from pathlib import Path
 
@@ -30,7 +31,26 @@ def summarize(path, start):
             ts = row["success"].get(str(source))
             if ts and start <= ts <= row["ts"]:
                 rounds.setdefault(source, set()).add(ts)
+    reads = {k: [v for r in records for v in r.get("read_ms", {}).get(k, [])] for k in ("on","off")}
+    load = {}
+    for key, enabled in (("off", False), ("on", True)):
+        samples = [r for r in records if r.get("ai_enabled") is enabled]
+        if samples:
+            load[key] = {
+                "samples": len(samples),
+                "max_queue": max(r["queue"] for r in samples),
+                "max_interval_cpu_percent": max(r["cpu_pct"] for r in samples),
+                "peak_process_kib": max(r["peak_kib"] for r in samples),
+                "disk_bytes": samples[-1]["disk_bytes"],
+            }
     return {
+        "load": load,
+        "max_queue": max((r["queue"] for r in records if "queue" in r), default=None),
+        "end_queue": records[-1].get("queue"),
+        "disk_growth_bytes": (records[-1]["disk_bytes"] - records[0]["disk_bytes"]
+                              if all("disk_bytes" in r for r in records) else None),
+        "read_median_ms": {k: median(v) if v else None for k,v in reads.items()},
+        "read_samples": {k: len(v) for k,v in reads.items()},
         "release": release,
         "two_round_ids": sorted(k for k,v in rounds.items() if len(v) >= 2 and k in records[-1]["usable"]),
         "seconds_observed": records[-1]["ts"] - records[0]["ts"],

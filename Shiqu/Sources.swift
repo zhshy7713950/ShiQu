@@ -318,7 +318,7 @@ struct SourceEditor: View {
               Text(label).tag(value)
             }
           }
-          Toggle("允许补全原文正文", isOn: $allowExtract)
+          Toggle("允许补全原文正文", isOn: $allowExtract).tint(Theme.statusHealthy)
           Picker("评论授权", selection: $commentPolicy) {
             ForEach(commentPolicies, id: \.0) { value, label in
               Text(label).tag(value)

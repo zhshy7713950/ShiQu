@@ -1,0 +1,97 @@
+2026-12-26 · 1.0.1 (23) · Mac · .venv/bin/python -m unittest discover -v
+M11 使用固定样本和隔离卷。负载时间窗与账单为合成输入，真实观察未开始。
+test_observed_detail_has_no_article_or_session_content (checks.test_m11.LoadTests.test_observed_detail_has_no_article_or_session_content) ...
+ok
+test_same_build_load_and_reading_baseline (checks.test_m11.LoadTests.test_same_build_load_and_reading_baseline) ... ok
+test_unbuilt_or_mixed_package_cannot_pass (checks.test_m11.ReleaseTests.test_unbuilt_or_mixed_package_cannot_pass) ... ok
+test_week_is_contiguous_same_release_and_weighted (checks.test_m11.TrialTests.test_week_is_contiguous_same_release_and_weighted) ... ok
+test_changed_release (checks.test_m5.ObservationTests.test_changed_release) ... ok
+test_counts_only_window (checks.test_m5.ObservationTests.test_counts_only_window) ... ok
+test_gap (checks.test_m5.ObservationTests.test_gap) ... ok
+test_login_expiry_and_revocation (server.test_api.Authentication.test_login_expiry_and_revocation) ... ok
+test_private_without_credentials (server.test_api.Authentication.test_private_without_credentials) ... ok
+test_reset_invalidates_existing_sessions (server.test_api.Authentication.test_reset_invalidates_existing_sessions) ... ok
+test_atom_feed_and_redirect_to_private_ip_blocked (server.test_api.BodyExtractionTests.test_atom_feed_and_redirect_to_private_ip_blocked) ... ok
+test_full_summary_unauthorized_failed_and_noise_filtering (server.test_api.BodyExtractionTests.test_full_summary_unauthorized_failed_and_noise_filtering) ... ok
+test_inline_emoji_folded_and_tiny_icons_dropped (server.test_api.BodyExtractionTests.test_inline_emoji_folded_and_tiny_icons_dropped) ... ok
+test_catalog_import_idempotent_rejects_private_and_keeps_paused_state (server.test_api.CatalogAndProtocolTests.test_catalog_import_idempotent_rejects_private_and_keeps_paused_state) ... ok
+test_rss1_rdf_v2ex_and_lobsters_json_parsing (server.test_api.CatalogAndProtocolTests.test_rss1_rdf_v2ex_and_lobsters_json_parsing) ... ok
+test_channels_hide_restore_and_all_hidden_flag (server.test_api.ChannelsAndMaskingTests.test_channels_hide_restore_and_all_hidden_flag) ... ok
+test_cross_source_dedup_keeps_discussions_and_distinct_params (server.test_api.DeduplicationTests.test_cross_source_dedup_keeps_discussions_and_distinct_params) ... ok
+test_healthz_is_public_and_minimal (server.test_api.Deployment.test_healthz_is_public_and_minimal) ... ok
+test_migrate_is_idempotent_on_m1_schema (server.test_api.Deployment.test_migrate_is_idempotent_on_m1_schema) ... ok
+test_net_rejects_non_public_and_bad_redirects (server.test_api.Deployment.test_net_rejects_non_public_and_bad_redirects) ... ok
+test_restart_preserves_account_session_and_posts (server.test_api.Deployment.test_restart_preserves_account_session_and_posts) ... ok
+test_hn_json_distinguishes_link_text_zero_unknown_and_dedup (server.test_api.ForumDiscussionTests.test_hn_json_distinguishes_link_text_zero_unknown_and_dedup) ... ok
+test_auth_required_for_m3_personal_routes (server.test_api.HistoryAndLikesTests.test_auth_required_for_m3_personal_routes) ... ok
+test_read_history_and_likes_idempotent_across_sessions (server.test_api.HistoryAndLikesTests.test_read_history_and_likes_idempotent_across_sessions) ... ok
+test_consistent_backup_restore_to_isolated_dir_and_reject_corrupt_or_existing (server.test_api.MaintenanceAndRestoreTests.test_consistent_backup_restore_to_isolated_dir_and_reject_corrupt_or_existing) ... ok
+test_resolve_public_ip_doh_fallback (server.test_api.MaintenanceAndRestoreTests.test_resolve_public_ip_doh_fallback) ... ok
+test_retention_cleanup_prunes_old_ordinary_posts_preserves_saves_and_caps_media (server.test_api.MaintenanceAndRestoreTests.test_retention_cleanup_prunes_old_ordinary_posts_preserves_saves_and_caps_media) ... ok
+test_source_icon_discovery_cache_and_hydration (server.test_api.MaintenanceAndRestoreTests.test_source_icon_discovery_cache_and_hydration) ... ok
+test_recommend_latest_hot_paging_and_discover_consistency (server.test_api.RankingTests.test_recommend_latest_hot_paging_and_discover_consistency) ... ok
+test_discussion_has_no_image (server.test_api.Reading.test_discussion_has_no_image) ... ok
+test_insert_and_retry_do_not_change_snapshot (server.test_api.Reading.test_insert_and_retry_do_not_change_snapshot) ... ok
+test_no_demo_content_in_clean_library (server.test_api.Reading.test_no_demo_content_in_clean_library) ... ok
+test_page_order_across_tied_times (server.test_api.Reading.test_page_order_across_tied_times) ... ok
+test_read_first_story (server.test_api.Reading.test_read_first_story) ... ok
+test_saves_persist_across_restart_and_folders_organize (server.test_api.SavesAndFoldersTests.test_saves_persist_across_restart_and_folders_organize) ... ok
+test_scheduled_tick_runs_once_per_window_and_recovers_after_faults (server.test_api.SchedulerTests.test_scheduled_tick_runs_once_per_window_and_recovers_after_faults) ... ok
+test_search_all_and_saved_scopes (server.test_api.SearchTests.test_search_all_and_saved_scopes) ... ok
+test_source_crud_pause_resume_and_delete_preserves_posts (server.test_api.SourceManagementTests.test_source_crud_pause_resume_and_delete_preserves_posts) ... ok
+test_non_public_destination_rejected (server.test_api.Subscription.test_non_public_destination_rejected) ... ok
+test_refresh (server.test_api.Subscription.test_refresh) ... ok
+test_refresh_repopulates_evicted_feed_despite_unchanged_etag (server.test_api.Subscription.test_refresh_repopulates_evicted_feed_despite_unchanged_etag) ... ok
+test_timeout_keeps_library (server.test_api.Subscription.test_timeout_keeps_library) ... ok
+test_24h_priority_caps_event_dedup_hidden_privacy_and_48h_relaxation (server.test_m10.TestCard44ExplainableSelection.test_24h_priority_caps_event_dedup_hidden_privacy_and_48h_relaxation) ... ok
+test_fewer_when_quality_insufficient_and_empty_explanation (server.test_m10.TestCard44ExplainableSelection.test_fewer_when_quality_insufficient_and_empty_explanation) ... ok
+test_schedule_0630_0645_0700_timeout_fallback_backfill_and_supplement (server.test_m10.TestCard45ScheduleAndBackfill.test_schedule_0630_0645_0700_timeout_fallback_backfill_and_supplement) ... ok
+test_30day_boundary_frozen_order_live_progress_and_retention_cleanup (server.test_m10.TestCard47ArchiveProgressAndExpiredPosts.test_30day_boundary_frozen_order_live_progress_and_retention_cleanup) ... ok
+test_four_failure_matrix_zero_outbound_when_off_inflight_settle_and_recovery (server.test_m10.TestCard48DegradationAndRecovery.test_four_failure_matrix_zero_outbound_when_off_inflight_settle_and_recovery) ... ok
+test_m10_migration_rollback_idempotency_and_capabilities_upgrade (server.test_m10.TestM10MigrationAndCapabilities.test_m10_migration_rollback_idempotency_and_capabilities_upgrade) ... ok
+test_incomplete_phase2_schema_is_rejected (server.test_m11.RestoreTests.test_incomplete_phase2_schema_is_rejected) ... ok
+test_unknown_version_cannot_install (server.test_m11.RestoreTests.test_unknown_version_cannot_install) ... ok
+test_upgrade_and_rebuild_without_master_key (server.test_m11.RestoreTests.test_upgrade_and_rebuild_without_master_key) ... ok
+test_private_storage_and_manual_cache (server.test_m11.StorageTests.test_private_storage_and_manual_cache) ... ok
+test_retention_boundaries_and_protected_records (server.test_m11.StorageTests.test_retention_boundaries_and_protected_records) ... ok
+test_revoked_saved_score_is_no_longer_readable (server.test_m11.StorageTests.test_revoked_saved_score_is_no_longer_readable) ... ok
+test_saved_discussion_requires_permission (server.test_m11.StorageTests.test_saved_discussion_requires_permission) ... ok
+test_scheduled_cycle_keeps_saved_translation_and_pending_job (server.test_m11.StorageTests.test_scheduled_cycle_keeps_saved_translation_and_pending_job) ... ok
+test_two_gib_limit_with_sparse_files (server.test_m11.StorageTests.test_two_gib_limit_with_sparse_files) ... ok
+test_idempotent_double_start_defaults_off_and_preserves_phase1_client (server.test_m6.TestCard24Migration.test_idempotent_double_start_defaults_off_and_preserves_phase1_client) ... ok
+test_mid_migration_failure_rolls_back_and_retries_cleanly (server.test_m6.TestCard24Migration.test_mid_migration_failure_rolls_back_and_retries_cleanly) ... ok
+test_four_providers_multi_keys_models_endpoints_bindings_and_validation (server.test_m6.TestCard25Profiles.test_four_providers_multi_keys_models_endpoints_bindings_and_validation) ... ok
+test_encryption_desensitization_missing_key_recovery_and_revoked_device (server.test_m6.TestCard26Secrets.test_encryption_desensitization_missing_key_recovery_and_revoked_device) ... ok
+test_concurrency_alert_rollover_unknown_grant_timeout_and_reconcile (server.test_m6.TestCard27Ledger.test_concurrency_alert_rollover_unknown_grant_timeout_and_reconcile) ... ok
+test_controlled_title_translation_privacy_timeout_fallback_and_free_probe (server.test_m6.TestCard28FirstRun.test_controlled_title_translation_privacy_timeout_fallback_and_free_probe) ... ok
+test_thinking_disabled_fallback_and_reasoning_only_empty_error (server.test_m6.TestCard28FirstRun.test_thinking_disabled_fallback_and_reasoning_only_empty_error) ... ok
+test_dedupe_priority_single_concurrency_and_nonblocking_reading (server.test_m7.TestCard29Jobs.test_dedupe_priority_single_concurrency_and_nonblocking_reading) ... ok
+test_m7_migration_rollback_and_idempotency (server.test_m7.TestCard29Jobs.test_m7_migration_rollback_and_idempotency) ... ok
+test_restart_recovery_queued_free_running_and_billable_running (server.test_m7.TestCard29Jobs.test_restart_recovery_queued_free_running_and_billable_running) ... ok
+test_model_key_shared_provider_cooldown_permission_safety_and_max_attempts (server.test_m7.TestCard30Routing.test_model_key_shared_provider_cooldown_permission_safety_and_max_attempts) ... ok
+test_paid_uncertain_failure_never_fails_over_or_retries (server.test_m7.TestCard30Routing.test_paid_uncertain_failure_never_fails_over_or_retries) ... ok
+test_four_platforms_probe_usage_reasoning_and_error_mapping (server.test_m7.TestCard31Providers.test_four_platforms_probe_usage_reasoning_and_error_mapping) ... ok
+test_policies_priority_master_switch_and_free_exhausted_consent (server.test_m7.TestCard32Controls.test_policies_priority_master_switch_and_free_exhausted_consent) ... ok
+test_status_stats_pause_background_cancel_and_safe_retry (server.test_m7.TestCard33TaskCenter.test_status_stats_pause_background_cancel_and_safe_retry) ... ok
+test_cache_reuse_across_key_and_default_model_and_isolation (server.test_m8.TestCard34CacheAndStale.test_cache_reuse_across_key_and_default_model_and_isolation) ... ok
+test_m8_migration_idempotent (server.test_m8.TestCard34CacheAndStale.test_m8_migration_idempotent) ... ok
+test_foreign_language_detection_cases (server.test_m8.TestCard35AutoTitleTranslate.test_foreign_language_detection_cases) ... ok
+test_mixed_feed_only_new_allowed_foreign_auto_translated_no_backfill (server.test_m8.TestCard35AutoTitleTranslate.test_mixed_feed_only_new_allowed_foreign_auto_translated_no_backfill) ... ok
+test_async_full_translate_streams_segments_progressively_and_respects_force (server.test_m8.TestCard36BilingualFullTranslate.test_async_full_translate_streams_segments_progressively_and_respects_force) ... ok
+test_blocks_preserve_code_and_links_and_partial_resume_skips_paid_segments (server.test_m8.TestCard36BilingualFullTranslate.test_blocks_preserve_code_and_links_and_partial_resume_skips_paid_segments) ... ok
+test_full_excerpt_short_and_insufficient_samples (server.test_m8.TestCard37DualLayerSummary.test_full_excerpt_short_and_insufficient_samples) ... ok
+test_feedback_stays_local_works_when_ai_off_and_regen_checks_budget (server.test_m8.TestCard38FeedbackAndSafeRegen.test_feedback_stays_local_works_when_ai_off_and_regen_checks_budget) ... ok
+test_weights_boundaries_and_short_post_fairness (server.test_m9.TestCard39QualityAndScoring.test_weights_boundaries_and_short_post_fairness) ... ok
+test_snapshot_stability_tags_low_score_and_modes (server.test_m9.TestCard40ExplainableRecommendAndPaging.test_snapshot_stability_tags_low_score_and_modes) ... ok
+test_deterministic_ai_folding_and_persistent_split (server.test_m9.TestCard43EventClusteringAndSplit.test_deterministic_ai_folding_and_persistent_split) ... ok
+test_policies_fetch_revoke_translation_and_dissent_overview (server.test_m9.TestCards41And42CommentsAndDiscussion.test_policies_fetch_revoke_translation_and_dissent_overview) ... ok
+test_translated_title_returned_across_all_lists_and_search (server.test_m9.TestTranslatedTitlesEverywhere.test_translated_title_returned_across_all_lists_and_search) ... ok
+
+----------------------------------------------------------------------
+Ran 85 tests in 28.100s
+
+OK
+V50 phase1 {'entries': 15, 'folders': 1, 'hidden_topics': 0, 'likes': 1, 'posts': 15, 'read_history': 1, 'saves': 2, 'sessions': 1, 'sources': 1} restored {'ai_feedback': 0, 'ai_jobs': 1, 'ai_key_models': 3, 'ai_keys': 2, 'ai_ledger': 1, 'ai_models': 2, 'ai_monthly_archive': 0, 'ai_providers': 1, 'ai_results': 1, 'ai_settings': 1, 'daily_edition_items': 0, 'daily_editions': 0, 'entries': 15, 'folders': 1, 'hidden_topics': 0, 'likes': 1, 'post_comments': 0, 'post_scores': 0, 'posts': 15, 'read_history': 2, 'saves': 3, 'sessions': 1, 'sources': 1} sha256 9c7f89fb29d4114d6d0fb2c29a077dd30c387ea3ecdab554e3615711cd3b9bc3
+V49 AI cache {'count': 2, 'bytes': 105} {'count': 1, 'bytes': 53}
+V49 before {'posts': {'count': 15, 'bytes': 4478}, 'results': {'count': 0, 'bytes': 0}, 'comments': {'count': 1, 'bytes': 33}, 'jobs': {'count': 5, 'bytes': 277}, 'ledger': {'count': 3, 'bytes': 241}, 'feedback': {'count': 1, 'bytes': 32}, 'editions': {'count': 2, 'bytes': 134}, 'media': {'count': 0, 'bytes': 0}, 'media_limit': 2147483648} after {'posts': {'count': 14, 'bytes': 4186}, 'results': {'count': 0, 'bytes': 0}, 'comments': {'count': 0, 'bytes': 0}, 'jobs': {'count': 3, 'bytes': 167}, 'ledger': {'count': 2, 'bytes': 168}, 'feedback': {'count': 1, 'bytes': 31}, 'editions': {'count': 1, 'bytes': 67}, 'media': {'count': 0, 'bytes': 0}, 'media_limit': 2147483648}
+V49 sparse media {'count': 2, 'bytes': 2147483649} {'count': 1, 'bytes': 1073741824}

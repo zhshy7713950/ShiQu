@@ -9,6 +9,7 @@ import uvicorn
 from . import maintenance
 from .app import VERSION, create_app
 from .auth import initialize
+from .extract import feed_size_limit
 from .net import safe_fetch
 from .source import import_catalog
 from .storage import migrate
@@ -67,7 +68,8 @@ if options.command == "serve":
         directory,
         demo=options.demo,
         fetch=lambda url, headers=None: safe_fetch(
-            url, headers=headers, timeout=12.0, ip_overrides=overrides or None
+            url, headers=headers, timeout=12.0, ip_overrides=overrides or None,
+            max_bytes=feed_size_limit(url),
         ),
         background=True,
         poll_interval=options.poll_interval,

@@ -3,7 +3,42 @@ import Foundation
 
 // Explicit Xcode launch argument only. No titles, account identifiers, URLs or tokens.
 enum ReleaseCheck {
+  // Compare rankings against the same post ID boundary across deployments.
+  private static func verifyFeed(_ reader: Reader, snapshot: Int) async {
+    let file = URL.documentsDirectory.appendingPathComponent("feed-check.txt")
+    var lines = ["build=\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?")"]
+    func record(_ line: String) {
+      lines.append(line)
+      try? lines.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+    }
+    record("snapshot=\(snapshot)")
+    do {
+      let sources: [SourceItem] = try await reader.load("/v1/sources")
+      let ids = Dictionary(sources.map { ($0.name, $0.id) }, uniquingKeysWith: min)
+      for mode in ["latest", "recommend"] {
+        var cursor: String? = "\(mode).\(snapshot).0"
+        for pageIndex in 1...(mode == "latest" ? 1 : 3) {
+          guard let position = cursor else { break }
+          let page: Page = try await reader.load("/v1/posts?mode=\(mode)&cursor=\(position)")
+          let channels = Set(page.items.map(\.topic)).count
+          let pairs = page.items.map { "\($0.id)/\(ids[$0.source] ?? 0)" }
+          record("\(mode) page=\(pageIndex) topics=\(channels) " + pairs.joined(separator: " "))
+          cursor = page.next
+        }
+      }
+      let live: Page = try await reader.load("/v1/posts?mode=recommend")
+      record("live=\(live.snapshot) sources=" + live.items.map { String(ids[$0.source] ?? 0) }.joined(separator: ","))
+    } catch { record("failed \((error as NSError).code)") }
+  }
+
   static func run(_ reader: Reader) async {
+    let args = ProcessInfo.processInfo.arguments
+    if let i = args.firstIndex(of: "-ShiquFeedCheck"), i + 1 < args.count,
+      let snapshot = Int(args[i + 1]), snapshot > 0
+    {
+      await verifyFeed(reader, snapshot: snapshot)
+      return
+    }
     guard ProcessInfo.processInfo.arguments.contains("-ShiquCheck") else { return }
     let output = URL.documentsDirectory.appendingPathComponent("m5-check.txt")
     var lines = [

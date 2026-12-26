@@ -4,7 +4,7 @@ import platform
 import secrets
 import threading
 from pathlib import Path
-from time import time
+from time import perf_counter, time
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
@@ -131,6 +131,19 @@ def create_app(
         def cover():
             return FileResponse(ROOT / "coast.jpg")
 
+    @routes.get("/v1/storage")
+    def storage():
+        return maintenance.storage_usage(directory, media_max_bytes)
+
+    @routes.delete("/v1/storage/cache")
+    def clear_cache():
+        maintenance.clear_ai_cache(directory)
+        return storage()
+
+    @routes.delete("/v1/storage/expired")
+    def clear_expired():
+        return maintenance.cleanup(directory, now=now, media_max_bytes=media_max_bytes)
+
     @routes.get("/v1/updates")
     def updates(after: int, mode: str = "latest", topic: str | None = None):
         if mode not in library.VALID_MODES:
@@ -195,7 +208,7 @@ def create_app(
                     }
 
             ranked, all_hidden = library.load_feed_candidates(
-                db, snapshot=snapshot, mode=mode, topic=topic
+                db, snapshot=snapshot, mode=mode, topic=topic, now_ts=int(now())
             )
             page_rows = ranked[offset : offset + 10]
             has_more = len(ranked) > offset + 10
@@ -225,12 +238,18 @@ def create_app(
 
     @routes.get("/v1/posts/{post_id}")
     def detail(post_id: int):
+        observer = getattr(app.state, "observation", None)
+        started = perf_counter()
         with database(directory) as db:
             row = db.execute("SELECT * FROM posts WHERE id=?", (post_id,)).fetchone()
             if not row:
                 raise HTTPException(404, "找不到文章")
             item = library.hydrate_posts(db, [row], include_blocks=True)[0]
+            if observer:
+                enabled = db.execute("SELECT enabled FROM ai_settings WHERE id=1").fetchone()[0]
         item["discussions"] = source.discussions_for_post(directory, post_id)
+        if observer:
+            observer.record_read(enabled, (perf_counter() - started) * 1000)
         return item
 
     library.register(routes, directory, now)

@@ -42,69 +42,98 @@ _TIER_RANK = {
 }
 
 
-def rank_recommend(rows: list, score_map: dict[int, dict] | None = None) -> list:
-    if not score_map:
-        ordered = rank_latest(rows)
-        buckets: dict[str, deque] = defaultdict(deque)
-        for r in ordered:
-            buckets[r["source"] or ""].append(r)
+DAY = 86400
 
-        result: list = []
-        last_source: str | None = None
-        while buckets:
-            candidates = [
-                (src, q[0])
-                for src, q in buckets.items()
-                if src != last_source
-            ]
-            if not candidates:
-                candidates = [(src, q[0]) for src, q in buckets.items()]
-            chosen_src, chosen_row = max(
-                candidates,
-                key=lambda pair: (_eff_time(pair[1]), int(pair[1]["id"])),
-            )
-            buckets[chosen_src].popleft()
-            if not buckets[chosen_src]:
-                del buckets[chosen_src]
-            result.append(chosen_row)
-            last_source = chosen_src
-        return result
+
+def recommendation_context(db, now_ts):
+    # Count each active signal once. A frequently refreshed source gets no implicit votes.
+    interests = defaultdict(int)
+    for row in db.execute("""
+        SELECT p.topic, p.source, sum(actions.weight) AS weight FROM (
+            SELECT post_id, 1 AS weight FROM read_history WHERE read_at >= :cutoff
+            UNION ALL SELECT post_id, 3 FROM likes WHERE liked_at >= :cutoff
+            UNION ALL SELECT post_id, 4 FROM saves WHERE saved_at >= :cutoff
+        ) actions JOIN posts p ON p.id = actions.post_id
+        GROUP BY p.topic, p.source
+    """, {"cutoff": now_ts - 30 * DAY}):
+        interests[("topic", row["topic"])] += row["weight"]
+        interests[("source", row["source"])] += row["weight"]
+    new_sources = {r[0]: r[1] for r in db.execute(
+        "SELECT name, max(subscribed_at) FROM sources WHERE enabled=1 AND subscribed_at > ? AND subscribed_at <= ? GROUP BY name",
+        (now_ts - DAY, now_ts),
+    )}
+    return interests, new_sources
+
+
+def rank_recommend(rows, score_map=None, *, now_ts=None, interests=None, new_sources=None, db=None):
+    from . import ai_events, ai_scoring
+
+    now_ts = int(time()) if now_ts is None else now_ts
+    interests = interests or {}
+    scores = score_map or {}
+    recent = now_ts - 3 * DAY
+
+    def sort_key(row):
+        sc = scores.get(row["id"], {})
+        tier = _TIER_RANK.get(sc.get("tier"), 2)
+        quality = sc.get("total_score")
+        affinity = min(6, interests.get(("topic", row["topic"]), 0))
+        affinity += min(6, interests.get(("source", row["source"]), 0))
+        published = _eff_time(row)
+        age_hours = max(0, now_ts - published) / 3600
+        value = (60 if quality is None else quality) + affinity - age_hours / 2
+        return (published < recent, tier, -value, -published, -row["id"])
 
     eligible = []
-    for r in rows:
-        sc = score_map.get(int(r["id"]))
-        if sc is not None:
-            if sc.get("tier") == "low" or sc.get("screen_status") in ("filtered_promo", "duplicate"):
-                continue
-        eligible.append(r)
+    for row in rows:
+        sc = scores.get(row["id"], {})
+        if sc.get("tier") == "low" or sc.get("screen_status") in ("filtered_promo", "duplicate"):
+            continue
+        if not sc and ai_scoring.is_promotional(row["title"] or "", row["body"] or ""):
+            continue
+        eligible.append(row)
+    ordered = sorted(eligible, key=sort_key)
+    # Fold before filling pages, otherwise a collapsed event can break page quotas.
+    if db is not None:
+        ordered = ai_events.fold_event_clusters_for_recommend(db, ordered)
 
-    def _sort_key(row):
-        sc = score_map.get(int(row["id"]))
-        if sc is None:
-            return (2, -60, -_eff_time(row), -int(row["id"]))
-        tr = _TIER_RANK.get(str(sc.get("tier") or "normal"), 2)
-        total = sc.get("total_score")
-        score_num = int(total) if total is not None else 60
-        return (tr, -score_num, -_eff_time(row), -int(row["id"]))
+    queues = defaultdict(deque)
+    for index, row in enumerate(ordered):
+        queues[row["source"]].append((index, row))
 
-    ordered = sorted(eligible, key=_sort_key)
-    buckets: dict[str, deque] = defaultdict(deque)
-    for r in ordered:
-        buckets[r["source"] or ""].append(r)
-
-    result: list = []
-    last_source: str | None = None
-    while buckets:
-        best_tier = min(_sort_key(q[0])[0] for q in buckets.values())
-        tier_heads = [(src, q[0]) for src, q in buckets.items() if _sort_key(q[0])[0] == best_tier]
-        non_repeat = [(src, r) for src, r in tier_heads if src != last_source]
-        candidates = non_repeat or tier_heads
-        chosen_src, chosen_row = min(candidates, key=lambda pair: _sort_key(pair[1]))
-        buckets[chosen_src].popleft()
-        if not buckets[chosen_src]:
-            del buckets[chosen_src]
-        result.append(chosen_row)
-        last_source = chosen_src
+    result = []
+    new_sources = new_sources or {}
+    unshown = set(new_sources)
+    while queues:
+        counts = defaultdict(int)
+        topics = set()
+        for slot in range(10):
+            if not queues:
+                break
+            # Relax the cap only once every remaining source has reached it.
+            choices = [s for s in queues if counts[s] < 2] or list(queues)
+            heads = {s: queues[s][0][1] for s in choices}
+            fresh = [s for s in choices if _eff_time(heads[s]) >= recent]
+            choices = fresh or choices
+            if slot in (2, 6):
+                newcomers = [s for s in fresh if s in unshown and
+                             scores.get(heads[s]["id"], {}).get("tier") != "demoted"]
+                if newcomers:
+                    # Prioritize the newest batch, then article quality within the batch.
+                    newest = max(new_sources[s] for s in newcomers)
+                    choices = [s for s in newcomers if new_sources[s] >= newest - 300]
+            if len(topics) < 4:
+                choices = [s for s in choices if heads[s]["topic"] not in topics] or choices
+            if result:
+                choices = [s for s in choices if s != result[-1]["source"]] or choices
+            chosen = min(choices, key=lambda s: queues[s][0][0])
+            _, row = queues[chosen].popleft()
+            if not queues[chosen]:
+                del queues[chosen]
+            result.append(row)
+            unshown.discard(chosen)
+            counts[chosen] += 1
+            topics.add(row["topic"])
     return result
 
 
@@ -278,7 +307,7 @@ def parse_cursor(cursor: str | None, mode: str) -> tuple[int | None, int, str | 
     return snapshot, offset, snap_token
 
 
-def load_feed_candidates(db, *, snapshot: int, mode: str, topic: str | None):
+def load_feed_candidates(db, *, snapshot: int, mode: str, topic: str | None, now_ts=None):
     clauses = ["id <= ?"]
     params: list = [snapshot]
     all_hidden = False
@@ -316,10 +345,10 @@ def load_feed_candidates(db, *, snapshot: int, mode: str, topic: str | None):
                     "total_score": srow["total_score"],
                     "screen_status": srow["screen_status"],
                 }
-        ranked = rank_recommend(rows, score_map=score_map or None)
-        from . import ai_events
-
-        ranked = ai_events.fold_event_clusters_for_recommend(db, ranked)
+        ts = int(time()) if now_ts is None else now_ts
+        interests, new_sources = recommendation_context(db, ts)
+        ranked = rank_recommend(rows, score_map, now_ts=ts, interests=interests,
+                                new_sources=new_sources, db=db)
         return ranked, all_hidden
     # shortcut: in-memory ranking is deterministic and exact for personal libraries; push sorting into SQLite when exceeding ~10k posts.
     return rank_rows(rows, mode), all_hidden

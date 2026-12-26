@@ -20,6 +20,7 @@ from .extract import (
     blocks_to_text,
     canonicalize_url,
     extract_blocks,
+    feed_size_limit,
     is_emoji_image_url,
     make_excerpt,
     parse_feed,
@@ -55,7 +56,7 @@ def _adapt_fetch(fetch):
     if fetch is None:
 
         def default_fetch(url: str, headers: dict[str, str] | None = None):
-            return safe_fetch(url, headers=headers, timeout=12.0, max_bytes=LIMIT)
+            return safe_fetch(url, headers=headers, timeout=12.0, max_bytes=feed_size_limit(url))
 
         return default_fetch
     sig = inspect.signature(fetch)
@@ -885,9 +886,9 @@ def import_catalog(directory, entries: list[dict], now=time) -> dict:
                 skipped += 1
                 continue
             db.execute(
-                """INSERT INTO sources(name, url, canonical_url, topic, interval_sec, allow_extract, enabled, next_due)
-                VALUES(?,?,?,?,?,?,1,?)""",
-                (name, url, canonical, topic, interval_sec, allow_extract, ts),
+                """INSERT INTO sources(name, url, canonical_url, topic, interval_sec, allow_extract, enabled, next_due, subscribed_at)
+                VALUES(?,?,?,?,?,?,1,?,?)""",
+                (name, url, canonical, topic, interval_sec, allow_extract, ts, ts),
             )
             added += 1
         total = db.execute("SELECT count(*) FROM sources").fetchone()[0]
@@ -959,10 +960,11 @@ def register(routes, directory, fetch, now) -> Scheduler:
                 "SELECT 1 FROM sources WHERE canonical_url=? OR url=?", (canonical, url)
             ).fetchone():
                 raise HTTPException(409, "该订阅地址已存在")
+            ts = int(now())
             cur = db.execute(
-                """INSERT INTO sources(name, url, canonical_url, topic, interval_sec, allow_extract, allow_ai, comment_policy, comment_policy_note, enabled, next_due)
-                VALUES(?,?,?,?,?,?,?,?,?,1,?)""",
-                (name, url, canonical, topic, payload.interval_sec, int(payload.allow_extract), int(payload.allow_ai), c_policy, c_note, int(now())),
+                """INSERT INTO sources(name, url, canonical_url, topic, interval_sec, allow_extract, allow_ai, comment_policy, comment_policy_note, enabled, next_due, subscribed_at)
+                VALUES(?,?,?,?,?,?,?,?,?,1,?,?)""",
+                (name, url, canonical, topic, payload.interval_sec, int(payload.allow_extract), int(payload.allow_ai), c_policy, c_note, ts, ts),
             )
             row = db.execute("SELECT * FROM sources WHERE id=?", (cur.lastrowid,)).fetchone()
         return _source_dict(row)

@@ -1,0 +1,35 @@
+2026-12-26 · 1.0.1 (23) · Mac · 固定响应及模拟模型，无真实付费调用
+.venv/bin/python -m checks.verify_m6
+V24_PASS: rollback=ok double_start_once=ok default_ai_off=ok legacy_client=ok
+V25_PASS: providers=4 keys=2 models_and_ep=3 binding_isolation=ok validation=ok
+V28_PASS: preflight_zero_outbound=ok minimal_payload=ok free_probe=ok timeout_fallback=ok
+V27_PASS: race_1_win=ok idempotent_settle=ok alert_once=ok rollover=ok reconcile=ok
+V26_PASS: zero_plaintext=ok key_separate=ok missing_key_readable=ok both_recoveries=ok revoked_401=ok
+M6 DRILL PASS (V24–V28)
+.venv/bin/python -m checks.verify_m7
+V29_PASS: dedupe=ok interactive_first=ok single_concurrency=ok restart_recovery=ok
+V30_PASS: model_key_shared_provider_failover=ok safety_stop=ok
+V31_PASS: four_provider_specs=ok balance_unknown=ok error_mapping=ok
+V32_PASS: policy_control=ok master_switch_zero_outbound=ok
+V33_PASS: pause_cancel_retry_safe=ok pending_blocked=ok
+M7_DRILL_OK
+.venv/bin/python -m checks.verify_m8
+V34_PASS: key_swap_cache=ok model_swap_cache=ok force_new_model=ok
+V35_PASS: mixed_feed_auto_translate=ok chinese_skipped=ok no_dup=ok
+V36_PASS: code_link_img_order=ok partial_resume_no_double_charge=ok
+V37_PASS: dual_layer_single_call=ok excerpt_short_insufficient=ok
+V38_PASS: local_feedback_ai_off=ok regen_no_leak=ok
+M8_DRILL_OK
+.venv/bin/python -m checks.verify_m9
+V39_PASS: saved_summary_calls=4 ai_scored=3 disagreements=0 rule=score_v1
+V40_PASS: page1=[1, 2, 3, 7, 6, 9, 10, 11, 12, 13] page2=[14, 15, 16, 4] overlap=0 promo_in_search=ok
+V41_PASS: hn_local_null_likes=ok lob_hot_likes=ok v2ex_unauthorized=ok
+V42_PASS: translate=ok dissent_overview=ok readonly_403=ok
+V43_PASS: url_dedup=ok ai_cluster=ok split_persisted=ok ai_off_preserved=ok bookmark_kept=ok
+M9_DRILL_OK
+.venv/bin/python -m checks.verify_m10
+V44_PASS: window=48h selected=7 excluded={'already_published': 0, 'source_cap': 1, 'topic_cap': 1, 'same_event': 1, 'below_quality': 1, 'hidden_topic': 1} batched_ai_calls=1
+V45_PASS: id=1 local_fallback=ok idempotent=ok supplement=1t/1s backfill_today_only=ok
+V47_PASS: boundary_30d=ok live_progress=1/1 expired_index_kept=ok saved_protected=ok
+V48_PASS: ai_off_0calls=ok inflight_settled=ok timeout=ok free_exhausted=ok budget_cap=ok
+M10_DRILL_OK

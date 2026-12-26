@@ -1488,7 +1488,7 @@ private struct ModelFormSheet: View {
           .textInputAutocapitalization(.never)
           .autocorrectionDisabled()
           .accessibilityIdentifier("ai-model-id-field")
-        Toggle("这是 Endpoint ID (ep)", isOn: $isEndpoint)
+        Toggle("这是 Endpoint ID (ep)", isOn: $isEndpoint).tint(Theme.statusHealthy)
         Picker("计费类型", selection: $pricingTier) {
           Text("已核实免费").tag("free_verified")
           Text("付费").tag("paid")
