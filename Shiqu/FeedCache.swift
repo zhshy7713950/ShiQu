@@ -34,6 +34,10 @@ enum FeedCache {
     cacheDirectory.appendingPathComponent("details", isDirectory: true)
   }
 
+  private static var editionsDirectory: URL {
+    cacheDirectory.appendingPathComponent("editions", isDirectory: true)
+  }
+
   fileprivate static var imagesDirectory: URL {
     cacheDirectory.appendingPathComponent("images", isDirectory: true)
   }
@@ -134,6 +138,111 @@ enum FeedCache {
       env.scopeHash == hash
     else { return nil }
     return env.post
+  }
+
+  private struct EditionEnvelope: Codable {
+    let scopeHash: String
+    let savedAt: Int
+    let edition: DailyEditionDetail
+  }
+
+  private struct EditionArchiveEnvelope: Codable {
+    let scopeHash: String
+    let savedAt: Int
+    let archive: EditionArchiveResponse
+  }
+
+  private static func sanitizedEditionKey(_ dateKey: String) -> String {
+    let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
+    let filtered = dateKey.unicodeScalars.filter { allowed.contains($0) }
+    let clean = String(String.UnicodeScalarView(filtered))
+    return clean.isEmpty ? "unknown" : clean
+  }
+
+  static func saveEdition(
+    _ edition: DailyEditionDetail,
+    dateKey: String,
+    server: String,
+    token: String?
+  ) {
+    let hash = scopeHash(server: server, token: token)
+    let dir = editionsDirectory
+    do {
+      try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+      let key = sanitizedEditionKey(dateKey)
+      let url = dir.appendingPathComponent("edition-\(key).json")
+      let env = EditionEnvelope(
+        scopeHash: hash,
+        savedAt: Int(Date().timeIntervalSince1970),
+        edition: edition
+      )
+      let data = try JSONEncoder().encode(env)
+      try data.write(to: url, options: .atomic)
+      if let files = try? FileManager.default.contentsOfDirectory(
+        at: dir, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles]
+      ), files.count > 35 {
+        let sorted = files.sorted { a, b in
+          let da = (try? a.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+          let db = (try? b.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+          return da < db
+        }
+        for old in sorted.prefix(files.count - 35) {
+          try? FileManager.default.removeItem(at: old)
+        }
+      }
+    } catch {
+      // Cache write failure must never disrupt reading
+    }
+  }
+
+  static func loadEdition(
+    dateKey: String,
+    server: String,
+    token: String?
+  ) -> DailyEditionDetail? {
+    let hash = scopeHash(server: server, token: token)
+    let key = sanitizedEditionKey(dateKey)
+    let url = editionsDirectory.appendingPathComponent("edition-\(key).json")
+    guard let data = try? Data(contentsOf: url),
+      let env = try? JSONDecoder().decode(EditionEnvelope.self, from: data),
+      env.scopeHash == hash
+    else { return nil }
+    return env.edition
+  }
+
+  static func saveEditionArchive(
+    _ archive: EditionArchiveResponse,
+    server: String,
+    token: String?
+  ) {
+    let hash = scopeHash(server: server, token: token)
+    let dir = editionsDirectory
+    do {
+      try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+      let url = dir.appendingPathComponent("archive.json")
+      let env = EditionArchiveEnvelope(
+        scopeHash: hash,
+        savedAt: Int(Date().timeIntervalSince1970),
+        archive: archive
+      )
+      let data = try JSONEncoder().encode(env)
+      try data.write(to: url, options: .atomic)
+    } catch {
+      // Cache write failure must never disrupt reading
+    }
+  }
+
+  static func loadEditionArchive(
+    server: String,
+    token: String?
+  ) -> EditionArchiveResponse? {
+    let hash = scopeHash(server: server, token: token)
+    let url = editionsDirectory.appendingPathComponent("archive.json")
+    guard let data = try? Data(contentsOf: url),
+      let env = try? JSONDecoder().decode(EditionArchiveEnvelope.self, from: data),
+      env.scopeHash == hash
+    else { return nil }
+    return env.archive
   }
 
   private static func removeDirectory() {

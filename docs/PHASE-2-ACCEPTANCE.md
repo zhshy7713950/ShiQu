@@ -106,17 +106,17 @@
 
 | 验收项 | 集中查看的结果 | 证据位置与环境 | 结论 |
 | --- | --- | --- | --- |
-| <a id="v44"></a>V44 · [44 生成可解释的每日选单](../.scratch/phase-2/issues/44-selection.md) | 优先 24 小时，不足放宽至 48 小时，最多 10 篇，同源至多 2 篇，同主题原则上至多 3 篇，同事件 1 条。已入选的稳定条目不重复，质量不足时少选，空集有解释。每篇一句理由，可本地生成。 | 待填 | 待实测 |
-| <a id="v45"></a>V45 · [45 按北京时间准时出刊并补发](../.scratch/phase-2/issues/45-edition.md) | 每天只有一份已发布版本，07:00 未完成则用本地规则标注出刊，顺序固定，恢复后只补译文与摘要。错过时间只补当天一次，不补历史，重复执行不重复入榜。生成失败时仍能读其他栏目。 | 待填 | 待实测 |
-| <a id="v46"></a>V46 · [46 在首页阅读 A 版封面杂志](../.scratch/phase-2/issues/46-cover.md) | 四个首页入口顺序正确，黄色 01、大图、入选理由、收藏和 02 起编号列表齐备。无图可直接读。不显示原型切换器、时长筛选或通知入口，不请求通知权限。聚合可展开，封面坏图不阻断阅读。 | 待填 | 待实测 |
-| <a id="v47"></a>V47 · [47 回看往期并同步阅读进度](../.scratch/phase-2/issues/47-archive.md) | 显示预计时长和已读数，详情成功才记读，重开进度一致。可回看最近 30 天，顺序不受当日新评分影响。原文已清理时保留允许留存的索引和原站入口，过期不删除收藏。弱网回看不误显示新刊。 | 待填 | 待实测 |
-| <a id="v48"></a>V48 · [48 整条阅读链路降级与恢复](../.scratch/phase-2/issues/48-fallback.md) | 原文、搜索、采集、收藏、缓存译文可用。评分和精选回退本地，原评论和已聚合内容可读。关闭后无新调用，在途结果正常核账，恢复不补刷历史或重排已发布刊物。 | 待填 | 待实测 |
+| <a id="v44"></a>V44 · [44 生成可解释的每日选单](../.scratch/phase-2/issues/44-selection.md) | 优先 24 小时，不足放宽至 48 小时，最多 10 篇，同源至多 2 篇，同主题原则上至多 3 篇，同事件 1 条。已入选的稳定条目不重复，质量不足时少选，空集有解释。每篇一句理由，可本地生成。 | [evidence/m10-http.txt](../evidence/m10-http.txt) · [evidence/m10-demo.txt](../evidence/m10-demo.txt) · [evidence/m10-ui.txt](../evidence/m10-ui.txt)（Mac + iPhone 17 模拟器；真实 AI 模型理由质量抽查待实测） | 待实测 |
+| <a id="v45"></a>V45 · [45 按北京时间准时出刊并补发](../.scratch/phase-2/issues/45-edition.md) | 每天只有一份已发布版本，07:00 未完成则用本地规则标注出刊，顺序固定，恢复后只补译文与摘要。错过时间只补当天一次，不补历史，重复执行不重复入榜。生成失败时仍能读其他栏目。 | [evidence/m10-http.txt](../evidence/m10-http.txt) · [evidence/m10-demo.txt](../evidence/m10-demo.txt) · [evidence/m10-ui.txt](../evidence/m10-ui.txt)（Mac 可控时钟自动化 + iPhone 17 模拟器；Z2S NAS 实机部署与定时出刊观察待实测） | 待实测 |
+| <a id="v46"></a>V46 · [46 在首页阅读 A 版封面杂志](../.scratch/phase-2/issues/46-cover.md) | 四个首页入口顺序正确，黄色 01、大图、入选理由、收藏和 02 起编号列表齐备。无图可直接读。不显示原型切换器、时长筛选或通知入口，不请求通知权限。聚合可展开，封面坏图不阻断阅读。 | [evidence/m10-ui.txt](../evidence/m10-ui.txt)（iPhone 17 模拟器，含 `M10-Edition-Cover` / `M10-Edition-NoImage` / `M10-Edition-Empty` 及 `testHomeSwipeSwitchesTabs`；物理 iPhone 真机操作与录屏待实测） | 待实测 |
+| <a id="v47"></a>V47 · [47 回看往期并同步阅读进度](../.scratch/phase-2/issues/47-archive.md) | 显示预计时长和已读数，详情成功才记读，重开进度一致。可回看最近 30 天，顺序不受当日新评分影响。原文已清理时保留允许留存的索引和原站入口，过期不删除收藏。弱网回看不误显示新刊。 | [evidence/m10-http.txt](../evidence/m10-http.txt) · [evidence/m10-demo.txt](../evidence/m10-demo.txt) · [evidence/m10-ui.txt](../evidence/m10-ui.txt)（Mac + iPhone 17 模拟器，含 `M10-Edition-Archive`；物理真机与 Z2S NAS 实机待实测） | 待实测 |
+| <a id="v48"></a>V48 · [48 整条阅读链路降级与恢复](../.scratch/phase-2/issues/48-fallback.md) | 原文、搜索、采集、收藏、缓存译文可用。评分和精选回退本地，原评论和已聚合内容可读。关闭后无新调用，在途结果正常核账，恢复不补刷历史或重排已发布刊物。 | [evidence/m10-http.txt](../evidence/m10-http.txt) · [evidence/m10-demo.txt](../evidence/m10-demo.txt) · [evidence/m10-ui.txt](../evidence/m10-ui.txt)（Mac 四类故障矩阵 + iPhone 17 模拟器，含 `M10-Edition-Fallback`；物理真机与真实平台故障实测待补） | 待实测 |
 
 **通过条件**　当天只出一刊，头条和编号与 A 版一致。无通知授权，进度正确，四类降级均能继续阅读。
 
 | 候选版本、日期 | 自动化报告与未测项 | 返工卡与复验 | 用户结论 |
 | --- | --- | --- | --- |
-| 待填 | 待填 | 待填 | 待验收 |
+| `v1.0.1`（Build `18`），2026-12-26 | HTTP/单测 `69/69 OK`（[evidence/m10-http.txt](../evidence/m10-http.txt)）；M6–M10 隔离演练全部通过，含 `V44_PASS`～`V48_PASS` / `M10_DRILL_OK`（[evidence/m10-demo.txt](../evidence/m10-demo.txt)）；iPhone 17 模拟器全量 UI `22/22` 通过，含 `testM10DailyEditionAndFallback` 与 `testHomeSwipeSwitchesTabs`（[evidence/m10-ui.txt](../evidence/m10-ui.txt)）；按用户反馈恢复 M5–M9 首页左右滑动手感后 4 项关联 UI 复验 `4/4` 通过（[evidence/m10-ui-recheck.txt](../evidence/m10-ui-recheck.txt)）。未测项：物理 iPhone 真机操作与录屏、Z2S NAS 实机部署与定时出刊观察、真实 AI 模型理由质量抽查。 | 首轮全量 UI 发现 `testSource` 空库切换「最新」页时 `ProgressView` 卡住，修复 `Shiqu/Reader.swift` 与 `Shiqu/DailyEditionView.swift` 后复验 `testSource` 及全量 `22/22` 通过；随后按用户反馈恢复 M5–M9 首页左右滑动手感（恒定头部高度、状态条移入页内、`ZStack` + `withAnimation` + `HomeFeedState` 防空库卡死），`evidence/m10-ui-recheck.txt` `4/4` 通过 | 待验收 |
 
 <a id="m11"></a>
 

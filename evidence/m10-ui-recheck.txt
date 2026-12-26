@@ -1,0 +1,1190 @@
+INFO:     Started server process [91115]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8766 (Press CTRL+C to quit)
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project Shiqu.xcodeproj -scheme Shiqu -derivedDataPath .build -destination "platform=iOS Simulator,id=56236763-272E-4BFD-815B-DF3F8DC23799" -parallel-testing-enabled NO test "-only-testing:ShiquUITests/ReadingTests/testSource" "-only-testing:ShiquUITests/ReadingTests/testHomeSwipeSwitchesTabs" "-only-testing:ShiquUITests/ReadingTests/testBodyDedupAndSources" "-only-testing:ShiquUITests/ReadingTests/testM10DailyEditionAndFallback"
+
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (2 targets)
+    Target 'ShiquUITests' in project 'Shiqu'
+        ➜ Explicit dependency on target 'Shiqu' in project 'Shiqu'
+    Target 'Shiqu' in project 'Shiqu' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/actool --print-asset-tag-combinations --output-format xml1 /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/Shiqu/Assets.xcassets
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: b679b2ff98cbbc28ccf1f03a10154fb7
+Build description path: /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/XCBuildData/b679b2ff98cbbc28ccf1f03a10154fb7.xcbuilddata
+Ld /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/Binary/__preview.dylib normal arm64 (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -dynamiclib -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator -F/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator -install_name @rpath/Shiqu.debug.dylib -Xlinker -dead_strip -rdynamic -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/Shiqu_dependency_info.dat -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu.app-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu.app-Simulated.xcent.der -Xlinker -no_adhoc_codesign -o /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/Binary/__preview.dylib
+
+Ld /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/Binary/__preview.dylib normal x86_64 (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target x86_64-apple-ios17.0-simulator -dynamiclib -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator -F/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator -install_name @rpath/Shiqu.debug.dylib -Xlinker -dead_strip -rdynamic -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/Shiqu_dependency_info.dat -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu.app-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu.app-Simulated.xcent.der -Xlinker -no_adhoc_codesign -o /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/Binary/__preview.dylib
+
+CreateUniversalBinary /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/__preview.dylib normal arm64\ x86_64 (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo -create /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/Binary/__preview.dylib /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/Binary/__preview.dylib -output /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/__preview.dylib
+
+ClangStatCache /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/Shiqu.xcodeproj
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -o /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/SDKStatCaches.noindex/iphonesimulator27.3-24C60-7039310f09529eea304b1d109e615e34.sdkstatcache
+
+ProcessInfoPlistFile /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/Info.plist /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/empty-Shiqu.plist (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    builtin-infoPlistUtility /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/empty-Shiqu.plist -producttype com.apple.product-type.application -genpkginfo /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/assetcatalog_generated_info.plist -o /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/Info.plist
+
+Ld /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/Binary/Shiqu.debug.dylib normal arm64 (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -dynamiclib -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator -F/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator -filelist /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/Shiqu.LinkFileList -install_name @rpath/Shiqu.debug.dylib -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/Shiqu_lto.o -rdynamic -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/Shiqu_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/Shiqu.swiftmodule -Xlinker -alias -Xlinker _main -Xlinker ___debug_main_executable_dylib_entry_point -Xlinker -no_adhoc_codesign -o /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/Binary/Shiqu.debug.dylib
+
+Ld /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/Binary/Shiqu.debug.dylib normal x86_64 (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target x86_64-apple-ios17.0-simulator -dynamiclib -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator -F/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator -filelist /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/Shiqu.LinkFileList -install_name @rpath/Shiqu.debug.dylib -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/Shiqu_lto.o -rdynamic -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/Shiqu_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/Shiqu.swiftmodule -Xlinker -alias -Xlinker _main -Xlinker ___debug_main_executable_dylib_entry_point -Xlinker -no_adhoc_codesign -o /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/Binary/Shiqu.debug.dylib
+
+ConstructStubExecutorLinkFileList /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu-ExecutorLinkFileList-normal-x86_64.txt (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    construct-stub-executor-link-file-list /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/Binary/Shiqu.debug.dylib /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor_no_swift_entry_point.a /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor.a --output /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu-ExecutorLinkFileList-normal-x86_64.txt
+note: Using stub executor library with Swift entry point. (in target 'Shiqu' from project 'Shiqu')
+
+CreateUniversalBinary /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/Shiqu.debug.dylib normal arm64\ x86_64 (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo -create /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/Binary/Shiqu.debug.dylib /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/Binary/Shiqu.debug.dylib -output /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/Shiqu.debug.dylib
+
+ConstructStubExecutorLinkFileList /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu-ExecutorLinkFileList-normal-arm64.txt (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    construct-stub-executor-link-file-list /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/Binary/Shiqu.debug.dylib /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor_no_swift_entry_point.a /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor.a --output /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu-ExecutorLinkFileList-normal-arm64.txt
+note: Using stub executor library with Swift entry point. (in target 'Shiqu' from project 'Shiqu')
+
+GenerateDSYMFile /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app.dSYM /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/Shiqu.debug.dylib (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    export PATH\=/Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/PlugIns/SWBUniversalPlatformPlugin.bundle/Contents/Frameworks/SWBUniversalPlatform.framework/Resources:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/local/bin:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/libexec:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/usr/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/usr/local/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/local/bin:/Applications/Xcode.app/Contents/Developer/usr/bin:/Applications/Xcode.app/Contents/Developer/usr/local/bin:/Users/zhangshiyao/.local/bin:/Users/zhangshiyao/.gemini/antigravity/plugin_cli_shims/agy-plugin-cli-934032227:/Users/zhangshiyao/.gemini/antigravity/bin:/Users/zhangshiyao/Library/Application\ Support/Antigravity/bin:/Users/zhangshiyao/.codebuddy/bin:/Users/zhangshiyao/Library/Java/JavaVirtualMachines/jbr-17.0.7/Contents/Home/bin:/Users/zhangshiyao/.nvm/versions/node/v22.18.0/bin:/Users/zhangshiyao/Tools:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/Library/Apple/usr/bin:/Users/zhangshiyao/Library/Android/sdk/platform-tools:/Users/zhangshiyao/Library/Android/sdk/tools:/Users/zhangshiyao/.lmstudio/bin:/Users/zhangshiyao/.gemini/antigravity/plugin_bin/gmail:/Users/zhangshiyao/.gemini/antigravity/plugin_bin/gsheets
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/Shiqu.debug.dylib -o /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app.dSYM
+
+Ld /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/Binary/Shiqu normal x86_64 (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target x86_64-apple-ios17.0-simulator -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator -F/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator -Xlinker -rpath -Xlinker @executable_path -rdynamic -Xlinker -objc_abi_version -Xlinker 2 -e ___debug_blank_executor_main -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_dylib -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu-DebugDylibPath-normal-x86_64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_instlnm -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu-DebugDylibInstallName-normal-x86_64.txt -Xlinker -filelist -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu-ExecutorLinkFileList-normal-x86_64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu.app-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu.app-Simulated.xcent.der /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/Binary/Shiqu.debug.dylib -Xlinker -no_adhoc_codesign -o /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/Binary/Shiqu
+
+Ld /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/Binary/Shiqu normal arm64 (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator -F/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator -Xlinker -rpath -Xlinker @executable_path -rdynamic -Xlinker -objc_abi_version -Xlinker 2 -e ___debug_blank_executor_main -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_dylib -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu-DebugDylibPath-normal-arm64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_instlnm -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu-DebugDylibInstallName-normal-arm64.txt -Xlinker -filelist -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu-ExecutorLinkFileList-normal-arm64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu.app-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu.app-Simulated.xcent.der /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/Binary/Shiqu.debug.dylib -Xlinker -no_adhoc_codesign -o /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/Binary/Shiqu
+
+CreateUniversalBinary /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/Shiqu normal arm64\ x86_64 (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo -create /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/Binary/Shiqu /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/Binary/Shiqu -output /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/Shiqu
+
+GenerateDSYMFile /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app.dSYM /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/Shiqu (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    export PATH\=/Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/PlugIns/SWBUniversalPlatformPlugin.bundle/Contents/Frameworks/SWBUniversalPlatform.framework/Resources:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/local/bin:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/libexec:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/usr/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/usr/local/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/local/bin:/Applications/Xcode.app/Contents/Developer/usr/bin:/Applications/Xcode.app/Contents/Developer/usr/local/bin:/Users/zhangshiyao/.local/bin:/Users/zhangshiyao/.gemini/antigravity/plugin_cli_shims/agy-plugin-cli-934032227:/Users/zhangshiyao/.gemini/antigravity/bin:/Users/zhangshiyao/Library/Application\ Support/Antigravity/bin:/Users/zhangshiyao/.codebuddy/bin:/Users/zhangshiyao/Library/Java/JavaVirtualMachines/jbr-17.0.7/Contents/Home/bin:/Users/zhangshiyao/.nvm/versions/node/v22.18.0/bin:/Users/zhangshiyao/Tools:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/Library/Apple/usr/bin:/Users/zhangshiyao/Library/Android/sdk/platform-tools:/Users/zhangshiyao/Library/Android/sdk/tools:/Users/zhangshiyao/.lmstudio/bin:/Users/zhangshiyao/.gemini/antigravity/plugin_bin/gmail:/Users/zhangshiyao/.gemini/antigravity/plugin_bin/gsheets
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil -q /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/Shiqu -o /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app.dSYM
+
+CopySwiftLibs /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    builtin-swiftStdLibTool --copy --verbose --sign - --scan-executable /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/Shiqu.debug.dylib --scan-folder /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/Frameworks --scan-folder /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/PlugIns --scan-folder /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/SystemExtensions --scan-folder /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/Extensions --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+
+ExtractAppIntentsMetadata (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name Shiqu --sdk-root /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk --xcode-version 27C47 --platform-family iOS --deployment-target 17.0 --bundle-identifier local.shiyue.Shiqu --output /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app --target-triple arm64-apple-ios17.0-simulator --target-triple x86_64-apple-ios17.0-simulator --binary-file /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/Shiqu --dependency-file /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/Shiqu_dependency_info.dat --dependency-file /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/Shiqu_dependency_info.dat --stringsdata-file /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --stringsdata-file /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/Shiqu.SwiftFileList --source-file-list /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/Shiqu.SwiftFileList --metadata-file-list /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu.DependencyMetadataFileList --static-metadata-file-list /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Shiqu.DependencyStaticMetadataFileList --swift-const-vals-list /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/arm64/Shiqu.SwiftConstValuesFileList --swift-const-vals-list /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/Shiqu.build/Objects-normal/x86_64/Shiqu.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2026-12-26 20:45:55.833 appintentsmetadataprocessor[91148:14120493] Starting App Intents metadata extraction
+2026-12-26 20:45:55.835 appintentsmetadataprocessor[91148:14120493] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+CodeSign /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/Shiqu.debug.dylib (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der --strip-disallowed-xattrs /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/Shiqu.debug.dylib
+
+CodeSign /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/__preview.dylib (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der --strip-disallowed-xattrs /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app/__preview.dylib
+
+CodeSign /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der --strip-disallowed-xattrs /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app
+
+Validate /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app (in target 'Shiqu' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    builtin-validationUtility /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/Shiqu.app -shallow-bundle -infoplist-subpath Info.plist
+
+ProcessInfoPlistFile /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/ShiquUITests-Runner.app/PlugIns/ShiquUITests.xctest/Info.plist /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/empty-ShiquUITests.plist (in target 'ShiquUITests' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    builtin-infoPlistUtility /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/empty-ShiquUITests.plist -producttype com.apple.product-type.bundle.ui-testing -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/ProductTypeInfoPlistAdditions.plist -o /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/ShiquUITests-Runner.app/PlugIns/ShiquUITests.xctest/Info.plist
+
+Ld /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/arm64/Binary/ShiquUITests normal arm64 (in target 'ShiquUITests' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -bundle -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator -L/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator -iframework /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -iframework /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk/Developer/Library/Frameworks -filelist /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/arm64/ShiquUITests.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @loader_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/arm64/ShiquUITests_lto.o -rdynamic -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/arm64/ShiquUITests_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/arm64/ShiquUITests.swiftmodule -Xlinker -needed_framework -Xlinker XCTest -framework XCTest -Xlinker -needed-lXCTestSwiftSupport -lXCTestSwiftSupport -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/ShiquUITests.xctest-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/ShiquUITests.xctest-Simulated.xcent.der -Xlinker -no_adhoc_codesign -o /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/arm64/Binary/ShiquUITests
+
+Ld /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/x86_64/Binary/ShiquUITests normal x86_64 (in target 'ShiquUITests' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target x86_64-apple-ios17.0-simulator -bundle -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator -L/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator -iframework /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -iframework /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk/Developer/Library/Frameworks -filelist /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/x86_64/ShiquUITests.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @loader_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/x86_64/ShiquUITests_lto.o -rdynamic -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/x86_64/ShiquUITests_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/x86_64/ShiquUITests.swiftmodule -Xlinker -needed_framework -Xlinker XCTest -framework XCTest -Xlinker -needed-lXCTestSwiftSupport -lXCTestSwiftSupport -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/ShiquUITests.xctest-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/ShiquUITests.xctest-Simulated.xcent.der -Xlinker -no_adhoc_codesign -o /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/x86_64/Binary/ShiquUITests
+
+CreateUniversalBinary /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/ShiquUITests-Runner.app/PlugIns/ShiquUITests.xctest/ShiquUITests normal arm64\ x86_64 (in target 'ShiquUITests' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo -create /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/arm64/Binary/ShiquUITests /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/x86_64/Binary/ShiquUITests -output /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/ShiquUITests-Runner.app/PlugIns/ShiquUITests.xctest/ShiquUITests
+
+CopySwiftLibs /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/ShiquUITests-Runner.app/PlugIns/ShiquUITests.xctest (in target 'ShiquUITests' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    builtin-swiftStdLibTool --copy --verbose --sign - --scan-executable /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/ShiquUITests-Runner.app/PlugIns/ShiquUITests.xctest/ShiquUITests --scan-folder /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/ShiquUITests-Runner.app/PlugIns/ShiquUITests.xctest/Frameworks --scan-folder /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/ShiquUITests-Runner.app/PlugIns/ShiquUITests.xctest/PlugIns --scan-folder /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/ShiquUITests-Runner.app/PlugIns/ShiquUITests.xctest/SystemExtensions --scan-folder /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/ShiquUITests-Runner.app/PlugIns/ShiquUITests.xctest/Extensions --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/ShiquUITests-Runner.app/PlugIns/ShiquUITests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+
+ExtractAppIntentsMetadata (in target 'ShiquUITests' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name ShiquUITests --sdk-root /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.3.sdk --xcode-version 27C47 --platform-family iOS --deployment-target 17.0 --bundle-identifier local.shiyue.ShiquUITests --output /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/ShiquUITests-Runner.app/PlugIns/ShiquUITests.xctest --target-triple arm64-apple-ios17.0-simulator --target-triple x86_64-apple-ios17.0-simulator --binary-file /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/ShiquUITests-Runner.app/PlugIns/ShiquUITests.xctest/ShiquUITests --dependency-file /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/arm64/ShiquUITests_dependency_info.dat --dependency-file /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/x86_64/ShiquUITests_dependency_info.dat --stringsdata-file /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --stringsdata-file /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/x86_64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/arm64/ShiquUITests.SwiftFileList --source-file-list /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/x86_64/ShiquUITests.SwiftFileList --metadata-file-list /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/ShiquUITests.DependencyMetadataFileList --static-metadata-file-list /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/ShiquUITests.DependencyStaticMetadataFileList --swift-const-vals-list /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/arm64/ShiquUITests.SwiftConstValuesFileList --swift-const-vals-list /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/Shiqu.build/Debug-iphonesimulator/ShiquUITests.build/Objects-normal/x86_64/ShiquUITests.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2026-12-26 20:45:56.331 appintentsmetadataprocessor[91160:14120569] Starting App Intents metadata extraction
+2026-12-26 20:45:56.332 appintentsmetadataprocessor[91160:14120569] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+GenerateDSYMFile /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/ShiquUITests-Runner.app/PlugIns/ShiquUITests.xctest.dSYM /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/ShiquUITests-Runner.app/PlugIns/ShiquUITests.xctest/ShiquUITests (in target 'ShiquUITests' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    export PATH\=/Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/PlugIns/SWBUniversalPlatformPlugin.bundle/Contents/Frameworks/SWBUniversalPlatform.framework/Resources:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/local/bin:/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/libexec:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/usr/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/usr/local/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/bin:/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/local/bin:/Applications/Xcode.app/Contents/Developer/usr/bin:/Applications/Xcode.app/Contents/Developer/usr/local/bin:/Users/zhangshiyao/.local/bin:/Users/zhangshiyao/.gemini/antigravity/plugin_cli_shims/agy-plugin-cli-934032227:/Users/zhangshiyao/.gemini/antigravity/bin:/Users/zhangshiyao/Library/Application\ Support/Antigravity/bin:/Users/zhangshiyao/.codebuddy/bin:/Users/zhangshiyao/Library/Java/JavaVirtualMachines/jbr-17.0.7/Contents/Home/bin:/Users/zhangshiyao/.nvm/versions/node/v22.18.0/bin:/Users/zhangshiyao/Tools:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/Library/Apple/usr/bin:/Users/zhangshiyao/Library/Android/sdk/platform-tools:/Users/zhangshiyao/Library/Android/sdk/tools:/Users/zhangshiyao/.lmstudio/bin:/Users/zhangshiyao/.gemini/antigravity/plugin_bin/gmail:/Users/zhangshiyao/.gemini/antigravity/plugin_bin/gsheets
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/ShiquUITests-Runner.app/PlugIns/ShiquUITests.xctest/ShiquUITests -o /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/ShiquUITests-Runner.app/PlugIns/ShiquUITests.xctest.dSYM
+
+CodeSign /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/ShiquUITests-Runner.app/PlugIns/ShiquUITests.xctest (in target 'ShiquUITests' from project 'Shiqu')
+    cd /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der --strip-disallowed-xattrs /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Products/Debug-iphonesimulator/ShiquUITests-Runner.app/PlugIns/ShiquUITests.xctest
+
+PruneExplicitPrecompiledModules /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+2026-12-26 20:45:57.355918+0800 ShiquUITests-Runner[91164:14120759] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-26 20:45:58.570.
+Test Suite 'ShiquUITests.xctest' started at 2026-12-26 20:45:58.571.
+Test Suite 'ReadingTests' started at 2026-12-26 20:45:58.571.
+Test Case '-[ShiquUITests.ReadingTests testBodyDedupAndSources]' started.
+    t =     0.00s Start Test at 2026-12-26 20:45:58.572
+    t =     0.02s Set Up
+    t =     0.14s Open local.shiyue.Shiqu
+    t =     0.14s     Launch local.shiyue.Shiqu
+2026-12-26 20:45:58.742 xcodebuild[91118:14120321] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-26 20:45:58.742 xcodebuild[91118:14120321] [MT] IDELaunchParametersSnapshot: no debugger version
+objc[91164]: Class UIAccessibilityLoaderWebShared is implemented in both /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.3.64.0.ztwLer/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.3.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x105b48310) and /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.3.64.0.ztwLer/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.3.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x102bdc398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[91164]: Class AXSpringBoardUtilities is implemented in both /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.3.64.0.ztwLer/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.3.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/SpringBoardUIServices.axbundle/SpringBoardUIServices (0x22dea1ea0) and /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.3.64.0.ztwLer/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.3.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/SpringBoardFoundation.axbundle/SpringBoardFoundation (0x105adc438). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =     2.61s         Setting up automation session
+    t =     4.13s         Wait for local.shiyue.Shiqu to idle
+    t =     5.64s Waiting 2.0s for "账号" TextField to exist
+    t =     6.66s     Checking `Expect predicate `existsNoRetry == 1` for object "账号" TextField`
+    t =     6.66s         Checking existence of `"账号" TextField`
+    t =     6.73s Waiting 6.0s for "账号" TextField to exist
+    t =     7.77s     Checking `Expect predicate `existsNoRetry == 1` for object "账号" TextField`
+    t =     7.77s         Checking existence of `"账号" TextField`
+    t =     7.79s Find the "账号" TextField
+    t =     7.81s Tap "账号" TextField
+    t =     7.81s     Wait for local.shiyue.Shiqu to idle
+    t =     7.81s     Find the "账号" TextField
+    t =     7.82s     Check for interrupting elements affecting "账号" TextField
+    t =     7.83s     Synthesize event
+    t =     8.11s     Wait for local.shiyue.Shiqu to idle
+    t =     8.19s Type 'tester' into "账号" TextField
+    t =     8.19s     Wait for local.shiyue.Shiqu to idle
+    t =     8.58s     Find the "账号" TextField
+    t =     8.63s     Check for interrupting elements affecting "账号" TextField
+    t =     8.65s     Synthesize event
+    t =     8.96s     Wait for local.shiyue.Shiqu to idle
+    t =     9.13s Tap "密码" SecureTextField
+    t =     9.13s     Wait for local.shiyue.Shiqu to idle
+    t =     9.14s     Find the "密码" SecureTextField
+    t =     9.16s     Check for interrupting elements affecting "密码" SecureTextField
+    t =     9.17s     Synthesize event
+    t =     9.46s     Wait for local.shiyue.Shiqu to idle
+    t =     9.88s Type '<redacted>' into "密码" SecureTextField
+    t =     9.88s     Wait for local.shiyue.Shiqu to idle
+    t =     9.88s     Find the "密码" SecureTextField
+    t =     9.91s     Check for interrupting elements affecting "密码" SecureTextField
+    t =     9.93s     Synthesize event
+    t =    10.37s     Wait for local.shiyue.Shiqu to idle
+    t =    10.39s Tap "登录" Button
+    t =    10.39s     Wait for local.shiyue.Shiqu to idle
+    t =    10.40s     Find the "登录" Button
+    t =    10.42s     Check for interrupting elements affecting "登录" Button
+    t =    10.43s     Synthesize event
+    t =    10.72s     Wait for local.shiyue.Shiqu to idle
+    t =    10.75s Waiting 8.0s for "首页" Button to exist
+    t =    11.78s     Checking `Expect predicate `existsNoRetry == 1` for object "首页" Button`
+    t =    11.78s         Checking existence of `"首页" Button`
+    t =    11.85s Waiting 6.0s for "tab-latest" Button to exist
+    t =    12.88s     Checking `Expect predicate `existsNoRetry == 1` for object "tab-latest" Button`
+    t =    12.88s         Checking existence of `"tab-latest" Button`
+    t =    12.92s Find the "tab-latest" Button
+    t =    12.94s Tap "tab-latest" Button
+    t =    12.94s     Wait for local.shiyue.Shiqu to idle
+    t =    12.94s     Find the "tab-latest" Button
+    t =    12.96s     Check for interrupting elements affecting "tab-latest" Button
+    t =    12.98s     Synthesize event
+    t =    13.26s     Wait for local.shiyue.Shiqu to idle
+    t =    13.26s Waiting 6.0s for "post-30" Button to exist
+    t =    14.30s     Checking `Expect predicate `existsNoRetry == 1` for object "post-30" Button`
+    t =    14.30s         Checking existence of `"post-30" Button`
+    t =    14.37s Tap "post-30" Button
+    t =    14.37s     Wait for local.shiyue.Shiqu to idle
+    t =    14.37s     Find the "post-30" Button
+    t =    14.40s     Check for interrupting elements affecting "post-30" Button
+    t =    14.42s     Synthesize event
+    t =    14.71s     Wait for local.shiyue.Shiqu to idle
+    t =    15.05s Waiting 5.0s for "章节一" StaticText to exist
+    t =    16.09s     Checking `Expect predicate `existsNoRetry == 1` for object "章节一" StaticText`
+    t =    16.09s         Checking existence of `"章节一" StaticText`
+    t =    16.14s Checking existence of `"保留列表顺序" StaticText`
+    t =    16.16s Checking existence of `"坏图会自动收起，不影响下方文字阅读。" StaticText`
+    t =    16.18s Checking existence of `"discussion-SourceA" Button`
+    t =    16.20s Checking existence of `"discussion-SourceB" Button`
+    t =    16.22s Find the Target Application 'local.shiyue.Shiqu'
+    t =    16.29s Added attachment named 'M2-FullAndDedup'
+    t =    16.29s Tap "返回" Button
+    t =    16.29s     Wait for local.shiyue.Shiqu to idle
+    t =    16.29s     Find the "返回" Button
+    t =    16.31s     Check for interrupting elements affecting "chevron.left" Button
+    t =    16.33s     Synthesize event
+    t =    16.62s     Wait for local.shiyue.Shiqu to idle
+    t =    16.90s Checking existence of `"post-29" Button`
+    t =    16.97s Find the "post-29" Button
+    t =    17.01s Find the "post-29" Button
+    t =    17.04s Find the "post-29" Button
+    t =    17.07s Tap "post-29" Button[0.50, 0.50]
+    t =    17.07s     Wait for local.shiyue.Shiqu to idle
+    t =    17.07s     Find the "post-29" Button
+    t =    17.10s     Check for interrupting elements affecting "post-29" Button
+    t =    17.13s     Synthesize event
+    t =    17.13s         Find the "post-29" Button
+    t =    17.16s         Find the "post-29" Button
+    t =    17.19s         Find the "post-29" Button
+    t =    17.50s     Wait for local.shiyue.Shiqu to idle
+    t =    17.80s Waiting 6.0s for "content-status" StaticText to exist
+    t =    18.83s     Checking `Expect predicate `existsNoRetry == 1` for object "content-status" StaticText`
+    t =    18.83s         Checking existence of `"content-status" StaticText`
+    t =    18.85s Find the "content-status" StaticText
+    t =    18.86s Find the Target Application 'local.shiyue.Shiqu'
+    t =    18.93s Added attachment named 'M2-SummaryNotice'
+    t =    18.93s Tap "返回" Button
+    t =    18.93s     Wait for local.shiyue.Shiqu to idle
+    t =    18.93s     Find the "返回" Button
+    t =    18.95s     Check for interrupting elements affecting "chevron.left" Button
+    t =    18.96s     Synthesize event
+    t =    19.25s     Wait for local.shiyue.Shiqu to idle
+    t =    19.55s Tap "我的" Button
+    t =    19.55s     Wait for local.shiyue.Shiqu to idle
+    t =    19.58s     Find the "我的" Button
+    t =    19.62s     Check for interrupting elements affecting "person" Button
+    t =    19.65s     Synthesize event
+    t =    19.94s     Wait for local.shiyue.Shiqu to idle
+    t =    21.75s Tap "manage-sources" Button
+    t =    21.75s     Wait for local.shiyue.Shiqu to idle
+    t =    21.75s     Find the "manage-sources" Button
+    t =    21.83s     Check for interrupting elements affecting "manage-sources" Button
+    t =    21.85s     Synthesize event
+    t =    22.14s     Wait for local.shiyue.Shiqu to idle
+    t =    22.50s Waiting 5.0s for "信息源" NavigationBar to exist
+    t =    23.54s     Checking `Expect predicate `existsNoRetry == 1` for object "信息源" NavigationBar`
+    t =    23.54s         Checking existence of `"信息源" NavigationBar`
+    t =    23.60s Tap "add-source" Button
+    t =    23.60s     Wait for local.shiyue.Shiqu to idle
+    t =    23.60s     Find the "add-source" Button
+    t =    23.62s     Check for interrupting elements affecting "add-source" Button
+    t =    23.64s     Synthesize event
+    t =    23.94s     Wait for local.shiyue.Shiqu to idle
+    t =    24.41s Waiting 5.0s for "名称" TextField to exist
+    t =    25.43s     Checking `Expect predicate `existsNoRetry == 1` for object "名称" TextField`
+    t =    25.43s         Checking existence of `"名称" TextField`
+    t =    25.51s Tap "名称" TextField
+    t =    25.51s     Wait for local.shiyue.Shiqu to idle
+    t =    25.51s     Find the "名称" TextField
+    t =    25.55s     Check for interrupting elements affecting "名称" TextField
+    t =    25.58s     Synthesize event
+    t =    25.86s     Wait for local.shiyue.Shiqu to idle
+    t =    26.22s Type 'MockFeed' into "名称" TextField
+    t =    26.22s     Wait for local.shiyue.Shiqu to idle
+    t =    26.23s     Find the "名称" TextField
+    t =    26.31s     Check for interrupting elements affecting "名称" TextField
+    t =    26.35s     Synthesize event
+    t =    26.69s     Wait for local.shiyue.Shiqu to idle
+    t =    26.83s Tap "订阅地址 (RSS/Atom)" TextField
+    t =    26.83s     Wait for local.shiyue.Shiqu to idle
+    t =    26.84s     Find the "订阅地址 (RSS/Atom)" TextField
+    t =    26.89s     Check for interrupting elements affecting "订阅地址 (RSS/Atom)" TextField
+    t =    26.93s     Synthesize event
+    t =    27.21s     Wait for local.shiyue.Shiqu to idle
+    t =    27.63s Type 'https://mock-feed....' into "订阅地址 (RSS/Atom)" TextField
+    t =    27.63s     Wait for local.shiyue.Shiqu to idle
+    t =    27.63s     Find the "订阅地址 (RSS/Atom)" TextField
+    t =    27.70s     Check for interrupting elements affecting "订阅地址 (RSS/Atom)" TextField
+    t =    27.74s     Synthesize event
+    t =    28.43s     Wait for local.shiyue.Shiqu to idle
+    t =    28.44s Tap "保存" Button
+    t =    28.44s     Wait for local.shiyue.Shiqu to idle
+    t =    28.44s     Find the "保存" Button
+    t =    28.50s     Check for interrupting elements affecting "保存" Button
+    t =    28.54s     Synthesize event
+    t =    28.83s     Wait for local.shiyue.Shiqu to idle
+    t =    29.25s Waiting 6.0s for "MockFeed" StaticText to exist
+    t =    30.27s     Checking `Expect predicate `existsNoRetry == 1` for object "MockFeed" StaticText`
+    t =    30.27s         Checking existence of `"MockFeed" StaticText`
+    t =    30.33s Find the Target Application 'local.shiyue.Shiqu'
+    t =    30.42s Added attachment named 'M2-Sources'
+    t =    30.42s Waiting 5.0s for Any (First Match) to exist
+    t =    31.45s     Checking `Expect predicate `existsNoRetry == 1` for object Any (First Match)`
+    t =    31.45s         Checking existence of `Any (First Match)`
+    t =    31.50s Get all elements bound by index for: Elements matching predicate '"刷新" IN identifiers'
+    t =    31.53s Tap "刷新" Button
+    t =    31.53s     Wait for local.shiyue.Shiqu to idle
+    t =    31.53s     Find the "刷新" Button
+    t =    31.55s     Check for interrupting elements affecting "source-3" Button
+    t =    31.58s     Synthesize event
+    t =    31.86s     Wait for local.shiyue.Shiqu to idle
+    t =    31.87s Waiting 12.0s for "source-message" StaticText to exist
+    t =    32.90s     Checking `Expect predicate `existsNoRetry == 1` for object "source-message" StaticText`
+    t =    32.90s         Checking existence of `"source-message" StaticText`
+    t =    32.95s Find the "source-message" StaticText
+    t =    32.98s Find the "source-message" StaticText
+    t =    33.01s Get all elements bound by index for: Elements matching predicate '"暂停" IN identifiers'
+    t =    33.03s Tap "暂停" Button
+    t =    33.03s     Wait for local.shiyue.Shiqu to idle
+    t =    33.03s     Find the "暂停" Button
+    t =    33.05s     Check for interrupting elements affecting "source-3" Button
+    t =    33.08s     Synthesize event
+    t =    33.37s     Wait for local.shiyue.Shiqu to idle
+    t =    33.37s Waiting 6.0s for "已暂停" StaticText to exist
+    t =    34.39s     Checking `Expect predicate `existsNoRetry == 1` for object "已暂停" StaticText`
+    t =    34.39s         Checking existence of `"已暂停" StaticText`
+    t =    34.45s Get all elements bound by index for: Elements matching predicate '"恢复" IN identifiers'
+    t =    34.48s Tap "恢复" Button
+    t =    34.48s     Wait for local.shiyue.Shiqu to idle
+    t =    34.48s     Find the "恢复" Button
+    t =    34.50s     Check for interrupting elements affecting "source-3" Button
+    t =    34.53s     Synthesize event
+    t =    34.82s     Wait for local.shiyue.Shiqu to idle
+    t =    34.82s Waiting 6.0s for "已恢复 MockFeed" StaticText to exist
+    t =    35.84s     Checking `Expect predicate `existsNoRetry == 1` for object "已恢复 MockFeed" StaticText`
+    t =    35.85s         Checking existence of `"已恢复 MockFeed" StaticText`
+    t =    35.90s Tap "add-source" Button
+    t =    35.90s     Wait for local.shiyue.Shiqu to idle
+    t =    35.90s     Find the "add-source" Button
+    t =    35.93s     Check for interrupting elements affecting "add-source" Button
+    t =    35.95s     Synthesize event
+    t =    36.24s     Wait for local.shiyue.Shiqu to idle
+    t =    36.66s Waiting 5.0s for "名称" TextField to exist
+    t =    37.69s     Checking `Expect predicate `existsNoRetry == 1` for object "名称" TextField`
+    t =    37.69s         Checking existence of `"名称" TextField`
+    t =    37.77s Tap "名称" TextField
+    t =    37.77s     Wait for local.shiyue.Shiqu to idle
+    t =    37.77s     Find the "名称" TextField
+    t =    37.81s     Check for interrupting elements affecting "名称" TextField
+    t =    37.84s     Synthesize event
+    t =    38.13s     Wait for local.shiyue.Shiqu to idle
+    t =    38.46s Type 'LocalBad' into "名称" TextField
+    t =    38.46s     Wait for local.shiyue.Shiqu to idle
+    t =    38.47s     Find the "名称" TextField
+    t =    38.54s     Check for interrupting elements affecting "名称" TextField
+    t =    38.58s     Synthesize event
+    t =    38.91s     Wait for local.shiyue.Shiqu to idle
+    t =    39.04s Tap "订阅地址 (RSS/Atom)" TextField
+    t =    39.04s     Wait for local.shiyue.Shiqu to idle
+    t =    39.05s     Find the "订阅地址 (RSS/Atom)" TextField
+    t =    39.11s     Check for interrupting elements affecting "订阅地址 (RSS/Atom)" TextField
+    t =    39.15s     Synthesize event
+    t =    39.44s     Wait for local.shiyue.Shiqu to idle
+    t =    39.84s Type 'http://127.0.0.1/r...' into "订阅地址 (RSS/Atom)" TextField
+    t =    39.84s     Wait for local.shiyue.Shiqu to idle
+    t =    39.84s     Find the "订阅地址 (RSS/Atom)" TextField
+    t =    39.91s     Check for interrupting elements affecting "订阅地址 (RSS/Atom)" TextField
+    t =    39.95s     Synthesize event
+    t =    40.49s     Wait for local.shiyue.Shiqu to idle
+    t =    40.49s Tap "保存" Button
+    t =    40.49s     Wait for local.shiyue.Shiqu to idle
+    t =    40.50s     Find the "保存" Button
+    t =    40.56s     Check for interrupting elements affecting "保存" Button
+    t =    40.60s     Synthesize event
+    t =    40.89s     Wait for local.shiyue.Shiqu to idle
+    t =    41.60s Waiting 5.0s for "地址没有指向公网" StaticText to exist
+    t =    42.64s     Checking `Expect predicate `existsNoRetry == 1` for object "地址没有指向公网" StaticText`
+    t =    42.64s         Checking existence of `"地址没有指向公网" StaticText`
+    t =    42.72s Tap "取消" Button
+    t =    42.72s     Wait for local.shiyue.Shiqu to idle
+    t =    42.72s     Find the "取消" Button
+    t =    42.77s     Check for interrupting elements affecting "取消" Button
+    t =    42.82s     Synthesize event
+    t =    43.11s     Wait for local.shiyue.Shiqu to idle
+    t =    43.50s Get all elements bound by index for: Elements matching predicate '"移除" IN identifiers'
+    t =    43.53s Tap "移除" Button
+    t =    43.53s     Wait for local.shiyue.Shiqu to idle
+    t =    43.54s     Find the "移除" Button
+    t =    43.56s     Check for interrupting elements affecting "source-3" Button
+    t =    43.59s     Synthesize event
+    t =    43.88s     Wait for local.shiyue.Shiqu to idle
+    t =    44.27s Waiting 5.0s for "移除 MockFeed" Button to exist
+    t =    45.29s     Checking `Expect predicate `existsNoRetry == 1` for object "移除 MockFeed" Button`
+    t =    45.29s         Checking existence of `"移除 MockFeed" Button`
+    t =    45.33s Tap "移除 MockFeed" Button
+    t =    45.33s     Wait for local.shiyue.Shiqu to idle
+    t =    45.33s     Find the "移除 MockFeed" Button
+    t =    45.36s     Check for interrupting elements affecting "移除 MockFeed" Button
+    t =    45.39s     Synthesize event
+    t =    45.68s     Wait for local.shiyue.Shiqu to idle
+    t =    46.03s Waiting 6.0s for "已移除 MockFeed，既有文章已保留" StaticText to exist
+    t =    47.05s     Checking `Expect predicate `existsNoRetry == 1` for object "已移除 MockFeed，既有文章已保留" StaticText`
+    t =    47.05s         Checking existence of `"已移除 MockFeed，既有文章已保留" StaticText`
+    t =    47.10s Tap Button (Element at index 0)
+    t =    47.10s     Wait for local.shiyue.Shiqu to idle
+    t =    47.10s     Find the Button (Element at index 0)
+    t =    47.13s     Check for interrupting elements affecting "BackButton" Button
+    t =    47.15s     Synthesize event
+    t =    47.44s     Wait for local.shiyue.Shiqu to idle
+    t =    47.75s Tap "首页" Button
+    t =    47.75s     Wait for local.shiyue.Shiqu to idle
+    t =    47.75s     Find the "首页" Button
+    t =    47.79s     Check for interrupting elements affecting "house.fill" Button
+    t =    47.82s     Synthesize event
+    t =    48.11s     Wait for local.shiyue.Shiqu to idle
+    t =    49.80s Waiting 8.0s for Button (First Match) to exist
+    t =    50.82s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    50.83s         Checking existence of `Button (First Match)`
+    t =    50.87s         Capturing element debug description
+    t =    51.80s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    51.80s         Checking existence of `Button (First Match)`
+    t =    51.85s         Capturing element debug description
+    t =    52.86s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    52.86s         Checking existence of `Button (First Match)`
+    t =    52.91s         Capturing element debug description
+    t =    53.84s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    53.84s         Checking existence of `Button (First Match)`
+    t =    53.86s Tap Button (First Match)
+    t =    53.87s     Wait for local.shiyue.Shiqu to idle
+    t =    53.87s     Find the Button (First Match)
+    t =    53.88s     Check for interrupting elements affecting "有 1 条新帖" Button
+    t =    53.92s     Synthesize event
+    t =    54.22s     Wait for local.shiyue.Shiqu to idle
+    t =    54.22s Waiting 6.0s for Button (First Match) to exist
+    t =    55.25s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    55.25s         Checking existence of `Button (First Match)`
+    t =    55.27s Find the Target Application 'local.shiyue.Shiqu'
+    t =    55.35s Added attachment named 'M2-ManagedHome'
+    t =    55.35s Tear Down
+Test Case '-[ShiquUITests.ReadingTests testBodyDedupAndSources]' passed (55.631 seconds).
+Test Case '-[ShiquUITests.ReadingTests testHomeSwipeSwitchesTabs]' started.
+    t =     0.00s Start Test at 2026-12-26 20:46:54.204
+    t =     0.02s Set Up
+    t =     0.04s Open local.shiyue.Shiqu
+    t =     0.04s     Launch local.shiyue.Shiqu
+    t =     0.04s         Terminate local.shiyue.Shiqu:91172
+2026-12-26 20:46:55.280 xcodebuild[91118:14120321] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-26 20:46:55.280 xcodebuild[91118:14120321] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.28s         Setting up automation session
+    t =     2.74s         Wait for local.shiyue.Shiqu to idle
+    t =     4.24s Waiting 2.0s for "账号" TextField to exist
+    t =     5.26s     Checking `Expect predicate `existsNoRetry == 1` for object "账号" TextField`
+    t =     5.26s         Checking existence of `"账号" TextField`
+    t =     5.37s         Capturing element debug description
+    t =     6.24s     Checking `Expect predicate `existsNoRetry == 1` for object "账号" TextField`
+    t =     6.24s         Checking existence of `"账号" TextField`
+    t =     6.28s         Capturing element debug description
+    t =     6.28s     Checking existence of `"账号" TextField`
+    t =     6.30s Collecting debug information to assist test failure triage
+    t =     6.30s     Requesting snapshot of accessibility hierarchy for app with pid 91249
+    t =     6.33s Waiting 8.0s for "首页" Button to exist
+    t =     7.34s     Checking `Expect predicate `existsNoRetry == 1` for object "首页" Button`
+    t =     7.34s         Checking existence of `"首页" Button`
+    t =     7.38s Waiting 6.0s for "tab-edition" Button to exist
+    t =     8.41s     Checking `Expect predicate `existsNoRetry == 1` for object "tab-edition" Button`
+    t =     8.41s         Checking existence of `"tab-edition" Button`
+    t =     8.45s Checking existence of `"tab-recommend" Button`
+    t =     8.47s Checking existence of `"tab-latest" Button`
+    t =     8.48s Checking existence of `"tab-hot" Button`
+    t =     8.50s Find the "tab-edition" Button
+    t =     8.52s Find the "tab-recommend" Button
+    t =     8.53s Find the "tab-recommend" Button
+    t =     8.55s Find the "tab-latest" Button
+    t =     8.57s Find the "tab-latest" Button
+    t =     8.59s Find the "tab-hot" Button
+    t =     8.60s Checking existence of `"tab-edition" Button`
+    t =     8.62s Find the "tab-edition" Button
+    t =     8.63s Swipe right Target Application 'local.shiyue.Shiqu'
+    t =     8.63s     Wait for local.shiyue.Shiqu to idle
+    t =     8.63s     Find the Target Application 'local.shiyue.Shiqu'
+    t =     8.64s     Check for interrupting elements affecting "拾趣" Application
+    t =     8.66s     Synthesize event
+    t =     9.08s     Wait for local.shiyue.Shiqu to idle
+    t =     9.26s Checking existence of `"tab-edition" Button`
+    t =     9.30s Find the "tab-edition" Button
+    t =     9.32s Swipe left Target Application 'local.shiyue.Shiqu'
+    t =     9.32s     Wait for local.shiyue.Shiqu to idle
+    t =     9.32s     Find the Target Application 'local.shiyue.Shiqu'
+    t =     9.33s     Check for interrupting elements affecting "拾趣" Application
+    t =     9.34s     Synthesize event
+    t =     9.77s     Wait for local.shiyue.Shiqu to idle
+    t =     9.91s Checking existence of `"tab-recommend" Button`
+    t =     9.94s Find the "tab-recommend" Button
+    t =     9.98s Waiting 5.0s for "post-31" Button to exist
+    t =    10.99s     Checking `Expect predicate `existsNoRetry == 1` for object "post-31" Button`
+    t =    11.00s         Checking existence of `"post-31" Button`
+    t =    11.05s Swipe left Target Application 'local.shiyue.Shiqu'
+    t =    11.05s     Wait for local.shiyue.Shiqu to idle
+    t =    11.05s     Find the Target Application 'local.shiyue.Shiqu'
+    t =    11.08s     Check for interrupting elements affecting "拾趣" Application
+    t =    11.10s     Synthesize event
+    t =    11.52s     Wait for local.shiyue.Shiqu to idle
+    t =    11.66s Checking existence of `"tab-latest" Button`
+    t =    11.71s Find the "tab-latest" Button
+    t =    11.74s Waiting 6.0s for "post-32" Button to exist
+    t =    12.77s     Checking `Expect predicate `existsNoRetry == 1` for object "post-32" Button`
+    t =    12.77s         Checking existence of `"post-32" Button`
+    t =    12.83s Swipe up Target Application 'local.shiyue.Shiqu'
+    t =    12.83s     Wait for local.shiyue.Shiqu to idle
+    t =    12.83s     Find the Target Application 'local.shiyue.Shiqu'
+    t =    12.86s     Check for interrupting elements affecting "拾趣" Application
+    t =    12.88s     Synthesize event
+    t =    13.30s     Wait for local.shiyue.Shiqu to idle
+    t =    15.43s Swipe down Target Application 'local.shiyue.Shiqu'
+    t =    15.43s     Wait for local.shiyue.Shiqu to idle
+    t =    15.43s     Find the Target Application 'local.shiyue.Shiqu'
+    t =    15.48s     Check for interrupting elements affecting "拾趣" Application
+    t =    15.52s     Synthesize event
+    t =    15.94s     Wait for local.shiyue.Shiqu to idle
+    t =    18.05s Checking existence of `"tab-latest" Button`
+    t =    18.10s Find the "tab-latest" Button
+    t =    18.14s Swipe left Target Application 'local.shiyue.Shiqu'
+    t =    18.14s     Wait for local.shiyue.Shiqu to idle
+    t =    18.14s     Find the Target Application 'local.shiyue.Shiqu'
+    t =    18.16s     Check for interrupting elements affecting "拾趣" Application
+    t =    18.18s     Synthesize event
+    t =    18.60s     Wait for local.shiyue.Shiqu to idle
+    t =    18.74s Checking existence of `"tab-hot" Button`
+    t =    18.79s Find the "tab-hot" Button
+    t =    18.82s Waiting 6.0s for "post-35" Button to exist
+    t =    19.84s     Checking `Expect predicate `existsNoRetry == 1` for object "post-35" Button`
+    t =    19.84s         Checking existence of `"post-35" Button`
+    t =    19.88s Swipe left Target Application 'local.shiyue.Shiqu'
+    t =    19.88s     Wait for local.shiyue.Shiqu to idle
+    t =    19.88s     Find the Target Application 'local.shiyue.Shiqu'
+    t =    19.90s     Check for interrupting elements affecting "拾趣" Application
+    t =    19.93s     Synthesize event
+    t =    20.36s     Wait for local.shiyue.Shiqu to idle
+    t =    20.55s Checking existence of `"tab-hot" Button`
+    t =    20.60s Find the "tab-hot" Button
+    t =    20.63s Swipe right Target Application 'local.shiyue.Shiqu'
+    t =    20.63s     Wait for local.shiyue.Shiqu to idle
+    t =    20.63s     Find the Target Application 'local.shiyue.Shiqu'
+    t =    20.65s     Check for interrupting elements affecting "拾趣" Application
+    t =    20.68s     Synthesize event
+    t =    21.10s     Wait for local.shiyue.Shiqu to idle
+    t =    21.23s Checking existence of `"tab-latest" Button`
+    t =    21.28s Find the "tab-latest" Button
+    t =    21.31s Swipe right Target Application 'local.shiyue.Shiqu'
+    t =    21.31s     Wait for local.shiyue.Shiqu to idle
+    t =    21.31s     Find the Target Application 'local.shiyue.Shiqu'
+    t =    21.33s     Check for interrupting elements affecting "拾趣" Application
+    t =    21.36s     Synthesize event
+    t =    21.78s     Wait for local.shiyue.Shiqu to idle
+    t =    21.91s Checking existence of `"tab-recommend" Button`
+    t =    21.96s Find the "tab-recommend" Button
+    t =    21.99s Swipe right Target Application 'local.shiyue.Shiqu'
+    t =    21.99s     Wait for local.shiyue.Shiqu to idle
+    t =    21.99s     Find the Target Application 'local.shiyue.Shiqu'
+    t =    22.01s     Check for interrupting elements affecting "拾趣" Application
+    t =    22.03s     Synthesize event
+    t =    22.45s     Wait for local.shiyue.Shiqu to idle
+    t =    22.59s Checking existence of `"tab-edition" Button`
+    t =    22.63s Find the "tab-edition" Button
+    t =    22.65s Tear Down
+Test Case '-[ShiquUITests.ReadingTests testHomeSwipeSwitchesTabs]' passed (22.913 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM10DailyEditionAndFallback]' started.
+    t =     0.00s Start Test at 2026-12-26 20:47:17.118
+    t =     0.02s Set Up
+    t =     0.04s Open local.shiyue.Shiqu
+    t =     0.04s     Launch local.shiyue.Shiqu
+    t =     0.04s         Terminate local.shiyue.Shiqu:91249
+2026-12-26 20:47:18.213 xcodebuild[91118:14120321] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-26 20:47:18.213 xcodebuild[91118:14120321] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.30s         Setting up automation session
+    t =     2.74s         Wait for local.shiyue.Shiqu to idle
+    t =     4.28s Waiting 2.0s for "账号" TextField to exist
+    t =     5.31s     Checking `Expect predicate `existsNoRetry == 1` for object "账号" TextField`
+    t =     5.31s         Checking existence of `"账号" TextField`
+    t =     5.44s         Capturing element debug description
+    t =     6.28s     Checking `Expect predicate `existsNoRetry == 1` for object "账号" TextField`
+    t =     6.28s         Checking existence of `"账号" TextField`
+    t =     6.33s         Capturing element debug description
+    t =     6.33s     Checking existence of `"账号" TextField`
+    t =     6.35s Collecting debug information to assist test failure triage
+    t =     6.35s     Requesting snapshot of accessibility hierarchy for app with pid 91276
+    t =     6.39s Waiting 8.0s for "首页" Button to exist
+    t =     7.40s     Checking `Expect predicate `existsNoRetry == 1` for object "首页" Button`
+    t =     7.41s         Checking existence of `"首页" Button`
+    t =     7.45s Waiting 8.0s for "tab-edition" Button to exist
+    t =     8.47s     Checking `Expect predicate `existsNoRetry == 1` for object "tab-edition" Button`
+    t =     8.47s         Checking existence of `"tab-edition" Button`
+    t =     8.51s Checking existence of `"tab-edition" Button`
+    t =     8.54s Find the "tab-edition" Button
+    t =     8.56s Checking existence of `"现在想读多久？" StaticText`
+    t =     8.58s Checking existence of `"现在想读多久" StaticText`
+    t =     8.60s Checking existence of `"A · 封面杂志" Button`
+    t =     8.62s Checking existence of `"B · 速览目录" Button`
+    t =     8.64s Checking existence of `"C · 按时间选" Button`
+    t =     8.66s Checking existence of `"模拟切换" Button`
+    t =     8.67s Checking existence of `Alert (First Match)`
+    t =     8.69s Waiting 8.0s for "edition-ribbon-01" StaticText to exist
+    t =     9.71s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-ribbon-01" StaticText`
+    t =     9.71s         Checking existence of `"edition-ribbon-01" StaticText`
+    t =     9.75s Waiting 8.0s for "cover" Any to exist
+    t =    10.77s     Checking `Expect predicate `existsNoRetry == 1` for object "cover" Any`
+    t =    10.78s         Checking existence of `"cover" Any`
+    t =    10.82s Checking existence of `"edition-reason-1" Any`
+    t =    10.85s Waiting 6.0s for "edition-progress" StaticText to exist
+    t =    11.88s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-progress" StaticText`
+    t =    11.88s         Checking existence of `"edition-progress" StaticText`
+    t =    11.93s Find the "edition-progress" StaticText
+    t =    11.95s Waiting 5.0s for "edition-num-02" StaticText to exist
+    t =    12.96s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-num-02" StaticText`
+    t =    12.97s         Checking existence of `"edition-num-02" StaticText`
+    t =    13.01s Find the Target Application 'local.shiyue.Shiqu'
+    t =    13.11s Added attachment named 'M10-Edition-Cover'
+    t =    13.11s Waiting 5.0s for "edition-save-1" Button to exist
+    t =    14.13s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-save-1" Button`
+    t =    14.13s         Checking existence of `"edition-save-1" Button`
+    t =    14.18s Tap "edition-save-1" Button
+    t =    14.18s     Wait for local.shiyue.Shiqu to idle
+    t =    14.18s     Find the "edition-save-1" Button
+    t =    14.20s     Check for interrupting elements affecting "edition-save-1" Button
+    t =    14.23s     Synthesize event
+    t =    14.51s     Wait for local.shiyue.Shiqu to idle
+    t =    15.53s Checking `Expect predicate `label == "取消收藏"` for object "edition-save-1" Button`
+    t =    15.53s     Find the "edition-save-1" Button
+    t =    15.58s Checking existence of `"edition-event-2" Button`
+    t =    15.61s Find the "edition-event-2" Button
+    t =    15.63s Find the "edition-event-2" Button
+    t =    15.66s Find the "edition-event-2" Button
+    t =    15.68s Waiting 6.0s for "edition-event-2" Button to exist
+    t =    16.69s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-event-2" Button`
+    t =    16.69s         Checking existence of `"edition-event-2" Button`
+    t =    16.73s Tap "edition-event-2" Button
+    t =    16.73s     Wait for local.shiyue.Shiqu to idle
+    t =    16.73s     Find the "edition-event-2" Button
+    t =    16.76s     Check for interrupting elements affecting "edition-event-2" Button
+    t =    16.78s     Synthesize event
+    t =    17.07s     Wait for local.shiyue.Shiqu to idle
+    t =    17.48s Waiting 6.0s for "事件聚合" NavigationBar to exist
+    t =    18.49s     Checking `Expect predicate `existsNoRetry == 1` for object "事件聚合" NavigationBar`
+    t =    18.49s         Checking existence of `"事件聚合" NavigationBar`
+    t =    18.56s Tap Button (Element at index 0)
+    t =    18.56s     Wait for local.shiyue.Shiqu to idle
+    t =    18.56s     Find the Button (Element at index 0)
+    t =    18.59s     Check for interrupting elements affecting "BackButton" Button
+    t =    18.61s     Synthesize event
+    t =    18.90s     Wait for local.shiyue.Shiqu to idle
+    t =    19.20s Waiting 6.0s for "edition-progress" StaticText to exist
+    t =    20.21s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-progress" StaticText`
+    t =    20.21s         Checking existence of `"edition-progress" StaticText`
+    t =    20.26s Swipe down Target Application 'local.shiyue.Shiqu'
+    t =    20.26s     Wait for local.shiyue.Shiqu to idle
+    t =    20.26s     Find the Target Application 'local.shiyue.Shiqu'
+    t =    20.28s     Check for interrupting elements affecting "拾趣" Application
+    t =    20.30s     Synthesize event
+    t =    20.72s     Wait for local.shiyue.Shiqu to idle
+    t =    21.22s Waiting 6.0s for "edition-item-1" Button to exist
+    t =    22.24s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-item-1" Button`
+    t =    22.24s         Checking existence of `"edition-item-1" Button`
+    t =    22.29s Tap "edition-item-1" Button
+    t =    22.29s     Wait for local.shiyue.Shiqu to idle
+    t =    22.47s     Find the "edition-item-1" Button
+    t =    22.51s     Check for interrupting elements affecting "edition-item-1" Button
+    t =    22.53s     Synthesize event
+    t =    22.82s     Wait for local.shiyue.Shiqu to idle
+    t =    23.13s Waiting 6.0s for "body" StaticText to exist
+    t =    24.16s     Checking `Expect predicate `existsNoRetry == 1` for object "body" StaticText`
+    t =    24.16s         Checking existence of `"body" StaticText`
+    t =    25.21s Tap "返回" Button
+    t =    25.21s     Wait for local.shiyue.Shiqu to idle
+    t =    25.21s     Find the "返回" Button
+    t =    25.25s     Check for interrupting elements affecting "chevron.left" Button
+    t =    25.27s     Synthesize event
+    t =    25.56s     Wait for local.shiyue.Shiqu to idle
+    t =    25.85s Waiting 6.0s for "edition-progress" StaticText to exist
+    t =    26.87s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-progress" StaticText`
+    t =    26.87s         Checking existence of `"edition-progress" StaticText`
+    t =    26.92s Find the "edition-progress" StaticText
+    t =    26.95s Terminate local.shiyue.Shiqu:91276
+    t =    27.97s Open local.shiyue.Shiqu
+    t =    27.97s     Launch local.shiyue.Shiqu
+2026-12-26 20:47:45.084 xcodebuild[91118:14120321] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-26 20:47:45.084 xcodebuild[91118:14120321] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    28.17s         Setting up automation session
+    t =    29.65s         Wait for local.shiyue.Shiqu to idle
+    t =    31.18s Waiting 2.0s for "账号" TextField to exist
+    t =    32.22s     Checking `Expect predicate `existsNoRetry == 1` for object "账号" TextField`
+    t =    32.22s         Checking existence of `"账号" TextField`
+    t =    32.34s         Capturing element debug description
+    t =    33.18s     Checking `Expect predicate `existsNoRetry == 1` for object "账号" TextField`
+    t =    33.19s         Checking existence of `"账号" TextField`
+    t =    33.23s         Capturing element debug description
+    t =    33.23s     Checking existence of `"账号" TextField`
+    t =    33.26s Collecting debug information to assist test failure triage
+    t =    33.26s     Requesting snapshot of accessibility hierarchy for app with pid 91314
+    t =    33.29s Waiting 8.0s for "首页" Button to exist
+    t =    34.32s     Checking `Expect predicate `existsNoRetry == 1` for object "首页" Button`
+    t =    34.32s         Checking existence of `"首页" Button`
+    t =    34.37s Waiting 8.0s for "edition-progress" StaticText to exist
+    t =    35.40s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-progress" StaticText`
+    t =    35.40s         Checking existence of `"edition-progress" StaticText`
+    t =    35.45s Find the "edition-progress" StaticText
+    t =    35.48s Waiting 6.0s for "edition-archive-button" Button to exist
+    t =    36.49s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-archive-button" Button`
+    t =    36.50s         Checking existence of `"edition-archive-button" Button`
+    t =    36.54s Tap "edition-archive-button" Button
+    t =    36.54s     Wait for local.shiyue.Shiqu to idle
+    t =    36.54s     Find the "edition-archive-button" Button
+    t =    36.57s     Check for interrupting elements affecting "edition-archive-button" Button
+    t =    36.59s     Synthesize event
+    t =    36.88s     Wait for local.shiyue.Shiqu to idle
+    t =    37.32s Waiting 6.0s for "往期精选" NavigationBar to exist
+    t =    38.35s     Checking `Expect predicate `existsNoRetry == 1` for object "往期精选" NavigationBar`
+    t =    38.35s         Checking existence of `"往期精选" NavigationBar`
+    t =    38.43s Waiting 6.0s for "edition-archive-row-2026-12-25" Button to exist
+    t =    39.44s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-archive-row-2026-12-25" Button`
+    t =    39.45s         Checking existence of `"edition-archive-row-2026-12-25" Button`
+    t =    39.51s Tap "edition-archive-row-2026-12-25" Button
+    t =    39.51s     Wait for local.shiyue.Shiqu to idle
+    t =    39.51s     Find the "edition-archive-row-2026-12-25" Button
+    t =    39.55s     Check for interrupting elements affecting "edition-archive-row-2026-12-25" Button
+    t =    39.58s     Synthesize event
+    t =    39.87s     Wait for local.shiyue.Shiqu to idle
+    t =    40.24s Waiting 6.0s for "edition-back-today" Button to exist
+    t =    41.26s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-back-today" Button`
+    t =    41.26s         Checking existence of `"edition-back-today" Button`
+    t =    41.31s Waiting 6.0s for "edition-expired-1" Any to exist
+    t =    42.33s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-expired-1" Any`
+    t =    42.33s         Checking existence of `"edition-expired-1" Any`
+    t =    42.37s Waiting 5.0s for "edition-open-origin-1" Button to exist
+    t =    43.39s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-open-origin-1" Button`
+    t =    43.40s         Checking existence of `"edition-open-origin-1" Button`
+    t =    43.44s Find the Target Application 'local.shiyue.Shiqu'
+    t =    43.52s Added attachment named 'M10-Edition-Archive'
+    t =    43.52s Tap "edition-open-origin-1" Button
+    t =    43.52s     Wait for local.shiyue.Shiqu to idle
+    t =    43.53s     Find the "edition-open-origin-1" Button
+    t =    43.54s     Check for interrupting elements affecting "edition-open-origin-1" Button
+    t =    43.56s     Synthesize event
+    t =    43.85s     Wait for local.shiyue.Shiqu to idle
+    t =    44.20s Waiting 10.0s for Button (First Match) to exist
+    t =    45.21s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    45.21s         Checking existence of `Button (First Match)`
+    t =    45.26s Tap Button (First Match)
+    t =    45.26s     Wait for local.shiyue.Shiqu to idle
+    t =    45.26s     Find the Button (First Match)
+    t =    45.30s     Check for interrupting elements affecting "关闭" Button
+    t =    45.42s     Synthesize event
+    t =    45.71s     Wait for local.shiyue.Shiqu to idle
+    t =    46.10s Waiting 6.0s for "edition-back-today" Button to exist
+    t =    47.13s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-back-today" Button`
+    t =    47.13s         Checking existence of `"edition-back-today" Button`
+    t =    47.18s Tap "edition-back-today" Button
+    t =    47.18s     Wait for local.shiyue.Shiqu to idle
+    t =    47.18s     Find the "edition-back-today" Button
+    t =    47.20s     Check for interrupting elements affecting "edition-back-today" Button
+    t =    47.22s     Synthesize event
+    t =    47.51s     Wait for local.shiyue.Shiqu to idle
+    t =    47.51s Waiting 6.0s for "edition-ribbon-01" StaticText to exist
+    t =    48.53s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-ribbon-01" StaticText`
+    t =    48.53s         Checking existence of `"edition-ribbon-01" StaticText`
+    t =    48.58s Tap "edition-archive-button" Button
+    t =    48.58s     Wait for local.shiyue.Shiqu to idle
+    t =    48.59s     Find the "edition-archive-button" Button
+    t =    48.61s     Check for interrupting elements affecting "edition-archive-button" Button
+    t =    48.63s     Synthesize event
+    t =    48.92s     Wait for local.shiyue.Shiqu to idle
+    t =    49.32s Waiting 6.0s for "往期精选" NavigationBar to exist
+    t =    50.34s     Checking `Expect predicate `existsNoRetry == 1` for object "往期精选" NavigationBar`
+    t =    50.35s         Checking existence of `"往期精选" NavigationBar`
+    t =    50.42s Waiting 6.0s for "edition-archive-row-2026-12-24" Button to exist
+    t =    51.44s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-archive-row-2026-12-24" Button`
+    t =    51.44s         Checking existence of `"edition-archive-row-2026-12-24" Button`
+    t =    51.50s Tap "edition-archive-row-2026-12-24" Button
+    t =    51.50s     Wait for local.shiyue.Shiqu to idle
+    t =    51.50s     Find the "edition-archive-row-2026-12-24" Button
+    t =    51.54s     Check for interrupting elements affecting "edition-archive-row-2026-12-24" Button
+    t =    51.57s     Synthesize event
+    t =    51.86s     Wait for local.shiyue.Shiqu to idle
+    t =    52.22s Waiting 8.0s for "edition-archive-error" Any to exist
+    t =    53.23s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-archive-error" Any`
+    t =    53.23s         Checking existence of `"edition-archive-error" Any`
+    t =    53.27s Checking existence of `"edition-lead-hero-card" Any`
+    t =    53.29s Checking existence of `"edition-ribbon-01" StaticText`
+    t =    53.31s Tap "edition-retry-button" Button
+    t =    53.31s     Wait for local.shiyue.Shiqu to idle
+    t =    53.31s     Find the "edition-retry-button" Button
+    t =    53.33s     Check for interrupting elements affecting "edition-retry-button" Button
+    t =    53.34s     Synthesize event
+    t =    53.63s     Wait for local.shiyue.Shiqu to idle
+    t =    53.63s Waiting 6.0s for "edition-ribbon-01" StaticText to exist
+    t =    54.66s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-ribbon-01" StaticText`
+    t =    54.66s         Checking existence of `"edition-ribbon-01" StaticText`
+    t =    54.70s Tap "edition-back-today" Button
+    t =    54.70s     Wait for local.shiyue.Shiqu to idle
+    t =    54.70s     Find the "edition-back-today" Button
+    t =    54.72s     Check for interrupting elements affecting "edition-back-today" Button
+    t =    54.74s     Synthesize event
+    t =    55.03s     Wait for local.shiyue.Shiqu to idle
+    t =    55.04s Waiting 6.0s for "edition-archive-button" Button to exist
+    t =    56.05s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-archive-button" Button`
+    t =    56.05s         Checking existence of `"edition-archive-button" Button`
+    t =    56.10s Tap "刷新" Button
+    t =    56.10s     Wait for local.shiyue.Shiqu to idle
+    t =    56.11s     Find the "刷新" Button
+    t =    56.13s     Check for interrupting elements affecting "arrow.clockwise" Button
+    t =    56.15s     Synthesize event
+    t =    56.44s     Wait for local.shiyue.Shiqu to idle
+    t =    56.45s Waiting 8.0s for "edition-lead-text-card" Any to exist
+    t =    57.47s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-lead-text-card" Any`
+    t =    57.47s         Checking existence of `"edition-lead-text-card" Any`
+    t =    57.52s Checking existence of `"edition-ribbon-01" StaticText`
+    t =    57.55s Tap "edition-item-1" Button
+    t =    57.55s     Wait for local.shiyue.Shiqu to idle
+    t =    57.55s     Find the "edition-item-1" Button
+    t =    57.57s     Check for interrupting elements affecting "edition-item-1" Button
+    t =    57.59s     Synthesize event
+    t =    57.88s     Wait for local.shiyue.Shiqu to idle
+    t =    58.18s Waiting 6.0s for "body" StaticText to exist
+    t =    59.21s     Checking `Expect predicate `existsNoRetry == 1` for object "body" StaticText`
+    t =    59.21s         Checking existence of `"body" StaticText`
+    t =    59.25s Tap "返回" Button
+    t =    59.25s     Wait for local.shiyue.Shiqu to idle
+    t =    59.25s     Find the "返回" Button
+    t =    59.27s     Check for interrupting elements affecting "chevron.left" Button
+    t =    59.29s     Synthesize event
+    t =    59.58s     Wait for local.shiyue.Shiqu to idle
+    t =    59.88s Tap "刷新" Button
+    t =    59.88s     Wait for local.shiyue.Shiqu to idle
+    t =    59.90s     Find the "刷新" Button
+    t =    59.93s     Check for interrupting elements affecting "arrow.clockwise" Button
+    t =    59.95s     Synthesize event
+    t =    60.24s     Wait for local.shiyue.Shiqu to idle
+    t =    60.25s Waiting 8.0s for "edition-lead-text-card" Any to exist
+    t =    61.27s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-lead-text-card" Any`
+    t =    61.27s         Checking existence of `"edition-lead-text-card" Any`
+    t =    61.32s Checking existence of `"edition-ribbon-01" StaticText`
+    t =    61.35s Find the Target Application 'local.shiyue.Shiqu'
+    t =    61.43s Added attachment named 'M10-Edition-NoImage'
+    t =    61.43s Tap "刷新" Button
+    t =    61.43s     Wait for local.shiyue.Shiqu to idle
+    t =    61.43s     Find the "刷新" Button
+    t =    61.45s     Check for interrupting elements affecting "arrow.clockwise" Button
+    t =    61.47s     Synthesize event
+    t =    61.76s     Wait for local.shiyue.Shiqu to idle
+    t =    61.77s Waiting 8.0s for "edition-empty-card" Any to exist
+    t =    62.78s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-empty-card" Any`
+    t =    62.78s         Checking existence of `"edition-empty-card" Any`
+    t =    62.82s Checking existence of `"edition-empty-reason" StaticText`
+    t =    62.84s Checking existence of `"edition-jump-recommend" Button`
+    t =    62.86s Checking existence of `"edition-jump-latest" Button`
+    t =    62.88s Find the Target Application 'local.shiyue.Shiqu'
+    t =    62.95s Added attachment named 'M10-Edition-Empty'
+    t =    62.96s Tap "刷新" Button
+    t =    62.96s     Wait for local.shiyue.Shiqu to idle
+    t =    62.96s     Find the "刷新" Button
+    t =    62.97s     Check for interrupting elements affecting "arrow.clockwise" Button
+    t =    62.99s     Synthesize event
+    t =    63.28s     Wait for local.shiyue.Shiqu to idle
+    t =    63.28s Waiting 8.0s for "edition-local-rule-badge" StaticText to exist
+    t =    64.30s     Checking `Expect predicate `existsNoRetry == 1` for object "edition-local-rule-badge" StaticText`
+    t =    64.30s         Checking existence of `"edition-local-rule-badge" StaticText`
+    t =    64.34s Find the Target Application 'local.shiyue.Shiqu'
+    t =    64.41s Added attachment named 'M10-Edition-Fallback'
+    t =    64.41s Tap "edition-item-1" Button
+    t =    64.41s     Wait for local.shiyue.Shiqu to idle
+    t =    64.41s     Find the "edition-item-1" Button
+    t =    64.43s     Check for interrupting elements affecting "edition-item-1" Button
+    t =    64.44s     Synthesize event
+    t =    64.73s     Wait for local.shiyue.Shiqu to idle
+    t =    65.02s Waiting 6.0s for "ai-translated-title" StaticText to exist
+    t =    66.04s     Checking `Expect predicate `existsNoRetry == 1` for object "ai-translated-title" StaticText`
+    t =    66.05s         Checking existence of `"ai-translated-title" StaticText`
+    t =    66.10s Checking existence of `"detail-comments-section" Any`
+    t =    66.13s Find the "detail-comments-section" Any
+    t =    66.16s Find the "detail-comments-section" Other
+    t =    66.18s Find the "detail-comments-section" Other
+    t =    66.21s Waiting 6.0s for "detail-comments-section" Other to exist
+    t =    67.23s     Checking `Expect predicate `existsNoRetry == 1` for object "detail-comments-section" Other`
+    t =    67.23s         Checking existence of `"detail-comments-section" Other`
+    t =    67.28s Tap "返回" Button
+    t =    67.28s     Wait for local.shiyue.Shiqu to idle
+    t =    67.28s     Find the "返回" Button
+    t =    67.31s     Check for interrupting elements affecting "chevron.left" Button
+    t =    67.33s     Synthesize event
+    t =    67.62s     Wait for local.shiyue.Shiqu to idle
+    t =    67.91s Tear Down
+Test Case '-[ShiquUITests.ReadingTests testM10DailyEditionAndFallback]' passed (68.197 seconds).
+Test Case '-[ShiquUITests.ReadingTests testSource]' started.
+    t =     0.00s Start Test at 2026-12-26 20:48:25.316
+    t =     0.02s Set Up
+    t =     0.03s Open local.shiyue.Shiqu
+    t =     0.03s     Launch local.shiyue.Shiqu
+    t =     0.03s         Terminate local.shiyue.Shiqu:91314
+2026-12-26 20:48:26.385 xcodebuild[91118:14120321] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-26 20:48:26.385 xcodebuild[91118:14120321] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.28s         Setting up automation session
+    t =     2.72s         Wait for local.shiyue.Shiqu to idle
+    t =     4.19s Waiting 2.0s for "账号" TextField to exist
+    t =     5.20s     Checking `Expect predicate `existsNoRetry == 1` for object "账号" TextField`
+    t =     5.21s         Checking existence of `"账号" TextField`
+    t =     5.32s         Capturing element debug description
+    t =     6.19s     Checking `Expect predicate `existsNoRetry == 1` for object "账号" TextField`
+    t =     6.19s         Checking existence of `"账号" TextField`
+    t =     6.23s         Capturing element debug description
+    t =     6.23s     Checking existence of `"账号" TextField`
+    t =     6.25s Collecting debug information to assist test failure triage
+    t =     6.25s     Requesting snapshot of accessibility hierarchy for app with pid 91375
+    t =     6.28s Waiting 8.0s for "首页" Button to exist
+    t =     7.30s     Checking `Expect predicate `existsNoRetry == 1` for object "首页" Button`
+    t =     7.30s         Checking existence of `"首页" Button`
+    t =     7.34s Waiting 6.0s for "tab-latest" Button to exist
+    t =     8.36s     Checking `Expect predicate `existsNoRetry == 1` for object "tab-latest" Button`
+    t =     8.36s         Checking existence of `"tab-latest" Button`
+    t =     8.40s Find the "tab-latest" Button
+    t =     8.43s Tap "tab-latest" Button
+    t =     8.43s     Wait for local.shiyue.Shiqu to idle
+    t =     8.43s     Find the "tab-latest" Button
+    t =     8.45s     Check for interrupting elements affecting "tab-latest" Button
+    t =     8.46s     Synthesize event
+    t =     8.76s     Wait for local.shiyue.Shiqu to idle
+    t =     8.76s Waiting 5.0s for "暂无文章" StaticText to exist
+    t =     9.78s     Checking `Expect predicate `existsNoRetry == 1` for object "暂无文章" StaticText`
+    t =     9.78s         Checking existence of `"暂无文章" StaticText`
+    t =     9.79s Tap "立即更新" Button
+    t =     9.79s     Wait for local.shiyue.Shiqu to idle
+    t =     9.80s     Find the "立即更新" Button
+    t =     9.81s     Check for interrupting elements affecting "立即更新" Button
+    t =     9.82s     Synthesize event
+    t =    10.11s     Wait for local.shiyue.Shiqu to idle
+    t =    10.12s Waiting 22.0s for Button (First Match) to exist
+    t =    11.13s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    11.13s         Checking existence of `Button (First Match)`
+    t =    11.16s Tap Button (First Match)
+    t =    11.16s     Wait for local.shiyue.Shiqu to idle
+    t =    11.16s     Find the Button (First Match)
+    t =    11.18s     Check for interrupting elements affecting "有 10 条新帖" Button
+    t =    11.20s     Synthesize event
+    t =    11.49s     Wait for local.shiyue.Shiqu to idle
+    t =    11.49s Waiting 6.0s for Button (First Match) to exist
+    t =    12.52s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    12.52s         Checking existence of `Button (First Match)`
+    t =    12.55s Find the Target Application 'local.shiyue.Shiqu'
+    t =    12.66s Added attachment named 'NASA'
+    t =    12.66s Tap "立即更新" Button
+    t =    12.66s     Wait for local.shiyue.Shiqu to idle
+    t =    12.66s     Find the "立即更新" Button
+    t =    12.68s     Check for interrupting elements affecting "立即更新" Button
+    t =    12.70s     Synthesize event
+    t =    12.99s     Wait for local.shiyue.Shiqu to idle
+    t =    13.00s Waiting 22.0s for "没有新增" StaticText to exist
+    t =    14.01s     Checking `Expect predicate `existsNoRetry == 1` for object "没有新增" StaticText`
+    t =    14.02s         Checking existence of `"没有新增" StaticText`
+    t =    14.06s         Capturing element debug description
+    t =    15.08s     Checking `Expect predicate `existsNoRetry == 1` for object "没有新增" StaticText`
+    t =    15.08s         Checking existence of `"没有新增" StaticText`
+    t =    15.13s Tap "立即更新" Button
+    t =    15.13s     Wait for local.shiyue.Shiqu to idle
+    t =    15.14s     Find the "立即更新" Button
+    t =    15.16s     Check for interrupting elements affecting "立即更新" Button
+    t =    15.18s     Synthesize event
+    t =    15.47s     Wait for local.shiyue.Shiqu to idle
+    t =    15.48s Waiting 6.0s for "NASA 订阅内容无效" StaticText to exist
+    t =    16.50s     Checking `Expect predicate `existsNoRetry == 1` for object "NASA 订阅内容无效" StaticText`
+    t =    16.51s         Checking existence of `"NASA 订阅内容无效" StaticText`
+    t =    16.55s Find the Target Application 'local.shiyue.Shiqu'
+    t =    16.65s Added attachment named 'Retained'
+    t =    16.65s Tap Button (First Match)
+    t =    16.65s     Wait for local.shiyue.Shiqu to idle
+    t =    16.65s     Find the Button (First Match)
+    t =    16.67s     Check for interrupting elements affecting "post-1" Button
+    t =    16.69s     Synthesize event
+    t =    16.98s     Wait for local.shiyue.Shiqu to idle
+    t =    17.30s Waiting 5.0s for "body" StaticText to exist
+    t =    18.32s     Checking `Expect predicate `existsNoRetry == 1` for object "body" StaticText`
+    t =    18.32s         Checking existence of `"body" StaticText`
+    t =    18.38s Find the Target Application 'local.shiyue.Shiqu'
+    t =    18.48s Added attachment named 'Article'
+    t =    18.48s Tap "返回" Button
+    t =    18.48s     Wait for local.shiyue.Shiqu to idle
+    t =    18.48s     Find the "返回" Button
+    t =    18.51s     Check for interrupting elements affecting "chevron.left" Button
+    t =    18.53s     Synthesize event
+    t =    18.81s     Wait for local.shiyue.Shiqu to idle
+    t =    19.12s Tap "我的" Button
+    t =    19.12s     Wait for local.shiyue.Shiqu to idle
+    t =    19.16s     Find the "我的" Button
+    t =    19.18s     Check for interrupting elements affecting "person" Button
+    t =    19.21s     Synthesize event
+    t =    19.49s     Wait for local.shiyue.Shiqu to idle
+    t =    21.32s Checking existence of `"logout-button" Button`
+    t =    21.39s Checking existence of `"logout-button" Button`
+    t =    21.42s Swipe up Target Application 'local.shiyue.Shiqu'
+    t =    21.42s     Wait for local.shiyue.Shiqu to idle
+    t =    21.42s     Find the Target Application 'local.shiyue.Shiqu'
+    t =    21.44s     Check for interrupting elements affecting "拾趣" Application
+    t =    21.46s     Synthesize event
+    t =    21.98s     Wait for local.shiyue.Shiqu to idle
+    t =    22.66s Checking existence of `"logout-button" Button`
+    t =    22.72s Find the "logout-button" Button
+    t =    22.75s Find the "logout-button" Button
+    t =    22.79s Find the "logout-button" Button
+    t =    22.82s Tap "logout-button" Button
+    t =    22.82s     Wait for local.shiyue.Shiqu to idle
+    t =    22.82s     Find the "logout-button" Button
+    t =    22.85s     Check for interrupting elements affecting "logout-button" Button
+    t =    22.87s     Synthesize event
+    t =    23.16s     Wait for local.shiyue.Shiqu to idle
+    t =    23.16s Waiting 6.0s for "账号" TextField to exist
+    t =    24.18s     Checking `Expect predicate `existsNoRetry == 1` for object "账号" TextField`
+    t =    24.18s         Checking existence of `"账号" TextField`
+    t =    24.20s Find the "账号" TextField
+    t =    24.21s Tap "账号" TextField
+    t =    24.21s     Wait for local.shiyue.Shiqu to idle
+    t =    24.21s     Find the "账号" TextField
+    t =    24.22s     Check for interrupting elements affecting "账号" TextField
+    t =    24.22s     Synthesize event
+    t =    24.51s     Wait for local.shiyue.Shiqu to idle
+    t =    24.57s Type 'tester' into "账号" TextField
+    t =    24.57s     Wait for local.shiyue.Shiqu to idle
+    t =    24.95s     Find the "账号" TextField
+    t =    25.00s     Check for interrupting elements affecting "账号" TextField
+    t =    25.01s     Synthesize event
+    t =    25.32s     Wait for local.shiyue.Shiqu to idle
+    t =    25.49s Tap "密码" SecureTextField
+    t =    25.49s     Wait for local.shiyue.Shiqu to idle
+    t =    25.50s     Find the "密码" SecureTextField
+    t =    25.52s     Check for interrupting elements affecting "密码" SecureTextField
+    t =    25.53s     Synthesize event
+    t =    25.83s     Wait for local.shiyue.Shiqu to idle
+    t =    26.26s Type '<redacted>' into "密码" SecureTextField
+    t =    26.26s     Wait for local.shiyue.Shiqu to idle
+    t =    26.27s     Find the "密码" SecureTextField
+    t =    26.29s     Check for interrupting elements affecting "密码" SecureTextField
+    t =    26.30s     Synthesize event
+    t =    26.74s     Wait for local.shiyue.Shiqu to idle
+    t =    26.77s Tap "登录" Button
+    t =    26.77s     Wait for local.shiyue.Shiqu to idle
+    t =    26.77s     Find the "登录" Button
+    t =    26.79s     Check for interrupting elements affecting "登录" Button
+    t =    26.81s     Synthesize event
+    t =    27.10s     Wait for local.shiyue.Shiqu to idle
+    t =    27.14s Waiting 6.0s for "tab-latest" Button to exist
+    t =    28.17s     Checking `Expect predicate `existsNoRetry == 1` for object "tab-latest" Button`
+    t =    28.17s         Checking existence of `"tab-latest" Button`
+    t =    28.22s Find the "tab-latest" Button
+    t =    28.24s Tap "tab-latest" Button
+    t =    28.24s     Wait for local.shiyue.Shiqu to idle
+    t =    28.24s     Find the "tab-latest" Button
+    t =    28.26s     Check for interrupting elements affecting "tab-latest" Button
+    t =    28.28s     Synthesize event
+    t =    28.57s     Wait for local.shiyue.Shiqu to idle
+    t =    28.57s Waiting 6.0s for "post-1" Button to exist
+    t =    29.59s     Checking `Expect predicate `existsNoRetry == 1` for object "post-1" Button`
+    t =    29.59s         Checking existence of `"post-1" Button`
+    t =    29.63s Find the "post-1" Button
+    t =    29.65s Tap "post-1" Button
+    t =    29.65s     Wait for local.shiyue.Shiqu to idle
+    t =    29.65s     Find the "post-1" Button
+    t =    29.66s     Check for interrupting elements affecting "post-1" Button
+    t =    29.68s     Synthesize event
+    t =    29.97s     Wait for local.shiyue.Shiqu to idle
+    t =    30.27s Waiting 6.0s for "open-original" Button to exist
+    t =    31.30s     Checking `Expect predicate `existsNoRetry == 1` for object "open-original" Button`
+    t =    31.30s         Checking existence of `"open-original" Button`
+    t =    31.36s Checking existence of `"open-original" Button`
+    t =    31.39s Find the "open-original" Button
+    t =    31.43s Find the "open-original" Button
+    t =    31.46s Find the "open-original" Button
+    t =    31.49s Swipe up Target Application 'local.shiyue.Shiqu'
+    t =    31.49s     Wait for local.shiyue.Shiqu to idle
+    t =    31.49s     Find the Target Application 'local.shiyue.Shiqu'
+    t =    31.51s     Check for interrupting elements affecting "拾趣" Application
+    t =    31.53s     Synthesize event
+    t =    32.20s     Wait for local.shiyue.Shiqu to idle
+    t =    33.82s Checking existence of `"open-original" Button`
+    t =    33.87s Find the "open-original" Button
+    t =    33.92s Find the "open-original" Button
+    t =    33.95s Find the "open-original" Button
+    t =    33.98s Tap "open-original" Button
+    t =    33.98s     Wait for local.shiyue.Shiqu to idle
+    t =    33.98s     Find the "open-original" Button
+    t =    34.01s     Check for interrupting elements affecting "open-original" Button
+    t =    34.04s     Synthesize event
+    t =    34.33s     Wait for local.shiyue.Shiqu to idle
+    t =    34.68s Waiting 10.0s for Button (First Match) to exist
+    t =    35.69s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    35.69s         Checking existence of `Button (First Match)`
+    t =    35.78s Find the Target Application 'local.shiyue.Shiqu'
+    t =    35.91s Added attachment named 'InAppSafari'
+    t =    35.91s Tap Button (First Match)
+    t =    35.91s     Wait for local.shiyue.Shiqu to idle
+    t =    35.92s     Find the Button (First Match)
+    t =    35.99s     Check for interrupting elements affecting "关闭" Button
+    t =    36.04s     Synthesize event
+    t =    36.34s     Wait for local.shiyue.Shiqu to idle
+    t =    36.69s Waiting 5.0s for "body" StaticText to exist
+    t =    37.71s     Checking `Expect predicate `existsNoRetry == 1` for object "body" StaticText`
+    t =    37.71s         Checking existence of `"body" StaticText`
+    t =    37.77s Tap "返回" Button
+    t =    37.77s     Wait for local.shiyue.Shiqu to idle
+    t =    37.77s     Find the "返回" Button
+    t =    37.81s     Check for interrupting elements affecting "chevron.left" Button
+    t =    37.83s     Synthesize event
+    t =    38.13s     Wait for local.shiyue.Shiqu to idle
+    t =    38.42s Waiting 5.0s for "post-1" Button to exist
+    t =    39.44s     Checking `Expect predicate `existsNoRetry == 1` for object "post-1" Button`
+    t =    39.44s         Checking existence of `"post-1" Button`
+    t =    39.47s Find the "post-1" Button
+    t =    39.49s Tear Down
+Test Case '-[ShiquUITests.ReadingTests testSource]' passed (39.816 seconds).
+Test Suite 'ReadingTests' passed at 2026-12-26 20:49:05.132.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 186.557 (186.561) seconds
+Test Suite 'ShiquUITests.xctest' passed at 2026-12-26 20:49:05.133.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 186.557 (186.563) seconds
+Test Suite 'Selected tests' passed at 2026-12-26 20:49:05.134.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 186.557 (186.564) seconds
+2026-12-26 20:49:05.459 xcodebuild[91118:14120321] [MT] IDETestOperationsObserverDebug: 189.066 elapsed -- Testing started completed.
+2026-12-26 20:49:05.459 xcodebuild[91118:14120321] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-26 20:49:05.459 xcodebuild[91118:14120321] [MT] IDETestOperationsObserverDebug: 189.066 sec, +189.066 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/zhangshiyao/Documents/ChatGPT/Z2S-NAS/.build/Logs/Test/Test-Shiqu-2026.12.26_20-45-55-+0800.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [91115]

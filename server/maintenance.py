@@ -202,6 +202,23 @@ def cleanup(
         ]
         if old_ids:
             placeholders = ",".join("?" for _ in old_ids)
+            # Preserve any ready title translation snapshot on daily_edition_items before post deletion
+            has_edition_items = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='daily_edition_items'"
+            ).fetchone()
+            if has_edition_items:
+                db.execute(
+                    f"""UPDATE daily_edition_items
+                    SET translated_title = (
+                        SELECT r.result_text FROM ai_results r
+                        WHERE r.post_id = daily_edition_items.post_id
+                          AND r.task_type = 'title_translate' AND r.status = 'ready'
+                        ORDER BY r.id DESC LIMIT 1
+                    )
+                    WHERE post_id IN ({placeholders})
+                      AND (translated_title IS NULL OR trim(translated_title) = '')""",
+                    old_ids,
+                )
             # entries.post references posts(id) without ON DELETE CASCADE, so delete entries first
             entries_deleted = db.execute(
                 f"DELETE FROM entries WHERE post IN ({placeholders})", old_ids

@@ -2,7 +2,7 @@
 
 [二期规格](PHASE-2.md) · [集中验收](PHASE-2-ACCEPTANCE.md) · [一期 M5](M5.md) · [A 版原型](../prototype/Shiqu-v4.html)
 
-**开发自测 20/30，集中验收 2/6。M9（卡 39～43）开发自测已完成，待用户集中验收。** 任务从 24 号接续一期。全部为二期必交项，批次和直接依赖决定顺序。
+**开发自测 25/30，集中验收 2/6。M10（卡 44～48）开发自测已完成，待用户集中验收。** 任务从 24 号接续一期。全部为二期必交项，批次和直接依赖决定顺序。
 
 | 批次 | 用户集中查看 | 卡号 | 初估 | 结论 |
 | --- | --- | --- | ---: | --- |
@@ -98,11 +98,11 @@
 
 | 状态 | 开发卡 | 直接依赖 | 估算 | 验收 |
 | --- | --- | --- | ---: | --- |
-| 待开发 | [44 生成可解释的每日选单](../.scratch/phase-2/issues/44-selection.md) | 39、43 | 1 人日 | [V44](PHASE-2-ACCEPTANCE.md#v44) |
-| 待开发 | [45 按北京时间准时出刊并补发](../.scratch/phase-2/issues/45-edition.md) | 44、33 | 1 人日 | [V45](PHASE-2-ACCEPTANCE.md#v45) |
-| 待开发 | [46 在首页阅读 A 版封面杂志](../.scratch/phase-2/issues/46-cover.md) | 45、36、37 | 1.5 人日 | [V46](PHASE-2-ACCEPTANCE.md#v46) |
-| 待开发 | [47 回看往期并同步阅读进度](../.scratch/phase-2/issues/47-archive.md) | 46 | 1 人日 | [V47](PHASE-2-ACCEPTANCE.md#v47) |
-| 待开发 | [48 整条阅读链路降级与恢复](../.scratch/phase-2/issues/48-fallback.md) | 47、42、32 | 1 人日 | [V48](PHASE-2-ACCEPTANCE.md#v48) |
+| 自测通过 | [44 生成可解释的每日选单](../.scratch/phase-2/issues/44-selection.md) | 39、43 | 1 人日 | [V44](PHASE-2-ACCEPTANCE.md#v44) |
+| 自测通过 | [45 按北京时间准时出刊并补发](../.scratch/phase-2/issues/45-edition.md) | 44、33 | 1 人日 | [V45](PHASE-2-ACCEPTANCE.md#v45) |
+| 自测通过 | [46 在首页阅读 A 版封面杂志](../.scratch/phase-2/issues/46-cover.md) | 45、36、37 | 1.5 人日 | [V46](PHASE-2-ACCEPTANCE.md#v46) |
+| 自测通过 | [47 回看往期并同步阅读进度](../.scratch/phase-2/issues/47-archive.md) | 46 | 1 人日 | [V47](PHASE-2-ACCEPTANCE.md#v47) |
+| 自测通过 | [48 整条阅读链路降级与恢复](../.scratch/phase-2/issues/48-fallback.md) | 47、42、32 | 1 人日 | [V48](PHASE-2-ACCEPTANCE.md#v48) |
 
 <a id="m11"></a>
 

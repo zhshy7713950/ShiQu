@@ -202,6 +202,7 @@ def fixture(directory):
     fail_state_remaining = 0
     fail_topics_remaining = 0
     posts_down = False
+    archive_fail = False
 
     @app.post("/fixture/posts-down")
     def posts_down_only():
@@ -224,9 +225,8 @@ def fixture(directory):
 
     @app.post("/fixture/online")
     def set_online():
-        nonlocal offline, offline_remaining
-        nonlocal posts_down
-        posts_down = offline = False
+        nonlocal offline, offline_remaining, posts_down, archive_fail
+        posts_down = offline = archive_fail = False
         offline_remaining = 0
 
     @app.post("/fixture/schedule-push")
@@ -244,12 +244,20 @@ def fixture(directory):
         from server.samples import seed
 
         nonlocal broken, fail, fail_state_remaining, fail_topics_remaining, scheduled_new, offline, offline_remaining
-        nonlocal posts_down
-        broken = fail = scheduled_new = posts_down = offline = False
+        nonlocal posts_down, archive_fail
+        broken = fail = scheduled_new = posts_down = offline = archive_fail = False
         fail_state_remaining = fail_topics_remaining = offline_remaining = 0
         m8_fail_segment["match"] = ""
         m8_segment_delay["ms"] = 0
         with database(directory) as db:
+            db.execute("DELETE FROM daily_edition_items")
+            db.execute("DELETE FROM daily_editions")
+            db.execute("DELETE FROM event_cluster_members")
+            db.execute("DELETE FROM event_clusters")
+            db.execute("DELETE FROM event_split_overrides")
+            db.execute("DELETE FROM post_comments")
+            db.execute("DELETE FROM post_comment_sync")
+            db.execute("DELETE FROM post_scores")
             db.execute("DELETE FROM read_history")
             db.execute("DELETE FROM likes")
             db.execute("DELETE FROM saves")
@@ -295,6 +303,341 @@ def fixture(directory):
     def m8_reset_health():
         with database(directory) as db:
             db.execute("DELETE FROM ai_health_state")
+
+    def _m10_keys():
+        from server.ai_edition import beijing_date_key
+
+        now_ts = int(time.time())
+        return (
+            now_ts,
+            beijing_date_key(now_ts),
+            beijing_date_key(now_ts - 86400),
+            beijing_date_key(now_ts - 2 * 86400),
+        )
+
+    @app.post("/fixture/m10-seed")
+    def seed_m10():
+        nonlocal archive_fail
+        archive_fail = False
+        from server import ai_reading
+
+        ts, today_key, yesterday_key, two_days_ago_key = _m10_keys()
+        with database(directory) as db:
+            db.execute("DELETE FROM daily_edition_items")
+            db.execute("DELETE FROM daily_editions")
+            db.execute("DELETE FROM event_cluster_members WHERE cluster_id=601")
+            db.execute("DELETE FROM event_clusters WHERE id=601")
+            db.execute(
+                """INSERT OR REPLACE INTO posts(
+                    id, title, body, author, source, topic, published, collected, image, link,
+                    canonical_url, excerpt, content_kind, content_note, blocks, post_kind
+                ) VALUES(
+                    71, 'Sunset from the coastal train',
+                    '坐了四个小时的慢车，最喜欢的却是过桥这十几秒。海面、夕阳，还有一列橘红的小火车。\n\n站长指了指山坡上的小路，沿着它走到尽头，能看到整座桥。',
+                    'Lin Yu', 'Coast Notes', '在路上', ?, ?, '/v1/wide.png', 'https://www.nasa.gov/',
+                    'https://example.org/m10-71', '沿着站长指的小路，找到拍下整座桥的角度。',
+                    'full', '', '[]', 'article'
+                )""",
+                (ts - 1800, ts - 1800),
+            )
+            db.execute(
+                """INSERT OR REPLACE INTO posts(
+                    id, title, body, author, source, topic, published, collected, image, link,
+                    canonical_url, excerpt, content_kind, content_note, blocks, post_kind
+                ) VALUES(
+                    72, 'A world of radio on one map',
+                    '转动地球，点亮一座城市，就能听到当地的声音。在深夜的厨房听完了一整场里斯本的爵士节目。',
+                    '波段漫游', 'Show HN', '宝藏网站', ?, ?, NULL, 'https://www.nasa.gov/',
+                    'https://example.org/m10-72', '从一张地图出发，听见城市日常的声音。',
+                    'full', '', '[]', 'article'
+                )""",
+                (ts - 2400, ts - 2400),
+            )
+            db.execute(
+                """INSERT OR REPLACE INTO posts(
+                    id, title, body, author, source, topic, published, collected, image, link,
+                    canonical_url, excerpt, content_kind, content_note, blocks, post_kind
+                ) VALUES(
+                    73, '把闲置的 Kindle 改成桌面天气站',
+                    '翻出抽屉里吃灰三年的 Kindle，花了一个周末，把它改成了不用一直插电的天气站。',
+                    '阿木同学', 'V2EX', '动手做', ?, ?, '/v1/wide.png', 'https://www.nasa.gov/',
+                    'https://example.org/m10-73', '利用墨水屏的低功耗，给旧设备一个新用途。',
+                    'full', '', '[]', 'article'
+                )""",
+                (ts - 3000, ts - 3000),
+            )
+            db.execute(
+                """INSERT OR REPLACE INTO posts(
+                    id, title, body, author, source, topic, published, collected, image, link,
+                    canonical_url, excerpt, content_kind, content_note, blocks, post_kind
+                ) VALUES(
+                    74, '你的 NAS 上，有哪些舍不得删的小工具？',
+                    '一个自动把家人发来的照片按月份归档的小脚本，跑了三年，几乎没管过它。',
+                    '小周', 'V2EX', '家庭实验室', ?, ?, NULL, 'https://www.nasa.gov/',
+                    'https://example.org/m10-74', '三种家人真的会用到的家庭服务器小工具。',
+                    'full', '', '[]', 'discussion'
+                )""",
+                (ts - 3600, ts - 3600),
+            )
+            db.execute(
+                """INSERT OR REPLACE INTO posts(
+                    id, title, body, author, source, topic, published, collected, image, link,
+                    canonical_url, excerpt, content_kind, content_note, blocks, post_kind
+                ) VALUES(
+                    75, 'Hands-on: small-town radio discovery',
+                    '试用手记：小城电台也能直接按城市名称搜到了。',
+                    'CityWeekly', '城市周刊', '见闻', ?, ?, NULL, 'https://www.nasa.gov/',
+                    'https://example.org/m10-75', '小城电台搜索实测体验。',
+                    'full', '', '[]', 'article'
+                )""",
+                (ts - 2500, ts - 2500),
+            )
+            for pid, orig_t, tr_t in (
+                (71, "Sunset from the coastal train", "沿海慢车，去看一场落进海里的日落"),
+                (72, "A world of radio on one map", "把全世界的电台装进一张地图"),
+            ):
+                prow = db.execute("SELECT * FROM posts WHERE id=?", (pid,)).fetchone()
+                thash = ai_reading.compute_content_hash(prow, "title_translate")
+                db.execute(
+                    """INSERT OR REPLACE INTO ai_results(
+                        id, post_id, task_type, target_lang, content_hash, rule_version,
+                        source_text, result_text, result_json, status, total_segments, completed_segments,
+                        input_basis, provider_name, model_id, ledger_id, created_at, updated_at
+                    ) VALUES(?, ?, 'title_translate', 'zh-Hans', ?, 'title_v1',
+                        ?, ?, ?, 'ready', 1, 1, 'title', '火山模拟M10', 'doubao-m10-free', NULL, ?, ?)""",
+                    (
+                        900 + pid,
+                        pid,
+                        thash,
+                        orig_t,
+                        tr_t,
+                        json.dumps({"original_title": orig_t, "translated_title": tr_t}, ensure_ascii=False),
+                        ts,
+                        ts,
+                    ),
+                )
+            db.execute(
+                """INSERT INTO event_clusters(id, title, summary, lead_post_id, method, window_hours, rule_version, created_at, updated_at)
+                VALUES(601, '电台地图新增城市搜索', '同一次更新的发布与实测视角', 72, 'ai', 72, 'event_v1', ?, ?)""",
+                (ts, ts),
+            )
+            db.execute(
+                "INSERT INTO event_cluster_members(cluster_id, post_id, angle, position, added_at) VALUES(601, 72, '公告', 0, ?)",
+                (ts,),
+            )
+            db.execute(
+                "INSERT INTO event_cluster_members(cluster_id, post_id, angle, position, added_at) VALUES(601, 75, '评测', 1, ?)",
+                (ts,),
+            )
+
+            # Today's published edition (4 items)
+            db.execute(
+                """INSERT INTO daily_editions(
+                    id, date_key, status, generation_mode, fallback_note, empty_reason,
+                    window_hours, backfilled, rule_version, provider_name, model_id,
+                    selection_stats_json, candidates_json, published_at, created_at, updated_at
+                ) VALUES(801, ?, 'published', 'ai', '', '', 24, 0, 'edition_v1', '火山模拟M10', 'doubao-m10-free', '{}', '[]', ?, ?, ?)""",
+                (today_key, ts, ts, ts),
+            )
+            db.executemany(
+                """INSERT INTO daily_edition_items(
+                    edition_id, position, post_id, original_post_id, title, translated_title,
+                    source, topic, link, discussion_url, image, published, estimated_minutes,
+                    reason, reason_source, score_snapshot, tier_snapshot, created_at
+                ) VALUES(801, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, 'ai', ?, 'top_candidate', ?)""",
+                [
+                    (1, 71, 71, "Sunset from the coastal train", "沿海慢车，去看一场落进海里的日落", "Coast Notes", "在路上", "https://www.nasa.gov/", "/v1/wide.png", ts - 1800, 6, "沿着站长指的小路，找到拍下整座桥的角度。", 92, ts),
+                    (2, 72, 72, "A world of radio on one map", "把全世界的电台装进一张地图", "Show HN", "宝藏网站", "https://www.nasa.gov/", None, ts - 2400, 2, "从一张地图出发，听见城市日常的声音。", 89, ts),
+                    (3, 73, 73, "把闲置的 Kindle 改成桌面天气站", None, "V2EX", "动手做", "https://www.nasa.gov/", "/v1/wide.png", ts - 3000, 4, "利用墨水屏的低功耗，给旧设备一个新用途。", 86, ts),
+                    (4, 74, 74, "你的 NAS 上，有哪些舍不得删的小工具？", None, "V2EX", "家庭实验室", "https://www.nasa.gov/", None, ts - 3600, 3, "三种家人真的会用到的家庭服务器小工具。", 84, ts),
+                ],
+            )
+
+            # Yesterday's archive (1 expired index + 1 live article)
+            db.execute(
+                """INSERT INTO daily_editions(
+                    id, date_key, status, generation_mode, fallback_note, empty_reason,
+                    window_hours, backfilled, rule_version, provider_name, model_id,
+                    selection_stats_json, candidates_json, published_at, created_at, updated_at
+                ) VALUES(802, ?, 'published', 'ai', '', '', 24, 0, 'edition_v1', '火山模拟M10', 'doubao-m10-free', '{}', '[]', ?, ?, ?)""",
+                (yesterday_key, ts - 86400, ts - 86400, ts - 86400),
+            )
+            db.executemany(
+                """INSERT INTO daily_edition_items(
+                    edition_id, position, post_id, original_post_id, title, translated_title,
+                    source, topic, link, discussion_url, image, published, estimated_minutes,
+                    reason, reason_source, score_snapshot, tier_snapshot, created_at
+                ) VALUES(802, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, 'ai', ?, 'recommended', ?)""",
+                [
+                    (1, None, 9901, "往期已清理文章索引样本", None, "Coast Notes", "在路上", "https://www.nasa.gov/", None, ts - 90000, 4, "原文已超过保留期，保留索引与原站入口。", 85, ts - 86400),
+                    (2, 73, 73, "把闲置的 Kindle 改成桌面天气站", None, "V2EX", "动手做", "https://www.nasa.gov/", "/v1/wide.png", ts - 3000, 4, "利用墨水屏的低功耗，给旧设备一个新用途。", 86, ts - 86400),
+                ],
+            )
+
+            # Two days ago archive (uncached date for weak-network failure guard test)
+            db.execute(
+                """INSERT INTO daily_editions(
+                    id, date_key, status, generation_mode, fallback_note, empty_reason,
+                    window_hours, backfilled, rule_version, provider_name, model_id,
+                    selection_stats_json, candidates_json, published_at, created_at, updated_at
+                ) VALUES(803, ?, 'published', 'local_rule', '本地规则生成', '', 24, 0, 'edition_v1', '', '', '{}', '[]', ?, ?, ?)""",
+                (two_days_ago_key, ts - 2 * 86400, ts - 2 * 86400, ts - 2 * 86400),
+            )
+            db.execute(
+                """INSERT INTO daily_edition_items(
+                    edition_id, position, post_id, original_post_id, title, translated_title,
+                    source, topic, link, discussion_url, image, published, estimated_minutes,
+                    reason, reason_source, score_snapshot, tier_snapshot, created_at
+                ) VALUES(803, 1, 74, 74, '前日精选：极简备份实践', NULL, 'V2EX', '家庭实验室',
+                    'https://www.nasa.gov/', NULL, NULL, ?, 3, '用于弱网回看保护验证。', 'local_rule', 80, 'recommended', ?)""",
+                (ts - 2 * 86400, ts - 2 * 86400),
+            )
+
+    @app.post("/fixture/m10-bad-image")
+    def m10_bad_image():
+        _, today_key, _, _ = _m10_keys()
+        with database(directory) as db:
+            db.execute("UPDATE posts SET image='/v1/m10-bad-cover.png' WHERE id=71")
+            db.execute(
+                """UPDATE daily_edition_items SET image='/v1/m10-bad-cover.png'
+                WHERE position=1 AND edition_id=(SELECT id FROM daily_editions WHERE date_key=?)""",
+                (today_key,),
+            )
+
+    @app.post("/fixture/m10-noimage")
+    def m10_noimage():
+        _, today_key, _, _ = _m10_keys()
+        with database(directory) as db:
+            db.execute("UPDATE posts SET image=NULL WHERE id=71")
+            db.execute(
+                """UPDATE daily_edition_items SET image=NULL
+                WHERE position=1 AND edition_id=(SELECT id FROM daily_editions WHERE date_key=?)""",
+                (today_key,),
+            )
+
+    @app.post("/fixture/m10-empty")
+    def m10_empty():
+        ts, today_key, _, _ = _m10_keys()
+        with database(directory) as db:
+            row = db.execute("SELECT id FROM daily_editions WHERE date_key=?", (today_key,)).fetchone()
+            if row:
+                db.execute("DELETE FROM daily_edition_items WHERE edition_id=?", (row["id"],))
+                db.execute(
+                    """UPDATE daily_editions SET status='published', generation_mode='local_rule',
+                    empty_reason='今日候选文章暂未达到精选标准，已留空不凑数。', updated_at=? WHERE id=?""",
+                    (ts, row["id"]),
+                )
+            else:
+                db.execute(
+                    """INSERT INTO daily_editions(
+                        date_key, status, generation_mode, fallback_note, empty_reason,
+                        window_hours, backfilled, rule_version, provider_name, model_id,
+                        selection_stats_json, candidates_json, published_at, created_at, updated_at
+                    ) VALUES(?, 'published', 'local_rule', '', '今日候选文章暂未达到精选标准，已留空不凑数。', 24, 0, 'edition_v1', '', '', '{}', '[]', ?, ?, ?)""",
+                    (today_key, ts, ts, ts),
+                )
+
+    @app.post("/fixture/m10-archive-fail")
+    def m10_archive_fail():
+        nonlocal archive_fail
+        archive_fail = True
+
+    @app.post("/fixture/m10-fallback")
+    def m10_fallback():
+        nonlocal archive_fail
+        archive_fail = False
+        from server import ai_reading
+
+        ts, today_key, _, _ = _m10_keys()
+        with database(directory) as db:
+            db.execute(
+                "UPDATE ai_settings SET enabled=0, paid_enabled=0, background_paused=0, updated_at=? WHERE id=1",
+                (ts,),
+            )
+            db.execute(
+                """INSERT OR REPLACE INTO sources(id, name, url, canonical_url, topic, interval_sec, allow_extract, allow_ai, comment_policy, comment_policy_note, enabled, next_due)
+                VALUES(91, 'Hacker News', 'https://hn.algolia.com/api/v1/search?tags=front_page', 'https://hn.algolia.com/api/v1/search?tags=front_page', '社区', 1800, 0, 1, 'read_and_ai', 'HN 官方公开接口，允许阅读与按需翻译总结', 1, 4102444800)"""
+            )
+            db.execute(
+                """INSERT OR REPLACE INTO posts(
+                    id, title, body, author, source, topic, published, collected, image, link,
+                    canonical_url, excerpt, content_kind, content_note, blocks, post_kind, discussion_url, reply_count
+                ) VALUES(
+                    76, 'Offline-first RSS readers in 2026',
+                    'Even with AI disabled, cached title translations and authorized original comments stay completely readable.',
+                    'alice', 'Hacker News', '社区', ?, ?, NULL, 'https://www.nasa.gov/',
+                    'https://example.org/m10-76', 'Local fallback reading experience.',
+                    'full', '', '[]', 'article', 'https://news.ycombinator.com/item?id=76001', 12
+                )""",
+                (ts - 1200, ts - 1200),
+            )
+            db.execute(
+                "INSERT OR REPLACE INTO entries(source, guid, post, source_id, source_name, discussion_url, reply_count) VALUES('Hacker News', '76001', 76, 91, 'Hacker News', 'https://news.ycombinator.com/item?id=76001', 12)"
+            )
+            p76 = db.execute("SELECT * FROM posts WHERE id=76").fetchone()
+            t76_hash = ai_reading.compute_content_hash(p76, "title_translate")
+            db.execute(
+                """INSERT OR REPLACE INTO ai_results(
+                    id, post_id, task_type, target_lang, content_hash, rule_version,
+                    source_text, result_text, result_json, status, total_segments, completed_segments,
+                    input_basis, provider_name, model_id, ledger_id, created_at, updated_at
+                ) VALUES(976, 76, 'title_translate', 'zh-Hans', ?, 'title_v1',
+                    'Offline-first RSS readers in 2026', '本地降级下的缓存译题样本', ?, 'ready', 1, 1,
+                    'title', '火山模拟M10', 'doubao-m10-free', NULL, ?, ?)""",
+                (
+                    t76_hash,
+                    json.dumps(
+                        {
+                            "original_title": "Offline-first RSS readers in 2026",
+                            "translated_title": "本地降级下的缓存译题样本",
+                        },
+                        ensure_ascii=False,
+                    ),
+                    ts,
+                    ts,
+                ),
+            )
+            db.execute("DELETE FROM post_comments WHERE post_id=76")
+            db.execute(
+                """INSERT INTO post_comments(post_id, source_platform, source_name, external_id, author, body, url, likes, signal_kind, selection_reason, fetched_at)
+                VALUES(76, 'hacker_news', 'Hacker News', 'c7601', 'alice', 'Cached translations and original comments remain readable even when AI is turned off.', 'https://news.ycombinator.com/item?id=7601', NULL, 'local_selected', '本地选取（信息密度较高）', ?)""",
+                (ts,),
+            )
+            db.execute(
+                """INSERT OR REPLACE INTO post_comment_sync(post_id, status, policy, policy_note, source_platform, discussion_url, total_sampled, displayed_count, signal_mode, error_message, fetched_at)
+                VALUES(76, 'ready', 'read_and_ai', 'HN 官方公开接口', 'hacker_news', 'https://news.ycombinator.com/item?id=76001', 1, 1, 'local_selected', '', ?)""",
+                (ts,),
+            )
+            row = db.execute("SELECT id FROM daily_editions WHERE date_key=?", (today_key,)).fetchone()
+            if row:
+                ed_id = row["id"]
+                db.execute("DELETE FROM daily_edition_items WHERE edition_id=?", (ed_id,))
+                db.execute(
+                    """UPDATE daily_editions SET status='published', generation_mode='local_rule',
+                    fallback_note='AI 功能已关闭，使用本地规则生成今日精选', empty_reason='',
+                    provider_name='', model_id='', updated_at=? WHERE id=?""",
+                    (ts, ed_id),
+                )
+            else:
+                cur = db.execute(
+                    """INSERT INTO daily_editions(
+                        date_key, status, generation_mode, fallback_note, empty_reason,
+                        window_hours, backfilled, rule_version, provider_name, model_id,
+                        selection_stats_json, candidates_json, published_at, created_at, updated_at
+                    ) VALUES(?, 'published', 'local_rule', 'AI 功能已关闭，使用本地规则生成今日精选', '', 24, 0, 'edition_v1', '', '', '{}', '[]', ?, ?, ?)""",
+                    (today_key, ts, ts, ts),
+                )
+                ed_id = cur.lastrowid
+            db.execute(
+                """INSERT INTO daily_edition_items(
+                    edition_id, position, post_id, original_post_id, title, translated_title,
+                    source, topic, link, discussion_url, image, published, estimated_minutes,
+                    reason, reason_source, score_snapshot, tier_snapshot, created_at
+                ) VALUES(?, 1, 76, 76, 'Offline-first RSS readers in 2026', '本地降级下的缓存译题样本',
+                    'Hacker News', '社区', 'https://www.nasa.gov/', 'https://news.ycombinator.com/item?id=76001',
+                    NULL, ?, 3, '本地规则按质量分与来源多样性自动选出。', 'local_rule', 82, 'recommended', ?)""",
+                (ed_id, ts - 1200, ts),
+            )
 
     @app.post("/fixture/m9-seed")
     def seed_m9():
@@ -822,7 +1165,18 @@ def fixture(directory):
 
     @app.middleware("http")
     async def fault(request, call_next):
-        nonlocal fail, fail_state_remaining, fail_topics_remaining, offline, offline_remaining
+        nonlocal fail, fail_state_remaining, fail_topics_remaining, offline, offline_remaining, archive_fail
+        if (
+            archive_fail
+            and request.method == "GET"
+            and request.url.path.startswith("/v1/editions/")
+            and request.url.path != "/v1/editions/today"
+        ):
+            return Response(
+                content=json.dumps({"detail": "往期精选暂不可用，请稍后重试"}, ensure_ascii=False),
+                status_code=503,
+                media_type="application/json",
+            )
         if posts_down and request.url.path == "/v1/posts":
             return Response(status_code=503)
         if (offline or offline_remaining > 0) and request.url.path.startswith("/v1/"):
@@ -862,6 +1216,10 @@ def fixture(directory):
     @app.get("/v1/wide.png")
     def get_wide_png():
         return Response(content=wide_png, media_type="image/png")
+
+    @app.get("/v1/m10-bad-cover.png")
+    def get_m10_bad_cover():
+        return Response(status_code=502)
 
     @app.post("/fixture/devices")
     def many_devices():

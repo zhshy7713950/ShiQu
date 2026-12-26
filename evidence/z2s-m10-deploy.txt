@@ -1,0 +1,39 @@
+Z2S shiqu · 2026-12-26 20:23–20:29 (UTC+8) · 最新工作树部署记录（M10 本地改动）
+
+本地工作树打包（含未提交的 M10 每日精选改动）
+  包路径: .build/m10/shiqu-src.tar.gz
+  包大小: 199625 bytes
+  SHA-256: 08abb47ad0344887b292a49ed63f64e49b2eb21c38a8c449d5098869de825c35
+  内容: server/*.py（26 个，含 ai_edition.py、test_m10.py）、requirements.txt、m5-catalog.json、checks/{__init__,verify_m8,verify_m9,verify_m10,verify_restore}.py
+  本地校验: server 单元测试 69/69 通过；包内 server/*.py、requirements.txt、m5-catalog.json 与当前工作树逐文件一致
+  覆盖前远程包备份: .build/backup/shiqu-src-before-m10.tar.gz
+  备份 SHA-256: 4629409de6ce074879b00607de42e6898f1cd1d18c76c501fad5a556602ba732（与 .build/m9/shiqu-src.tar.gz 一致）
+
+上传与重启
+  远程目标: /sata1/my/data/shiqu/shiqu-src.tar.gz
+  上传响应: HTTP 200，远程 size=199625，change_time=1798287813
+  远程文件 SHA-256 与本地一致: 08abb47ad0344887b292a49ed63f64e49b2eb21c38a8c449d5098869de825c35
+  重启方式: 极空间本地网关 /zdocker/container_op?container_id=e2b65dfbcb64ce60740a77709a4c8ff2fea593785e1a41085d5770247fbcc30d&action=restart，响应 code=200
+  容器状态: shiqu running（重启后 Up 2 minutes，容器 ID 仍为 e2b65dfbcb64ce60740a77709a4c8ff2fea593785e1a41085d5770247fbcc30d）
+  新启动观察指纹: 4d64157778ba（旧 04d8ce0773c2）；boot=1798288001
+  说明: 该指纹由容器内 /app/server/*.py 计算，其中包含首次部署遗留的 AppleDouble 文件（.___init__.py 等 8 个）；仅当前发布包 26 个 .py 的指纹为 43ff74b49e36
+  新生成标记: data/m5-start-4d64157778ba、data/m5-restore-ok-4d64157778ba
+
+健康检查
+  GET http://127.0.0.1:10002/healthz -> {"ok":true,"version":"1.0.1","arch":"aarch64"}
+  GET http://127.0.0.1:10002/v1/posts -> HTTP 401（未登录拒绝正常）
+  GET http://127.0.0.1:10002/v1/events -> HTTP 401
+  GET http://127.0.0.1:10002/v1/editions/today -> HTTP 401（M10 新路由已加载，非 404）
+  GET http://127.0.0.1:10002/v1/editions -> HTTP 401（M10 新路由已加载，非 404）
+  GET http://127.0.0.1:10002/v1/editions/2026-12-26 -> HTTP 401（M10 新路由已加载，非 404）
+
+说明
+  部署仅覆盖源码归档并重启容器，/shiqu/data 数据卷保持原样。
+
+iPhone 真机原位升级
+  构建: DEVELOPMENT_TEAM=XK9466FZ8C bash checks/package_ipa.sh 20 1.0.1
+  包路径: .build/ipa/Shiqu-1.0.1-b20-signed.ipa
+  IPA SHA-256: 2296614d4cf71ad379ba9ecf8e71689c3218c8b9b71bbefb4e3512cbeae90034
+  安装: xcrun devicectl device install app --device 00008150-00024CE13608401C .build/device-derived/Build/Products/Release-iphoneos/Shiqu.app
+  设备: ZhaSy（iPhone 17 Pro，connected）
+  安装后核验: bundle local.shiyue.Shiqu，version 1.0.1，bundleVersion 20（覆盖升级，无需卸载）

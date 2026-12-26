@@ -528,43 +528,52 @@ private struct TabBarReselectObserver: UIViewControllerRepresentable {
   }
 }
 
+@MainActor
+private final class HomeFeedState: ObservableObject {
+  @Published var posts: [Post] = []
+  @Published var cursor: String?
+  @Published var snapshot: Int?
+  @Published var failed = false
+  @Published var allHidden = false
+  @Published var offlineReason: String?
+}
+
 struct Home: View {
   let reader: Reader
   @ObservedObject var store: LibraryStore
   var scrollToTopToken: Int = 0
-  @State private var posts: [Post] = []
-  @State private var cursor: String?
-  @State private var snapshot: Int?
+  @StateObject private var feed = HomeFeedState()
   @State private var pending = 0
   @State private var loading = false
-  @State private var failed = false
   @State private var updateError = false
-  @State private var mode = "latest"
-  @State private var allHidden = false
+  @State private var mode = "edition"
   @State private var generation = 0
+  @State private var editionRefreshToken = 0
 
   @State private var status = ""
   @State private var importing = false
   @State private var lastSuccess: Int?
   @State private var lastSyncedAt: Int?
-  @State private var offlineReason: String?
   @State private var showingCache = false
   @State private var consecutiveOfflineFailures = 0
   private let offlineErrorThreshold = 3
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   private let modes = [
+    ("edition", "精选"),
     ("recommend", "推荐"),
     ("latest", "最新"),
     ("hot", "热议"),
   ]
 
+  @MainActor
   func loadStatus() async {
     if let s: ServiceStatus = try? await reader.load("/v1/status") {
       lastSuccess = s.last_success
     }
   }
 
+  @MainActor
   func importFeed() async {
     importing = true
     defer { importing = false }
@@ -589,10 +598,10 @@ struct Home: View {
 
   private func recordConnectionSuccess(clearPageFailure: Bool = false) {
     consecutiveOfflineFailures = 0
-    offlineReason = nil
+    feed.offlineReason = nil
     updateError = false
     showingCache = false
-    if clearPageFailure { failed = false }
+    if clearPageFailure { feed.failed = false }
   }
 
   private func isAuthError(_ error: Error) -> Bool {
@@ -603,37 +612,40 @@ struct Home: View {
     guard nextMode != mode else { return }
     mode = nextMode
     generation += 1
-    posts = []
-    cursor = nil
-    snapshot = nil
+    feed.posts = []
+    feed.cursor = nil
+    feed.snapshot = nil
     pending = 0
-    failed = false
-    allHidden = false
-    offlineReason = nil
+    feed.failed = false
+    updateError = false
+    feed.allHidden = false
+    feed.offlineReason = nil
     showingCache = false
     consecutiveOfflineFailures = 0
+    guard nextMode != "edition" else { return }
     restoreCachedMode(nextMode)
-    let action: Load = snapshot == nil ? .accept : .refresh
+    let action: Load = feed.snapshot == nil ? .accept : .refresh
     Task { await fetch(action) }
   }
 
+  @MainActor
   func checkUpdates(_ current: Int, for targetMode: String, gen: Int) async throws {
     let count: Int = try await reader.load("/v1/updates?after=\(current)&mode=\(targetMode)")
-    if snapshot == current && generation == gen {
+    if feed.snapshot == current && generation == gen {
       pending = count
       consecutiveOfflineFailures = 0
     }
   }
 
   private func persistCache(_ activeMode: String) {
-    guard let snap = snapshot else { return }
+    guard let snap = feed.snapshot else { return }
     let nowTS = Int(Date().timeIntervalSince1970)
     lastSyncedAt = nowTS
     FeedCache.save(
-      items: posts,
+      items: feed.posts,
       snapshot: snap,
-      next: cursor,
-      allHidden: allHidden,
+      next: feed.cursor,
+      allHidden: feed.allHidden,
       mode: activeMode,
       server: reader.base.absoluteString,
       token: reader.token,
@@ -645,16 +657,17 @@ struct Home: View {
     if let cached = FeedCache.load(
       mode: targetMode, server: reader.base.absoluteString, token: reader.token)
     {
-      posts = cached.items
-      snapshot = cached.snapshot
-      cursor = cached.next
-      allHidden = cached.allHidden
+      feed.posts = cached.items
+      feed.snapshot = cached.snapshot
+      feed.cursor = cached.next
+      feed.allHidden = cached.allHidden
       lastSyncedAt = cached.syncedAt
       showingCache = true
       store.ingest(cached.items)
     }
   }
 
+  @MainActor
   func fetch(_ action: Load = .refresh) async {
     let activeGen = generation
     let activeMode = mode
@@ -667,17 +680,17 @@ struct Home: View {
 
     if case .next(let position) = action {
       do {
-        guard cursor == position else { return }
+        guard feed.cursor == position else { return }
         let page: Page = try await reader.load("/v1/posts?mode=\(activeMode)&cursor=\(position)")
         guard activeGen == generation else { return }
-        posts += page.items
-        cursor = page.next
-        allHidden = page.all_hidden ?? false
+        feed.posts += page.items
+        feed.cursor = page.next
+        feed.allHidden = page.all_hidden ?? false
         recordConnectionSuccess(clearPageFailure: true)
         store.ingest(page.items)
       } catch {
         if Task.isCancelled || activeGen != generation { return }
-        failed = true
+        feed.failed = true
       }
       return
     }
@@ -685,20 +698,20 @@ struct Home: View {
     var attempts = 0
     while !Task.isCancelled && activeGen == generation {
       do {
-        if case .refresh = action, let current = snapshot {
+        if case .refresh = action, let current = feed.snapshot {
           try await checkUpdates(current, for: activeMode, gen: activeGen)
           var refreshed: [Post] = []
           var position: String? = "\(activeMode).\(current).0"
-          while refreshed.count < posts.count, let next = position {
+          while refreshed.count < feed.posts.count, let next = position {
             let page: Page = try await reader.load("/v1/posts?mode=\(activeMode)&cursor=\(next)")
             guard activeGen == generation else { return }
             refreshed += page.items
             position = page.next
-            allHidden = page.all_hidden ?? false
+            feed.allHidden = page.all_hidden ?? false
           }
           guard activeGen == generation else { return }
-          posts = refreshed
-          cursor = position
+          feed.posts = refreshed
+          feed.cursor = position
           recordConnectionSuccess(clearPageFailure: true)
           store.ingest(refreshed)
           persistCache(activeMode)
@@ -707,11 +720,11 @@ struct Home: View {
         } else {
           let page: Page = try await reader.load("/v1/posts?mode=\(activeMode)")
           guard activeGen == generation else { return }
-          posts = page.items
-          snapshot = page.snapshot
+          feed.posts = page.items
+          feed.snapshot = page.snapshot
           pending = 0
-          cursor = page.next
-          allHidden = page.all_hidden ?? false
+          feed.cursor = page.next
+          feed.allHidden = page.all_hidden ?? false
           recordConnectionSuccess(clearPageFailure: true)
           store.ingest(page.items)
           persistCache(activeMode)
@@ -727,26 +740,27 @@ struct Home: View {
           continue
         }
         let reason = Session.describeNetworkError(error)
-        if snapshot == nil {
-          failed = true
-          offlineReason = reason
+        if feed.snapshot == nil {
+          feed.failed = true
+          feed.offlineReason = reason
         } else {
           updateError = true
-          offlineReason = reason
+          feed.offlineReason = reason
         }
         return
       }
     }
   }
 
+  @MainActor
   func watch() async {
-    if snapshot == nil {
+    if mode != "edition" && feed.snapshot == nil {
       restoreCachedMode(mode)
       await fetch()
     }
     while !Task.isCancelled {
       do { try await Task.sleep(for: .seconds(5)) } catch { return }
-      guard let current = snapshot, !loading else { continue }
+      guard mode != "edition", let current = feed.snapshot, !loading else { continue }
       let activeGen = generation
       let activeMode = mode
       do {
@@ -754,11 +768,11 @@ struct Home: View {
         await loadStatus()
       } catch {
         if Task.isCancelled || isAuthError(error) { return }
-        if snapshot == current && activeGen == generation {
+        if feed.snapshot == current && activeGen == generation {
           consecutiveOfflineFailures += 1
           if consecutiveOfflineFailures >= offlineErrorThreshold {
             updateError = true
-            offlineReason = Session.describeNetworkError(error)
+            feed.offlineReason = Session.describeNetworkError(error)
           }
         }
       }
@@ -785,12 +799,12 @@ struct Home: View {
         BrandMark(size: 36)
         Text("拾趣").font(.title.bold())
         Spacer()
-        if pending > 0 {
+        if mode != "edition" && pending > 0 {
           Button("有 \(pending) 条新帖") { Task { await fetch(.accept) } }
             .font(.subheadline.bold()).padding(.horizontal, 12).frame(minHeight: 44)
             .foregroundStyle(.black).background(Theme.brandYellow, in: Capsule())
         }
-        if updateError && offlineReason == nil {
+        if mode != "edition" && updateError && feed.offlineReason == nil {
           Text("刷新失败").font(.caption).foregroundStyle(.red)
         }
         NavigationLink {
@@ -801,36 +815,18 @@ struct Home: View {
         .accessibilityLabel("搜索")
         .accessibilityIdentifier("home-search")
         Button {
-          Task { await fetch() }
+          if mode == "edition" {
+            editionRefreshToken += 1
+          } else {
+            Task { await fetch() }
+          }
         } label: {
           Image(systemName: "arrow.clockwise").frame(width: 44, height: 44)
         }.accessibilityLabel("刷新")
       }.padding(.horizontal, 20).padding(.vertical, 8)
-      if dynamicTypeSize.isAccessibilitySize {
-        VStack(alignment: .leading, spacing: 4) {
-          modeTabsRow
-          HStack {
-            if !statusLine.isEmpty {
-              Text(statusLine).font(.caption).foregroundStyle(.secondary)
-                .accessibilityIdentifier("sync-status")
-            }
-            Spacer()
-            updateNowButton
-          }
-        }
+      modeTabsRow
         .padding(.horizontal, 20)
-      } else {
-        HStack(spacing: 16) {
-          modeTabsRow
-          Spacer()
-          if !statusLine.isEmpty {
-            Text(statusLine).font(.caption).foregroundStyle(.secondary)
-              .lineLimit(1)
-              .accessibilityIdentifier("sync-status")
-          }
-          updateNowButton
-        }.padding(.horizontal, 20).frame(minHeight: 44)
-      }
+        .frame(minHeight: 44)
       TabView(
         selection: Binding(
           get: { mode },
@@ -839,8 +835,31 @@ struct Home: View {
       ) {
         ForEach(modes, id: \.0) { value, _ in
           ZStack {
-            if value == mode {
-              feedScrollView(for: value)
+            if value == "edition" {
+              DailyEditionView(
+                reader: reader,
+                store: store,
+                scrollToTopToken: mode == "edition" ? scrollToTopToken : 0,
+                refreshToken: editionRefreshToken,
+                onSwitchMode: { next in
+                  withAnimation(.easeInOut(duration: 0.2)) { selectMode(next) }
+                }
+              )
+            } else if value == mode {
+              HomeFeedPage(
+                reader: reader,
+                store: store,
+                feed: feed,
+                targetMode: value,
+                statusLine: statusLine,
+                importing: importing,
+                scrollToTopToken: scrollToTopToken,
+                onImport: { Task { await importFeed() } },
+                onFetch: { action in await fetch(action) },
+                onSwitchMode: { next in
+                  withAnimation(.easeInOut(duration: 0.2)) { selectMode(next) }
+                }
+              )
             } else {
               Color(uiColor: .systemGroupedBackground)
             }
@@ -851,71 +870,41 @@ struct Home: View {
       .tabViewStyle(.page(indexDisplayMode: .never))
       .background(Color(uiColor: .systemGroupedBackground))
       StateErrorBar(store: store)
-      if let reason = offlineReason, !posts.isEmpty {
+      if mode != "edition", let reason = feed.offlineReason, !feed.posts.isEmpty {
         offlineBanner(reason: reason)
       }
     }
     .toolbar(.hidden, for: .navigationBar)
     .task { await watch() }
     .onChange(of: store.preferencesSyncedVersion) { _, _ in
-      generation += 1
-      snapshot = nil
-      posts = []
-      cursor = nil
-      Task { await fetch(.accept) }
+      if mode == "edition" {
+        editionRefreshToken += 1
+      } else {
+        generation += 1
+        feed.snapshot = nil
+        feed.posts = []
+        feed.cursor = nil
+        Task { await fetch(.accept) }
+      }
     }
     .onChange(of: store.eventsVersion) { _, _ in
-      if mode == "recommend" {
+      if mode == "edition" {
+        editionRefreshToken += 1
+      } else if mode == "recommend" {
         generation += 1
-        snapshot = nil
-        posts = []
-        cursor = nil
+        feed.snapshot = nil
+        feed.posts = []
+        feed.cursor = nil
         Task { await fetch(.accept) }
       }
     }
   }
 
-  private func feedScrollView(for targetMode: String) -> some View {
-    ScrollViewReader { proxy in
-      ScrollView {
-        VStack(spacing: 0) {
-          Color.clear.frame(height: 0).id("home-top-\(targetMode)")
-          LazyVStack(spacing: 12) {
-            ForEach(posts) { post in
-              Card(reader: reader, store: store, post: post, feedMode: targetMode)
-            }
-            if failed {
-              VStack(spacing: 8) {
-                if let reason = offlineReason, cursor == nil {
-                  Text(reason).font(.footnote).foregroundStyle(.secondary)
-                }
-                Button(cursor == nil ? "加载失败，点此重试" : "重试下一页") {
-                  Task { await fetch(cursor.map(Load.next) ?? .refresh) }
-                }
-              }.padding()
-            } else if let cursor {
-              ProgressView().padding().task(id: "\(targetMode)-\(cursor)") { await fetch(.next(cursor)) }
-            } else if snapshot != nil {
-              emptyOrEndView
-            } else {
-              ProgressView().padding()
-            }
-          }.padding(.horizontal, 12).padding(.vertical, 10)
-        }
-      }
-      .id("\(targetMode)-\(snapshot ?? -1)")
-      .refreshable { await fetch() }
-      .onChange(of: scrollToTopToken) { _, _ in
-        withAnimation(.easeOut(duration: 0.25)) {
-          proxy.scrollTo("home-top-\(targetMode)", anchor: .top)
-        }
-      }
-    }
-  }
-
   private var modeTabsRow: some View {
-    HStack(spacing: 16) {
-      ForEach(modes, id: \.0) { value, label in
+    HStack(spacing: 0) {
+      ForEach(Array(modes.enumerated()), id: \.element.0) { idx, entry in
+        let value = entry.0
+        let label = entry.1
         Button {
           withAnimation(.easeInOut(duration: 0.2)) { selectMode(value) }
         } label: {
@@ -923,6 +912,7 @@ struct Home: View {
             .font(.headline)
             .fontWeight(mode == value ? .bold : .regular)
             .foregroundStyle(mode == value ? Color.primary : Color.secondary)
+            .fixedSize(horizontal: true, vertical: false)
             .background(alignment: .bottom) {
               if mode == value {
                 Capsule().fill(Theme.brandYellow).frame(height: 4).offset(y: 4)
@@ -933,26 +923,12 @@ struct Home: View {
         .frame(minHeight: 44)
         .accessibilityAddTraits(mode == value ? .isSelected : [])
         .accessibilityIdentifier("tab-\(value)")
+        if idx < modes.count - 1 {
+          Spacer(minLength: 16)
+        }
       }
     }
     .animation(.easeInOut(duration: 0.2), value: mode)
-  }
-
-  private var updateNowButton: some View {
-    Button {
-      Task { await importFeed() }
-    } label: {
-      HStack(spacing: 6) {
-        if importing { ProgressView().controlSize(.mini).tint(.black) }
-        Text(importing ? "更新中" : "立即更新")
-      }.font(.caption.bold()).foregroundStyle(.black)
-        .padding(.horizontal, 12).padding(.vertical, 7)
-        .background(Theme.brandYellow, in: Capsule())
-        .frame(minHeight: 44)
-    }
-      .disabled(importing)
-      .opacity(importing ? 0.45 : 1.0)
-      .font(.subheadline.bold())
   }
 
   private func offlineBanner(reason: String) -> some View {
@@ -972,7 +948,7 @@ struct Home: View {
       Button("重试") {
         Task {
           await fetch()
-          if let current = snapshot {
+          if let current = feed.snapshot {
             try? await checkUpdates(current, for: mode, gen: generation)
           }
         }
@@ -989,10 +965,112 @@ struct Home: View {
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("offline-banner")
   }
+}
+
+private struct HomeFeedPage: View {
+  let reader: Reader
+  @ObservedObject var store: LibraryStore
+  @ObservedObject var feed: HomeFeedState
+  let targetMode: String
+  let statusLine: String
+  let importing: Bool
+  let scrollToTopToken: Int
+  let onImport: () -> Void
+  let onFetch: (Home.Load) async -> Void
+  let onSwitchMode: (String) -> Void
+
+  var body: some View {
+    ScrollViewReader { proxy in
+      ScrollView {
+        VStack(spacing: 0) {
+          Color.clear.frame(height: 0).id("home-top-\(targetMode)")
+          HStack(spacing: 12) {
+            if !statusLine.isEmpty {
+              Text(statusLine).font(.caption).foregroundStyle(.secondary)
+                .lineLimit(1)
+                .accessibilityIdentifier("sync-status")
+            }
+            Spacer()
+            Button(action: onImport) {
+              HStack(spacing: 6) {
+                if importing { ProgressView().controlSize(.mini).tint(.black) }
+                Text(importing ? "更新中" : "立即更新")
+              }.font(.caption.bold()).foregroundStyle(.black)
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(Theme.brandYellow, in: Capsule())
+                .frame(minHeight: 44)
+            }
+            .disabled(importing)
+            .opacity(importing ? 0.45 : 1.0)
+            .font(.subheadline.bold())
+          }
+          .padding(.horizontal, 16)
+          .padding(.top, 6)
+
+          if feed.posts.isEmpty {
+            VStack(spacing: 12) {
+              if feed.failed {
+                VStack(spacing: 8) {
+                  if let reason = feed.offlineReason, feed.cursor == nil {
+                    Text(reason).font(.footnote).foregroundStyle(.secondary)
+                  }
+                  Button(feed.cursor == nil ? "加载失败，点此重试" : "重试下一页") {
+                    Task { await onFetch(feed.cursor.map(Home.Load.next) ?? .refresh) }
+                  }
+                }.padding()
+              } else if feed.snapshot != nil {
+                emptyOrEndView
+              } else {
+                ProgressView().padding()
+              }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+          } else {
+            LazyVStack(spacing: 12) {
+              ForEach(feed.posts) { post in
+                Card(reader: reader, store: store, post: post, feedMode: targetMode)
+              }
+              if feed.failed {
+                VStack(spacing: 8) {
+                  if let reason = feed.offlineReason, feed.cursor == nil {
+                    Text(reason).font(.footnote).foregroundStyle(.secondary)
+                  }
+                  Button(feed.cursor == nil ? "加载失败，点此重试" : "重试下一页") {
+                    Task { await onFetch(feed.cursor.map(Home.Load.next) ?? .refresh) }
+                  }
+                }.padding()
+              } else if let cursor = feed.cursor {
+                ProgressView().padding().task(id: "\(targetMode)-\(cursor)") {
+                  await onFetch(.next(cursor))
+                }
+              } else if feed.snapshot != nil {
+                emptyOrEndView
+              } else {
+                ProgressView().padding()
+              }
+            }.padding(.horizontal, 12).padding(.vertical, 10)
+          }
+        }
+      }
+      .refreshable { await onFetch(.accept) }
+      .onChange(of: feed.snapshot) { oldSnap, newSnap in
+        if let oldSnap, let newSnap, oldSnap != newSnap {
+          proxy.scrollTo("home-top-\(targetMode)", anchor: .top)
+        }
+      }
+      .onChange(of: scrollToTopToken) { _, _ in
+        withAnimation(.easeOut(duration: 0.25)) {
+          proxy.scrollTo("home-top-\(targetMode)", anchor: .top)
+        }
+      }
+    }
+  }
 
   @ViewBuilder
   private var emptyOrEndView: some View {
-    if posts.isEmpty && allHidden {
+    if feed.posts.isEmpty && feed.allHidden {
       VStack(spacing: 12) {
         Text("频道已全部隐藏").font(.headline)
         Text("恢复频道或前往「我的 → 兴趣与屏蔽」调整。").font(.footnote).foregroundStyle(.secondary)
@@ -1010,22 +1088,22 @@ struct Home: View {
         }
       }
       .padding(24)
-    } else if posts.isEmpty && mode == "hot" {
+    } else if feed.posts.isEmpty && targetMode == "hot" {
       VStack(spacing: 12) {
         Text("暂无可比较热度的讨论").font(.headline)
         Text("当前来源还没有提供回复数信号。").font(.footnote).foregroundStyle(.secondary)
         HStack(spacing: 12) {
-          Button("切换到最新") { withAnimation(.easeInOut(duration: 0.2)) { selectMode("latest") } }
+          Button("切换到最新") { onSwitchMode("latest") }
             .buttonStyle(.borderedProminent)
             .tint(.yellow)
             .foregroundStyle(.black)
             .accessibilityIdentifier("hot-empty-latest")
-          Button("切换到推荐") { withAnimation(.easeInOut(duration: 0.2)) { selectMode("recommend") } }
+          Button("切换到推荐") { onSwitchMode("recommend") }
         }
       }
       .padding(24)
     } else {
-      Text(posts.isEmpty ? "暂无文章" : "已经到底了").foregroundStyle(.secondary).padding()
+      Text(feed.posts.isEmpty ? "暂无文章" : "已经到底了").foregroundStyle(.secondary).padding()
     }
   }
 }

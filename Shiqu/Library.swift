@@ -177,6 +177,34 @@ final class LibraryStore: ObservableObject {
     savedOverrides[post.id] ?? (post.saved ?? false)
   }
 
+  func isSaved(postID: Int?, fallback: Bool) -> Bool {
+    guard let postID else { return fallback }
+    return savedOverrides[postID] ?? fallback
+  }
+
+  func isRead(postID: Int?, readAt: Int?) -> Bool {
+    if readAt != nil { return true }
+    guard let postID else { return false }
+    return readIDs.contains(postID)
+  }
+
+  func ingestEditionItems(_ items: [DailyEditionItem]) {
+    for item in items {
+      guard item.article_available, let postID = item.post_id else { continue }
+      confirmedSaved[postID] = item.saved
+      if desiredSaved[postID] == nil && !syncingSaves.contains(postID) && savedOverrides[postID] == nil {
+        savedOverrides[postID] = item.saved
+      }
+      confirmedLiked[postID] = item.liked
+      if desiredLiked[postID] == nil && !syncingLikes.contains(postID) && likedOverrides[postID] == nil {
+        likedOverrides[postID] = item.liked
+      }
+      if item.read_at != nil {
+        readIDs.insert(postID)
+      }
+    }
+  }
+
   func folderID(for post: Post) -> Int? {
     if let overridden = folderOverrides[post.id] { return overridden }
     return post.folder_id

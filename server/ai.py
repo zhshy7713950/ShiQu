@@ -82,10 +82,10 @@ def _validate_base_url(raw_url: str) -> str:
 
 def _normalize_capabilities(raw: list[str] | None) -> list[str]:
     if raw is None:
-        return ["comments", "events", "full_translate", "score", "summary", "title_translate", "translate"]
+        return ["comments", "edition", "events", "full_translate", "score", "summary", "title_translate", "translate"]
     items = [str(x).strip() for x in raw if str(x).strip()]
     if not items:
-        return ["comments", "events", "full_translate", "score", "summary", "title_translate", "translate"]
+        return ["comments", "edition", "events", "full_translate", "score", "summary", "title_translate", "translate"]
     return sorted(set(items))
 
 
@@ -1932,7 +1932,7 @@ def register(
         current_master_key=_current_master_key,
         on_enqueue=on_enqueue,
     )
-    from . import ai_comments, ai_events, ai_scoring
+    from . import ai_comments, ai_edition, ai_events, ai_scoring
 
     ai_scoring.register_scoring(
         routes,
@@ -1950,6 +1950,13 @@ def register(
         current_master_key=_current_master_key,
     )
     ai_events.register_events(
+        routes,
+        directory,
+        now=now,
+        transport=transport,
+        current_master_key=_current_master_key,
+    )
+    ai_edition.register_edition(
         routes,
         directory,
         now=now,

@@ -213,7 +213,7 @@ class TestCard24Migration(unittest.TestCase):
                             "SELECT version, applied_at FROM schema_migrations"
                         ).fetchall()
                     }
-                    self.assertEqual(set(rows.keys()), {"m6_v1", "m7_v1", "m8_v1", "m9_v1"})
+                    self.assertEqual(set(rows.keys()), {"m6_v1", "m7_v1", "m8_v1", "m9_v1", "m10_v1"})
                     self.assertEqual(rows["m6_v1"], 1798250000)
                     self.assertEqual(rows["m7_v1"], 1798250000)
                     self.assertEqual(rows["m8_v1"], 1798250000)

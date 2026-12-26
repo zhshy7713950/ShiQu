@@ -27,7 +27,7 @@ def _ensure_column(db, table, column, definition):
         db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
 
-def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_step=None, _on_m9_step=None):
+def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_step=None, _on_m9_step=None, _on_m10_step=None):
     with database(directory) as db:
         db.execute(
             "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
@@ -132,6 +132,7 @@ def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_s
     _migrate_m7(directory, now=now, _on_m7_step=_on_m7_step)
     _migrate_m8(directory, now=now, _on_m8_step=_on_m8_step)
     _migrate_m9(directory, now=now, _on_m9_step=_on_m9_step)
+    _migrate_m10(directory, now=now, _on_m10_step=_on_m10_step)
 
 
 def _migrate_m6(directory, *, now=time, _on_m6_step=None):
@@ -701,6 +702,101 @@ def _migrate_m9(directory, *, now=time, _on_m9_step=None):
                 _on_m9_step(conn)
             conn.execute(
                 "INSERT INTO schema_migrations(version, applied_at) VALUES('m9_v1', ?)",
+                (ts,),
+            )
+            conn.execute("COMMIT")
+        except BaseException:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
+    finally:
+        conn.close()
+
+
+def _migrate_m10(directory, *, now=time, _on_m10_step=None):
+    db_path = Path(directory) / "reader.sqlite"
+    conn = sqlite3.connect(db_path, timeout=10.0, isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA busy_timeout=5000")
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)"
+        )
+        if conn.execute(
+            "SELECT 1 FROM schema_migrations WHERE version='m10_v1'"
+        ).fetchone():
+            return
+
+        ts = int(now())
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            conn.execute(
+                """UPDATE ai_models
+                SET capabilities = '["comments","edition","events","full_translate","score","summary","title_translate","translate"]'
+                WHERE capabilities IN (
+                    '["title_translate"]',
+                    '["full_translate","summary","title_translate","translate"]',
+                    '["comments","events","full_translate","score","summary","title_translate","translate"]'
+                )"""
+            )
+
+            conn.execute("""CREATE TABLE IF NOT EXISTS daily_editions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                date_key TEXT NOT NULL UNIQUE,
+                status TEXT NOT NULL DEFAULT 'preparing',
+                generation_mode TEXT NOT NULL DEFAULT 'local_rule',
+                fallback_note TEXT NOT NULL DEFAULT '',
+                empty_reason TEXT NOT NULL DEFAULT '',
+                window_hours INTEGER NOT NULL DEFAULT 24,
+                backfilled INTEGER NOT NULL DEFAULT 0,
+                rule_version TEXT NOT NULL DEFAULT 'edition_v1',
+                provider_name TEXT NOT NULL DEFAULT '',
+                model_id TEXT NOT NULL DEFAULT '',
+                selection_stats_json TEXT NOT NULL DEFAULT '{}',
+                candidates_json TEXT NOT NULL DEFAULT '[]',
+                published_at INTEGER,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )""")
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_daily_editions_date ON daily_editions(date_key DESC)"
+            )
+
+            conn.execute("""CREATE TABLE IF NOT EXISTS daily_edition_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                edition_id INTEGER NOT NULL REFERENCES daily_editions(id) ON DELETE CASCADE,
+                position INTEGER NOT NULL,
+                post_id INTEGER REFERENCES posts(id) ON DELETE SET NULL,
+                original_post_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                translated_title TEXT,
+                source TEXT NOT NULL DEFAULT '',
+                topic TEXT NOT NULL DEFAULT '',
+                link TEXT,
+                discussion_url TEXT,
+                image TEXT,
+                published INTEGER,
+                estimated_minutes INTEGER NOT NULL DEFAULT 1,
+                reason TEXT NOT NULL DEFAULT '',
+                reason_source TEXT NOT NULL DEFAULT 'local_rule',
+                score_snapshot INTEGER,
+                tier_snapshot TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL,
+                UNIQUE(edition_id, position),
+                UNIQUE(edition_id, original_post_id)
+            )""")
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_daily_edition_items_edition ON daily_edition_items(edition_id, position ASC)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_daily_edition_items_orig_post ON daily_edition_items(original_post_id)"
+            )
+
+            if _on_m10_step is not None:
+                _on_m10_step(conn)
+            conn.execute(
+                "INSERT INTO schema_migrations(version, applied_at) VALUES('m10_v1', ?)",
                 (ts,),
             )
             conn.execute("COMMIT")

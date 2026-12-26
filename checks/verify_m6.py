@@ -76,7 +76,7 @@ def run_drill() -> int:
                     r["version"]: r["applied_at"]
                     for r in db.execute("SELECT version, applied_at FROM schema_migrations").fetchall()
                 }
-                assert set(mig_rows.keys()) == {"m6_v1", "m7_v1", "m8_v1", "m9_v1"}
+                assert set(mig_rows.keys()) == {"m6_v1", "m7_v1", "m8_v1", "m9_v1", "m10_v1"}
                 assert mig_rows["m6_v1"] == clock["ts"] and mig_rows["m7_v1"] == clock["ts"]
                 settings = db.execute("SELECT * FROM ai_settings WHERE id=1").fetchone()
                 assert settings["enabled"] == 0 and settings["paid_enabled"] == 0

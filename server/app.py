@@ -9,7 +9,7 @@ from time import time
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 
-from . import ai, ai_runtime, library, maintenance, source
+from . import ai, ai_edition, ai_runtime, library, maintenance, source
 from .auth import protected_routes
 from .net import FetchError
 from .storage import database, migrate
@@ -67,6 +67,7 @@ def create_app(
             )
 
             async def loop():
+                first_cycle = True
                 while True:
                     try:
                         results = await asyncio.to_thread(app.state.scheduler.tick)
@@ -76,6 +77,20 @@ def create_app(
                     except Exception as error:
                         # Keep polling after transient disk or worker failures.
                         print("Scheduler cycle failed", type(error).__name__, flush=True)
+                    if not first_cycle:
+                        try:
+                            await asyncio.to_thread(
+                                ai_edition.safe_background_tick,
+                                directory,
+                                now=now,
+                                ai_transport=ai_transport,
+                                secret_key=secret_key,
+                                secret_key_path=secret_key_path,
+                                lock=app.state.ai_worker._lock,
+                            )
+                        except Exception as error:
+                            print("Edition tick failed", type(error).__name__, flush=True)
+                    first_cycle = False
                     await asyncio.sleep(poll_interval)
 
             async def ai_loop():

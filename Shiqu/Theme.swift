@@ -129,6 +129,21 @@ enum Theme {
       ? Color(red: 0.72, green: 0.87, blue: 0.96)
       : Color(red: 0.141, green: 0.314, blue: 0.416) // #24506a
   }
+
+  static let ribbonInk = Color(red: 0.09, green: 0.094, blue: 0.098) // #171819
+  static let heroGradientBottom = Color(red: 0.012, green: 0.145, blue: 0.165) // #03252a
+
+  static func editionNumber(_ scheme: ColorScheme) -> Color {
+    scheme == .dark
+      ? Color(red: 0.96, green: 0.78, blue: 0.30)
+      : Color(red: 0.502, green: 0.376, blue: 0.031) // #806008
+  }
+
+  static func reasonHighlight(_ scheme: ColorScheme) -> Color {
+    scheme == .dark
+      ? brandYellow.opacity(0.42)
+      : brandYellow.opacity(0.65)
+  }
 }
 
 struct ShiquCard<Content: View>: View {

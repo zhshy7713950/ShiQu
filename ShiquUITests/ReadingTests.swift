@@ -41,10 +41,20 @@ final class ReadingTests: XCTestCase {
     app.buttons["登录"].tap()
   }
 
-  func openReader() {
+  func selectLatestTab() {
+    let latest = app.buttons["tab-latest"]
+    if latest.waitForExistence(timeout: 6) && !latest.isSelected {
+      latest.tap()
+    }
+  }
+
+  func openReader(selectLatest: Bool = true) {
     app.launch()
     if app.textFields["账号"].waitForExistence(timeout: 2) { signIn() }
     XCTAssertTrue(app.buttons["首页"].waitForExistence(timeout: 8))
+    if selectLatest {
+      selectLatestTab()
+    }
   }
 
   func testAccount() {
@@ -56,9 +66,11 @@ final class ReadingTests: XCTestCase {
     signIn("incorrect")
     XCTAssertTrue(app.staticTexts["账号或密码错误"].waitForExistence(timeout: 5))
     signIn()
+    selectLatestTab()
     XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 6))
     app.terminate()
     app.launch()
+    selectLatestTab()
     XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 6))
     app.buttons["我的"].tap()
     let logout = app.buttons["logout-button"]
@@ -69,6 +81,7 @@ final class ReadingTests: XCTestCase {
     app.launch()
     XCTAssertFalse(app.buttons["首页"].exists)
     signIn()
+    selectLatestTab()
     XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 6))
     app.buttons["我的"].tap()
     capture("Device")
@@ -138,6 +151,7 @@ final class ReadingTests: XCTestCase {
     scrollTo(logout)
     logout.tap()
     signIn()
+    selectLatestTab()
     XCTAssertTrue(first.waitForExistence(timeout: 6))
     let yBefore = first.frame.minY
     first.tap()
@@ -165,6 +179,7 @@ final class ReadingTests: XCTestCase {
     sleep(3)
     app.launch()
     XCTAssertTrue(app.buttons["首页"].waitForExistence(timeout: 8))
+    selectLatestTab()
     let prompt = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "条新帖")).firstMatch
     if prompt.waitForExistence(timeout: 2) { prompt.tap() }
     XCTAssertTrue(
@@ -280,6 +295,20 @@ final class ReadingTests: XCTestCase {
     XCTAssertTrue(app.buttons["post-27"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["post-26"].isHittable)
     capture("Inserted")
+  }
+
+  func testPullToRefreshAcceptsNewPosts() {
+    openReader()
+    XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 6))
+    fixture("add")
+    let prompt = app.buttons["有 2 条新帖"]
+    XCTAssertTrue(prompt.waitForExistence(timeout: 12))
+    let first = app.buttons["post-25"]
+    let start = first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+    let end = first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 2.8))
+    start.press(forDuration: 0.05, thenDragTo: end)
+    XCTAssertTrue(app.buttons["post-27"].waitForExistence(timeout: 8))
+    XCTAssertFalse(prompt.exists)
   }
 
   func testRead() {
@@ -625,12 +654,14 @@ final class ReadingTests: XCTestCase {
     if app.textFields["账号"].waitForExistence(timeout: 2) {
       fixture("online")
       signIn()
+      selectLatestTab()
       XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 6))
       app.terminate()
       fixture("offline")
       app.launchEnvironment["SHIQU_CLEAR_CACHE"] = "1"
       app.launch()
     }
+    selectLatestTab()
     XCTAssertTrue(app.buttons["加载失败，点此重试"].waitForExistence(timeout: 8))
     capture("M4-Offline-First")
     fixture("online")
@@ -643,6 +674,7 @@ final class ReadingTests: XCTestCase {
     fixture("offline")
     app.launchEnvironment.removeValue(forKey: "SHIQU_CLEAR_CACHE")
     app.launch()
+    selectLatestTab()
     XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 6))
     XCTAssertTrue(app.descendants(matching: .any)["offline-banner"].waitForExistence(timeout: 8))
     // Cover image is persisted in local Caches disk cache and loads while offline
@@ -884,31 +916,42 @@ final class ReadingTests: XCTestCase {
 
   func testHomeSwipeSwitchesTabs() {
     fixture("m3")
-    openReader()
+    openReader(selectLatest: false)
+    let edition = app.buttons["tab-edition"]
     let recommend = app.buttons["tab-recommend"]
     let latest = app.buttons["tab-latest"]
     let hot = app.buttons["tab-hot"]
-    XCTAssertTrue(latest.waitForExistence(timeout: 6))
-    XCTAssertTrue(app.buttons["post-32"].waitForExistence(timeout: 6))
+    XCTAssertTrue(edition.waitForExistence(timeout: 6))
+    XCTAssertTrue(recommend.exists)
+    XCTAssertTrue(latest.exists)
+    XCTAssertTrue(hot.exists)
+
+    // Verify 4-tab horizontal order: 精选 < 推荐 < 最新 < 热议
+    XCTAssertLessThan(edition.frame.minX, recommend.frame.minX)
+    XCTAssertLessThan(recommend.frame.minX, latest.frame.minX)
+    XCTAssertLessThan(latest.frame.minX, hot.frame.minX)
+
+    // Default tab is 精选
+    XCTAssertTrue(waitForSelected(edition))
+
+    // Left boundary: stay on edition
+    app.swipeRight()
+    XCTAssertTrue(waitForSelected(edition))
+
+    // Swipe left: edition -> recommend -> latest -> hot
+    app.swipeLeft()
+    XCTAssertTrue(waitForSelected(recommend))
+    XCTAssertTrue(app.buttons["post-31"].waitForExistence(timeout: 5))
+
+    app.swipeLeft()
     XCTAssertTrue(waitForSelected(latest))
+    XCTAssertTrue(app.buttons["post-32"].waitForExistence(timeout: 6))
 
     // Vertical scroll must not switch tabs
     app.swipeUp()
     app.swipeDown()
     XCTAssertTrue(waitForSelected(latest))
 
-    // Swipe right: latest -> recommend (without opening the card underneath)
-    app.swipeRight()
-    XCTAssertTrue(waitForSelected(recommend))
-    XCTAssertTrue(app.buttons["post-31"].waitForExistence(timeout: 5))
-
-    // Left boundary: stay on recommend
-    app.swipeRight()
-    XCTAssertTrue(waitForSelected(recommend))
-
-    // Swipe left: recommend -> latest -> hot
-    app.swipeLeft()
-    XCTAssertTrue(waitForSelected(latest))
     app.swipeLeft()
     XCTAssertTrue(waitForSelected(hot))
     XCTAssertTrue(app.buttons["post-35"].waitForExistence(timeout: 6))
@@ -916,6 +959,14 @@ final class ReadingTests: XCTestCase {
     // Right boundary: stay on hot
     app.swipeLeft()
     XCTAssertTrue(waitForSelected(hot))
+
+    // Swipe right back to edition: hot -> latest -> recommend -> edition
+    app.swipeRight()
+    XCTAssertTrue(waitForSelected(latest))
+    app.swipeRight()
+    XCTAssertTrue(waitForSelected(recommend))
+    app.swipeRight()
+    XCTAssertTrue(waitForSelected(edition))
   }
 
   func testM6AIManagementAndControlledTranslation() {
@@ -1259,6 +1310,7 @@ final class ReadingTests: XCTestCase {
     // Verify reading mode preference persists across app relaunch
     app.terminate()
     app.launch()
+    selectLatestTab()
     XCTAssertTrue(app.buttons["post-40"].waitForExistence(timeout: 8))
     app.buttons["post-40"].tap()
     let modeBilingualAfter = app.buttons["reading-mode-bilingual"]
@@ -1403,5 +1455,160 @@ final class ReadingTests: XCTestCase {
     XCTAssertTrue(app.buttons["post-62"].waitForExistence(timeout: 8))
     XCTAssertFalse(app.buttons["card-event-61"].exists)
     capture("M9-After-Split")
+  }
+
+  private func beijingDateKey(offsetDays: Int) -> String {
+    let tz = TimeZone(identifier: "Asia/Shanghai")!
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = tz
+    let date = cal.date(byAdding: .day, value: offsetDays, to: Date()) ?? Date()
+    let fmt = DateFormatter()
+    fmt.calendar = cal
+    fmt.timeZone = tz
+    fmt.dateFormat = "yyyy-MM-dd"
+    return fmt.string(from: date)
+  }
+
+  func testM10DailyEditionAndFallback() {
+    fixture("m10-seed")
+    openReader(selectLatest: false)
+
+    // 1. Default landing on 精选; no prototype switcher / duration filter / notification UI
+    let editionTab = app.buttons["tab-edition"]
+    XCTAssertTrue(editionTab.waitForExistence(timeout: 8))
+    XCTAssertTrue(waitForSelected(editionTab))
+    XCTAssertFalse(app.staticTexts["现在想读多久？"].exists)
+    XCTAssertFalse(app.staticTexts["现在想读多久"].exists)
+    XCTAssertFalse(app.buttons["A · 封面杂志"].exists)
+    XCTAssertFalse(app.buttons["B · 速览目录"].exists)
+    XCTAssertFalse(app.buttons["C · 按时间选"].exists)
+    XCTAssertFalse(app.buttons["模拟切换"].exists)
+    XCTAssertFalse(app.alerts.firstMatch.exists)
+
+    // 2. Edition A Cover Magazine: yellow 01 ribbon, hero cover, 入选理由, 02+ compact numbering
+    XCTAssertTrue(app.staticTexts["edition-ribbon-01"].waitForExistence(timeout: 8))
+    XCTAssertTrue(app.descendants(matching: .any)["cover"].waitForExistence(timeout: 8))
+    XCTAssertTrue(app.descendants(matching: .any)["edition-reason-1"].exists)
+    let progress = app.staticTexts["edition-progress"]
+    XCTAssertTrue(progress.waitForExistence(timeout: 6))
+    XCTAssertTrue(progress.label.contains("已读 0/4"), "Unexpected progress: \(progress.label)")
+    XCTAssertTrue(app.staticTexts["edition-num-02"].waitForExistence(timeout: 5))
+    capture("M10-Edition-Cover")
+
+    // Bookmark toggle on lead item
+    let saveLead = app.buttons["edition-save-1"]
+    XCTAssertTrue(saveLead.waitForExistence(timeout: 5))
+    saveLead.tap()
+    let savedPredicate = NSPredicate(format: "label == %@", "取消收藏")
+    expectation(for: savedPredicate, evaluatedWith: saveLead)
+    waitForExpectations(timeout: 5)
+
+    // Event cluster expansion on compact item 02
+    let eventBtn = app.buttons["edition-event-2"]
+    scrollTo(eventBtn)
+    XCTAssertTrue(eventBtn.waitForExistence(timeout: 6))
+    eventBtn.tap()
+    XCTAssertTrue(app.navigationBars["事件聚合"].waitForExistence(timeout: 6))
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    XCTAssertTrue(app.staticTexts["edition-progress"].waitForExistence(timeout: 6))
+
+    // 3. Detail read progress updates 0/4 -> 1/4 immediately and persists across relaunch
+    app.swipeDown()
+    let leadItem = app.buttons["edition-item-1"]
+    XCTAssertTrue(leadItem.waitForExistence(timeout: 6))
+    leadItem.tap()
+    XCTAssertTrue(app.staticTexts["body"].waitForExistence(timeout: 6))
+    sleep(1)
+    app.buttons["返回"].tap()
+    let progressAfter = app.staticTexts["edition-progress"]
+    XCTAssertTrue(progressAfter.waitForExistence(timeout: 6))
+    XCTAssertTrue(progressAfter.label.contains("已读 1/4"), "Expected 1/4, got: \(progressAfter.label)")
+
+    // Relaunch persistence (keep cache off or on — server read_history persists)
+    app.terminate()
+    openReader(selectLatest: false)
+    let progressRelaunch = app.staticTexts["edition-progress"]
+    XCTAssertTrue(progressRelaunch.waitForExistence(timeout: 8))
+    XCTAssertTrue(progressRelaunch.label.contains("已读 1/4"), "Expected persisted 1/4, got: \(progressRelaunch.label)")
+
+    // 4. 30-day archive, expired article link & weak-network archive failure guard
+    let yesterdayKey = beijingDateKey(offsetDays: -1)
+    let twoDaysAgoKey = beijingDateKey(offsetDays: -2)
+
+    let archiveBtn = app.buttons["edition-archive-button"]
+    XCTAssertTrue(archiveBtn.waitForExistence(timeout: 6))
+    archiveBtn.tap()
+    XCTAssertTrue(app.navigationBars["往期精选"].waitForExistence(timeout: 6))
+    let yesterdayRow = app.buttons["edition-archive-row-\(yesterdayKey)"]
+    XCTAssertTrue(yesterdayRow.waitForExistence(timeout: 6))
+    yesterdayRow.tap()
+
+    XCTAssertTrue(app.buttons["edition-back-today"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.descendants(matching: .any)["edition-expired-1"].waitForExistence(timeout: 6))
+    let openOrigin = app.buttons["edition-open-origin-1"]
+    XCTAssertTrue(openOrigin.waitForExistence(timeout: 5))
+    capture("M10-Edition-Archive")
+    openOrigin.tap()
+    let closeSafari = app.buttons.matching(NSPredicate(format: "label IN {'Done','完成','Close','关闭'}")).firstMatch
+    XCTAssertTrue(closeSafari.waitForExistence(timeout: 10))
+    closeSafari.tap()
+    XCTAssertTrue(app.buttons["edition-back-today"].waitForExistence(timeout: 6))
+
+    // Return to today, then trigger weak-network failure for uncached archive date (-2)
+    app.buttons["edition-back-today"].tap()
+    XCTAssertTrue(app.staticTexts["edition-ribbon-01"].waitForExistence(timeout: 6))
+    fixture("m10-archive-fail")
+    app.buttons["edition-archive-button"].tap()
+    XCTAssertTrue(app.navigationBars["往期精选"].waitForExistence(timeout: 6))
+    let twoDaysRow = app.buttons["edition-archive-row-\(twoDaysAgoKey)"]
+    XCTAssertTrue(twoDaysRow.waitForExistence(timeout: 6))
+    twoDaysRow.tap()
+    // Weak-network guard: MUST show archive error and NEVER display today's hero cover
+    XCTAssertTrue(app.descendants(matching: .any)["edition-archive-error"].waitForExistence(timeout: 8))
+    XCTAssertFalse(app.descendants(matching: .any)["edition-lead-hero-card"].exists)
+    XCTAssertFalse(app.staticTexts["edition-ribbon-01"].exists)
+
+    fixture("online")
+    app.buttons["edition-retry-button"].tap()
+    XCTAssertTrue(app.staticTexts["edition-ribbon-01"].waitForExistence(timeout: 6))
+    app.buttons["edition-back-today"].tap()
+    XCTAssertTrue(app.buttons["edition-archive-button"].waitForExistence(timeout: 6))
+
+    // 5. Bad-image (502) degrades lead gracefully without blocking reading
+    fixture("m10-bad-image")
+    app.buttons["刷新"].tap()
+    XCTAssertTrue(app.descendants(matching: .any)["edition-lead-text-card"].waitForExistence(timeout: 8))
+    XCTAssertTrue(app.staticTexts["edition-ribbon-01"].exists)
+    app.buttons["edition-item-1"].tap()
+    XCTAssertTrue(app.staticTexts["body"].waitForExistence(timeout: 6))
+    app.buttons["返回"].tap()
+
+    // 6. No-image text lead card
+    fixture("m10-noimage")
+    app.buttons["刷新"].tap()
+    XCTAssertTrue(app.descendants(matching: .any)["edition-lead-text-card"].waitForExistence(timeout: 8))
+    XCTAssertTrue(app.staticTexts["edition-ribbon-01"].exists)
+    capture("M10-Edition-NoImage")
+
+    // 7. Empty published edition explanation & jump actions
+    fixture("m10-empty")
+    app.buttons["刷新"].tap()
+    XCTAssertTrue(app.descendants(matching: .any)["edition-empty-card"].waitForExistence(timeout: 8))
+    XCTAssertTrue(app.staticTexts["edition-empty-reason"].exists)
+    XCTAssertTrue(app.buttons["edition-jump-recommend"].exists)
+    XCTAssertTrue(app.buttons["edition-jump-latest"].exists)
+    capture("M10-Edition-Empty")
+
+    // 8. AI-off fallback: local_rule badge, cached translation & original comments remain readable
+    fixture("m10-fallback")
+    app.buttons["刷新"].tap()
+    XCTAssertTrue(app.staticTexts["edition-local-rule-badge"].waitForExistence(timeout: 8))
+    capture("M10-Edition-Fallback")
+    app.buttons["edition-item-1"].tap()
+    XCTAssertTrue(app.staticTexts["ai-translated-title"].waitForExistence(timeout: 6))
+    let commentsSec = app.descendants(matching: .any)["detail-comments-section"]
+    scrollTo(commentsSec)
+    XCTAssertTrue(commentsSec.waitForExistence(timeout: 6))
+    app.buttons["返回"].tap()
   }
 }
