@@ -4,6 +4,7 @@ struct DiscoverView: View {
   let reader: Reader
   @ObservedObject var store: LibraryStore
   @Binding var selectedTab: Int
+  var scrollToTopToken: Int = 0
   @State private var hotItems: [Post] = []
   @State private var hotOffset = 0
   @State private var hotNextOffset: Int?
@@ -62,9 +63,11 @@ struct DiscoverView: View {
       .padding(.horizontal, 20)
       .padding(.vertical, 8)
 
-      ScrollView {
-        VStack(alignment: .leading, spacing: 12) {
-          bannerCard
+      ScrollViewReader { proxy in
+        ScrollView {
+          VStack(alignment: .leading, spacing: 12) {
+            Color.clear.frame(height: 0).id("discover-top")
+            bannerCard
 
           VStack(alignment: .leading, spacing: 14) {
             HStack {
@@ -211,11 +214,17 @@ struct DiscoverView: View {
             Color(uiColor: .secondarySystemGroupedBackground),
             in: RoundedRectangle(cornerRadius: 20)
           )
+          }
+          .padding(12)
         }
-        .padding(12)
+        .background(Color(uiColor: .systemGroupedBackground))
+        .refreshable { await reload() }
+        .onChange(of: scrollToTopToken) { _, _ in
+          withAnimation(.easeOut(duration: 0.25)) {
+            proxy.scrollTo("discover-top", anchor: .top)
+          }
+        }
       }
-      .background(Color(uiColor: .systemGroupedBackground))
-      .refreshable { await reload() }
     }
     .toolbar(.hidden, for: .navigationBar)
     .task { await reload() }

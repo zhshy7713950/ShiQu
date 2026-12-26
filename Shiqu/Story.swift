@@ -110,6 +110,7 @@ struct Cover: View {
   let reader: Reader
   let post: Post
   let height: CGFloat
+  var fit = false
   var onMissing: (() -> Void)? = nil
   @State private var missing = false
   @State private var picture: UIImage?
@@ -121,19 +122,35 @@ struct Cover: View {
         ?? (loadedPath == path ? picture : nil)
       Group {
         if let currentPicture {
-          Color.clear
-            .frame(maxWidth: .infinity)
-            .frame(height: height)
-            .overlay {
-              Image(uiImage: currentPicture)
-                .resizable()
-                .scaledToFill()
-            }
-            .clipped()
-            .contentShape(Rectangle())
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("文章配图")
-            .accessibilityIdentifier("cover")
+          if fit {
+            let aspect = currentPicture.size.width / max(currentPicture.size.height, 1)
+            Color.clear
+              .aspectRatio(aspect, contentMode: .fit)
+              .frame(maxWidth: .infinity)
+              .overlay {
+                Image(uiImage: currentPicture)
+                  .resizable()
+                  .scaledToFit()
+              }
+              .contentShape(Rectangle())
+              .accessibilityElement(children: .ignore)
+              .accessibilityLabel("文章配图")
+              .accessibilityIdentifier("cover")
+          } else {
+            Color.clear
+              .frame(maxWidth: .infinity)
+              .frame(height: height)
+              .overlay {
+                Image(uiImage: currentPicture)
+                  .resizable()
+                  .scaledToFill()
+              }
+              .clipped()
+              .contentShape(Rectangle())
+              .accessibilityElement(children: .ignore)
+              .accessibilityLabel("文章配图")
+              .accessibilityIdentifier("cover")
+          }
         } else {
           Color.clear.frame(height: (loadedPath == path && missing) ? 0 : height)
         }
@@ -470,7 +487,7 @@ struct Detail: View {
         if let post = story {
           VStack(alignment: .leading, spacing: 0) {
             if showCover {
-              Cover(reader: reader, post: post, height: 350) { coverFailed = true }
+              Cover(reader: reader, post: post, height: 350, fit: true) { coverFailed = true }
             } else {
               Text("拾趣").font(.title2.bold()).frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(22)

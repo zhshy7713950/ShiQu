@@ -687,6 +687,59 @@ final class ReadingTests: XCTestCase {
     fixture("online")
   }
 
+  private func waitUntilHittable(_ element: XCUIElement, timeout: TimeInterval = 3) -> Bool {
+    let deadline = Date().addingTimeInterval(timeout)
+    while Date() < deadline {
+      if element.exists && element.isHittable { return true }
+      RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+    }
+    return element.exists && element.isHittable
+  }
+
+  func testTabReselectScrollsToTop() {
+    fixture("m3")
+    fixture("topics")
+    fixture("save-many")
+    fixture("devices")
+    openReader()
+
+    // 首页：滚动后再次点击已选中的首页 tab 回到顶部
+    let homeTop = app.buttons["post-31"]
+    XCTAssertTrue(homeTop.waitForExistence(timeout: 6))
+    scrollTo(app.buttons["post-12"])
+    XCTAssertFalse(homeTop.isHittable)
+    app.tabBars.buttons["首页"].tap()
+    XCTAssertTrue(waitUntilHittable(homeTop))
+
+    // 发现：滚动后再次点击已选中的发现 tab 回到顶部
+    app.tabBars.buttons["发现"].tap()
+    let banner = app.buttons["discover-banner"]
+    XCTAssertTrue(banner.waitForExistence(timeout: 6))
+    app.swipeUp()
+    app.swipeUp()
+    XCTAssertLessThan(banner.frame.minY, 0)
+    app.tabBars.buttons["发现"].tap()
+    XCTAssertTrue(waitUntilHittable(banner))
+
+    // 收藏：滚动后再次点击已选中的收藏 tab 回到顶部
+    app.tabBars.buttons["收藏"].tap()
+    let savesTop = app.buttons["saved-post-24"]
+    XCTAssertTrue(savesTop.waitForExistence(timeout: 6))
+    scrollTo(app.buttons["saved-post-1"])
+    XCTAssertFalse(savesTop.isHittable)
+    app.tabBars.buttons["收藏"].tap()
+    XCTAssertTrue(waitUntilHittable(savesTop))
+
+    // 我的：滚动后再次点击已选中的我的 tab 回到顶部
+    app.tabBars.buttons["我的"].tap()
+    let accountTop = app.buttons["stat-read"]
+    XCTAssertTrue(accountTop.waitForExistence(timeout: 6))
+    scrollTo(app.buttons["logout-button"])
+    XCTAssertFalse(accountTop.isHittable)
+    app.tabBars.buttons["我的"].tap()
+    XCTAssertTrue(waitUntilHittable(accountTop))
+  }
+
   func testDetailCoverLayoutAndSwipeBack() {
     fixture("wide-cover")
     openReader()
@@ -701,6 +754,8 @@ final class ReadingTests: XCTestCase {
 
     let win = app.frame
     XCTAssertLessThanOrEqual(cover.frame.width, win.width + 1)
+    XCTAssertEqual(cover.frame.width, win.width, accuracy: 2)
+    XCTAssertEqual(cover.frame.height, cover.frame.width / 3, accuracy: 2)
     XCTAssertGreaterThanOrEqual(cover.frame.minX, -1)
     XCTAssertLessThanOrEqual(cover.frame.minY, 1)
 

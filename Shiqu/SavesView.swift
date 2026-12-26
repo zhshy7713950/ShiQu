@@ -3,6 +3,7 @@ import SwiftUI
 struct SavesView: View {
   let reader: Reader
   @ObservedObject var store: LibraryStore
+  var scrollToTopToken: Int = 0
   @State private var items: [Post] = []
   @State private var totalSaved = 0
   @State private var selectedFolderID: Int?
@@ -120,9 +121,11 @@ struct SavesView: View {
 
       StateErrorBar(store: store)
 
-      ScrollView {
-        VStack(alignment: .leading, spacing: 14) {
-          if !errorText.isEmpty {
+      ScrollViewReader { proxy in
+        ScrollView {
+          VStack(alignment: .leading, spacing: 14) {
+            Color.clear.frame(height: 0).id("saves-top")
+            if !errorText.isEmpty {
             Text(errorText).font(.footnote).foregroundStyle(.red)
               .padding(.horizontal, 4)
           }
@@ -182,11 +185,17 @@ struct SavesView: View {
             Color(uiColor: .secondarySystemGroupedBackground),
             in: RoundedRectangle(cornerRadius: 20)
           )
+          }
+          .padding(12)
         }
-        .padding(12)
+        .background(Color(uiColor: .systemGroupedBackground))
+        .refreshable { await reload() }
+        .onChange(of: scrollToTopToken) { _, _ in
+          withAnimation(.easeOut(duration: 0.25)) {
+            proxy.scrollTo("saves-top", anchor: .top)
+          }
+        }
       }
-      .background(Color(uiColor: .systemGroupedBackground))
-      .refreshable { await reload() }
     }
     .toolbar(.hidden, for: .navigationBar)
     .task { await reload() }

@@ -54,6 +54,7 @@ struct Account: View {
   let reader: Reader
   @ObservedObject var store: LibraryStore
   @Binding var selectedTab: Int
+  var scrollToTopToken: Int = 0
   @State private var devices: [Device] = []
   @State private var status: ServiceStatus?
   @State private var aiEnabled: Bool?
@@ -63,7 +64,7 @@ struct Account: View {
 
   private var versionText: String {
     let ver = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.1"
-    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "12"
+    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "15"
     return "拾趣 \(ver) (\(build))"
   }
 
@@ -84,8 +85,10 @@ struct Account: View {
   }
 
   var body: some View {
+    ScrollViewReader { proxy in
     List {
       Text("我的").font(.largeTitle.bold()).listRowBackground(Color.clear)
+        .id("account-top")
       Section {
         VStack(alignment: .leading, spacing: 14) {
           VStack(alignment: .leading, spacing: 6) {
@@ -235,6 +238,11 @@ struct Account: View {
           .accessibilityIdentifier("app-version")
       }
     }
+    .onChange(of: scrollToTopToken) { _, _ in
+      withAnimation(.easeOut(duration: 0.25)) {
+        proxy.scrollTo("account-top", anchor: .top)
+      }
+    }
     .navigationDestination(item: $statDestination) { dest in
       switch dest {
       case .history:
@@ -256,6 +264,7 @@ struct Account: View {
       }
     }
     .task { await reload() }
+    }
   }
 
   private func statCell(value: Int, label: String) -> some View {

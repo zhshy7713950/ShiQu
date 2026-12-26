@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct ServiceStatus: Decodable {
   let last_success: Int?
@@ -87,6 +88,10 @@ private struct AuthenticatedRoot: View {
   let reader: Reader
   @StateObject private var store: LibraryStore
   @State private var selectedTab = 0
+  @State private var homeTopToken = 0
+  @State private var discoverTopToken = 0
+  @State private var savesTopToken = 0
+  @State private var accountTopToken = 0
 
   init(session: Session, reader: Reader) {
     self.session = session
@@ -94,29 +99,47 @@ private struct AuthenticatedRoot: View {
     _store = StateObject(wrappedValue: LibraryStore(reader: reader))
   }
 
+  private func scrollSelectedTabToTop(_ index: Int) {
+    switch index {
+    case 0: homeTopToken += 1
+    case 1: discoverTopToken += 1
+    case 2: savesTopToken += 1
+    case 3: accountTopToken += 1
+    default: break
+    }
+  }
+
   var body: some View {
     TabView(selection: $selectedTab) {
       NavigationStack {
-        Home(reader: reader, store: store)
+        Home(reader: reader, store: store, scrollToTopToken: homeTopToken)
       }
+      .background(TabBarReselectObserver(selectedIndex: selectedTab, onReselect: scrollSelectedTabToTop))
       .tag(0)
       .tabItem { Label("首页", systemImage: "house.fill") }
 
       NavigationStack {
-        DiscoverView(reader: reader, store: store, selectedTab: $selectedTab)
+        DiscoverView(
+          reader: reader, store: store, selectedTab: $selectedTab,
+          scrollToTopToken: discoverTopToken)
       }
+      .background(TabBarReselectObserver(selectedIndex: selectedTab, onReselect: scrollSelectedTabToTop))
       .tag(1)
       .tabItem { Label("发现", systemImage: "safari") }
 
       NavigationStack {
-        SavesView(reader: reader, store: store)
+        SavesView(reader: reader, store: store, scrollToTopToken: savesTopToken)
       }
+      .background(TabBarReselectObserver(selectedIndex: selectedTab, onReselect: scrollSelectedTabToTop))
       .tag(2)
       .tabItem { Label("收藏", systemImage: "bookmark") }
 
       NavigationStack {
-        Account(session: session, reader: reader, store: store, selectedTab: $selectedTab)
+        Account(
+          session: session, reader: reader, store: store, selectedTab: $selectedTab,
+          scrollToTopToken: accountTopToken)
       }
+      .background(TabBarReselectObserver(selectedIndex: selectedTab, onReselect: scrollSelectedTabToTop))
       .tag(3)
       .tabItem { Label("我的", systemImage: "person") }
     }
@@ -126,9 +149,187 @@ private struct AuthenticatedRoot: View {
   }
 }
 
+private final class ReselectTapRecognizer: UITapGestureRecognizer {
+  var onTouchesBegan: ((CGPoint) -> Void)?
+
+  override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+    if let touch = touches.first, let view {
+      onTouchesBegan?(touch.location(in: view))
+    }
+    super.touchesBegan(touches, with: event)
+  }
+}
+
+private struct TabBarReselectObserver: UIViewControllerRepresentable {
+  let selectedIndex: Int
+  let onReselect: (Int) -> Void
+
+  func makeCoordinator() -> Coordinator {
+    Coordinator(selectedIndex: selectedIndex, onReselect: onReselect)
+  }
+
+  func makeUIViewController(context: Context) -> ObserverViewController {
+    let controller = ObserverViewController()
+    controller.coordinator = context.coordinator
+    return controller
+  }
+
+  func updateUIViewController(_ controller: ObserverViewController, context: Context) {
+    controller.coordinator?.selectedIndex = selectedIndex
+    controller.coordinator?.onReselect = onReselect
+    controller.coordinator?.attachIfNeeded(from: controller)
+  }
+
+  static func dismantleUIViewController(_ controller: ObserverViewController, coordinator: Coordinator) {
+    coordinator.detach()
+  }
+
+  final class ObserverViewController: UIViewController {
+    weak var coordinator: Coordinator?
+
+    override func viewDidAppear(_ animated: Bool) {
+      super.viewDidAppear(animated)
+      coordinator?.attachIfNeeded(from: self)
+    }
+
+    override func didMove(toParent parent: UIViewController?) {
+      super.didMove(toParent: parent)
+      coordinator?.attachIfNeeded(from: self)
+    }
+  }
+
+  final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+    static let recognizerName = "shiqu.tab-reselect"
+    var selectedIndex: Int
+    var onReselect: (Int) -> Void
+    private weak var tabBar: UITabBar?
+    private var recognizer: ReselectTapRecognizer?
+    private var touchDownIndex: Int?
+    private var touchDownSelectedIndex: Int?
+
+    init(selectedIndex: Int, onReselect: @escaping (Int) -> Void) {
+      self.selectedIndex = selectedIndex
+      self.onReselect = onReselect
+    }
+
+    deinit {
+      if let recognizer, let tabBar {
+        tabBar.removeGestureRecognizer(recognizer)
+      }
+    }
+
+    func attachIfNeeded(from controller: UIViewController) {
+      guard let target = Self.findTabBarController(from: controller) else { return }
+      if tabBar === target.tabBar, recognizer != nil { return }
+      detach()
+      let bar = target.tabBar
+      tabBar = bar
+      for existing in bar.gestureRecognizers ?? [] where existing.name == Self.recognizerName {
+        bar.removeGestureRecognizer(existing)
+      }
+      let tap = ReselectTapRecognizer(target: self, action: #selector(handleTap(_:)))
+      tap.name = Self.recognizerName
+      tap.cancelsTouchesInView = false
+      tap.delaysTouchesBegan = false
+      tap.delaysTouchesEnded = false
+      tap.delegate = self
+      tap.onTouchesBegan = { [weak self, weak bar] point in
+        guard let self, let bar else { return }
+        self.touchDownSelectedIndex = self.selectedIndex
+        self.touchDownIndex = self.itemIndex(at: point, in: bar)
+      }
+      bar.addGestureRecognizer(tap)
+      recognizer = tap
+    }
+
+    func detach() {
+      if let recognizer, let tabBar {
+        tabBar.removeGestureRecognizer(recognizer)
+      }
+      recognizer = nil
+      touchDownIndex = nil
+      touchDownSelectedIndex = nil
+    }
+
+    @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
+      guard gesture.state == .ended, let tabBar else { return }
+      let tapped = touchDownIndex ?? itemIndex(at: gesture.location(in: tabBar), in: tabBar)
+      let selected = touchDownSelectedIndex ?? selectedIndex
+      touchDownIndex = nil
+      touchDownSelectedIndex = nil
+      guard let tapped, tapped == selected else { return }
+      onReselect(tapped)
+    }
+
+    func gestureRecognizer(
+      _ gestureRecognizer: UIGestureRecognizer,
+      shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+      true
+    }
+
+    private func itemIndex(at point: CGPoint, in tabBar: UITabBar) -> Int? {
+      guard let items = tabBar.items, !items.isEmpty else { return nil }
+      var view = tabBar.hitTest(point, with: nil)
+      while let current = view, current !== tabBar {
+        if let index = matchItem(in: current, items: items) { return index }
+        if let label = current.accessibilityLabel,
+          let index = items.firstIndex(where: { $0.title == label })
+        {
+          return index
+        }
+        view = current.superview
+      }
+      let fraction = max(0, min(0.9999, point.x / max(tabBar.bounds.width, 1)))
+      return min(items.count - 1, Int(fraction * CGFloat(items.count)))
+    }
+
+    private func matchItem(in view: UIView, items: [UITabBarItem]) -> Int? {
+      if let label = view.accessibilityLabel,
+        let index = items.firstIndex(where: { $0.title == label })
+      {
+        return index
+      }
+      if let label = (view as? UILabel)?.text,
+        let index = items.firstIndex(where: { $0.title == label })
+      {
+        return index
+      }
+      for subview in view.subviews {
+        if let index = matchItem(in: subview, items: items) { return index }
+      }
+      return nil
+    }
+
+    private static func findTabBarController(from controller: UIViewController) -> UITabBarController? {
+      if let direct = controller.tabBarController, direct.tabBar.items?.count == 4 {
+        return direct
+      }
+      var roots: [UIViewController] = []
+      if let root = controller.view.window?.rootViewController { roots.append(root) }
+      for scene in UIApplication.shared.connectedScenes {
+        guard let windowScene = scene as? UIWindowScene else { continue }
+        for window in windowScene.windows where window.isKeyWindow {
+          if let root = window.rootViewController { roots.append(root) }
+        }
+      }
+      var queue = roots
+      while !queue.isEmpty {
+        let current = queue.removeFirst()
+        if let tab = current as? UITabBarController, tab.tabBar.items?.count == 4 {
+          return tab
+        }
+        queue.append(contentsOf: current.children)
+      }
+      return nil
+    }
+  }
+}
+
 struct Home: View {
   let reader: Reader
   @ObservedObject var store: LibraryStore
+  var scrollToTopToken: Int = 0
   @State private var posts: [Post] = []
   @State private var cursor: String?
   @State private var snapshot: Int?
@@ -463,31 +664,41 @@ struct Home: View {
   }
 
   private func feedScrollView(for targetMode: String) -> some View {
-    ScrollView {
-      LazyVStack(spacing: 12) {
-        ForEach(posts) { post in
-          Card(reader: reader, store: store, post: post)
-        }
-        if failed {
-          VStack(spacing: 8) {
-            if let reason = offlineReason, cursor == nil {
-              Text(reason).font(.footnote).foregroundStyle(.secondary)
+    ScrollViewReader { proxy in
+      ScrollView {
+        VStack(spacing: 0) {
+          Color.clear.frame(height: 0).id("home-top-\(targetMode)")
+          LazyVStack(spacing: 12) {
+            ForEach(posts) { post in
+              Card(reader: reader, store: store, post: post)
             }
-            Button(cursor == nil ? "加载失败，点此重试" : "重试下一页") {
-              Task { await fetch(cursor.map(Load.next) ?? .refresh) }
+            if failed {
+              VStack(spacing: 8) {
+                if let reason = offlineReason, cursor == nil {
+                  Text(reason).font(.footnote).foregroundStyle(.secondary)
+                }
+                Button(cursor == nil ? "加载失败，点此重试" : "重试下一页") {
+                  Task { await fetch(cursor.map(Load.next) ?? .refresh) }
+                }
+              }.padding()
+            } else if let cursor {
+              ProgressView().padding().task(id: "\(targetMode)-\(cursor)") { await fetch(.next(cursor)) }
+            } else if snapshot != nil {
+              emptyOrEndView
+            } else {
+              ProgressView().padding()
             }
-          }.padding()
-        } else if let cursor {
-          ProgressView().padding().task(id: "\(targetMode)-\(cursor)") { await fetch(.next(cursor)) }
-        } else if snapshot != nil {
-          emptyOrEndView
-        } else {
-          ProgressView().padding()
+          }.padding(.horizontal, 12).padding(.vertical, 10)
         }
-      }.padding(.horizontal, 12).padding(.vertical, 10)
+      }
+      .id("\(targetMode)-\(snapshot ?? -1)")
+      .refreshable { await fetch() }
+      .onChange(of: scrollToTopToken) { _, _ in
+        withAnimation(.easeOut(duration: 0.25)) {
+          proxy.scrollTo("home-top-\(targetMode)", anchor: .top)
+        }
+      }
     }
-    .id("\(targetMode)-\(snapshot ?? -1)")
-    .refreshable { await fetch() }
   }
 
   private var modeTabsRow: some View {

@@ -450,6 +450,39 @@ def fixture(directory):
     def get_wide_png():
         return Response(content=wide_png, media_type="image/png")
 
+    @app.post("/fixture/devices")
+    def many_devices():
+        with database(directory) as db:
+            db.executemany(
+                "INSERT INTO sessions(digest, device, created, expires) VALUES(?, ?, ?, 4102444800)",
+                [
+                    (f"fixture-device-{i}".encode(), f"备用设备 {i}", 1798100000 + i)
+                    for i in range(1, 16)
+                ],
+            )
+
+    @app.post("/fixture/topics")
+    def many_topics():
+        with database(directory) as db:
+            db.executemany(
+                """INSERT OR IGNORE INTO posts(
+                    id, title, body, author, source, topic, published, collected, image, link
+                ) VALUES (?, ?, '频道样本内容', '编辑', '样本 · 频道', ?, 1798100000, 1798100000, NULL, NULL)""",
+                [
+                    (100 + i, f"频道样本 {i}", f"频道{i:02d}")
+                    for i in range(1, 25)
+                ],
+            )
+
+    @app.post("/fixture/save-many")
+    def save_many():
+        with database(directory) as db:
+            db.execute("DELETE FROM saves")
+            db.executemany(
+                "INSERT INTO saves(post_id, saved_at, folder_id) VALUES(?, ?, NULL)",
+                [(post_id, 1798100000 + post_id) for post_id in range(1, 25)],
+            )
+
     @app.post("/fixture/wide-cover")
     def wide_cover():
         with database(directory) as db:
