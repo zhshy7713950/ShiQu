@@ -2,7 +2,7 @@
 
 [二期规格](PHASE-2.md) · [集中验收](PHASE-2-ACCEPTANCE.md) · [一期 M5](M5.md) · [A 版原型](../prototype/Shiqu-v4.html)
 
-**开发自测 15/30，集中验收 2/6。M8（卡 34～38）开发自测已完成，待用户集中验收。** 任务从 24 号接续一期。全部为二期必交项，批次和直接依赖决定顺序。
+**开发自测 20/30，集中验收 2/6。M9（卡 39～43）开发自测已完成，待用户集中验收。** 任务从 24 号接续一期。全部为二期必交项，批次和直接依赖决定顺序。
 
 | 批次 | 用户集中查看 | 卡号 | 初估 | 结论 |
 | --- | --- | --- | ---: | --- |
@@ -84,11 +84,11 @@
 
 | 状态 | 开发卡 | 直接依赖 | 估算 | 验收 |
 | --- | --- | --- | ---: | --- |
-| 待开发 | [39 筛选候选并校准评分](../.scratch/phase-2/issues/39-quality.md) | 34、37 | 1.5 人日 | [V39](PHASE-2-ACCEPTANCE.md#v39) |
-| 待开发 | [40 解释推荐并稳定翻页](../.scratch/phase-2/issues/40-ranking.md) | 39、38 | 1 人日 | [V40](PHASE-2-ACCEPTANCE.md#v40) |
-| 待开发 | [41 获准展示有出处的评论](../.scratch/phase-2/issues/41-comments.md) | 24 | 1.5 人日 | [V41](PHASE-2-ACCEPTANCE.md#v41) |
-| 待开发 | [42 翻译评论并呈现不同意见](../.scratch/phase-2/issues/42-discussion.md) | 41、34、38 | 1 人日 | [V42](PHASE-2-ACCEPTANCE.md#v42) |
-| 待开发 | [43 比较同事件报道并手动拆分](../.scratch/phase-2/issues/43-events.md) | 34、40 | 1.5 人日 | [V43](PHASE-2-ACCEPTANCE.md#v43) |
+| 自测通过 | [39 筛选候选并校准评分](../.scratch/phase-2/issues/39-quality.md) | 34、37 | 1.5 人日 | [V39](PHASE-2-ACCEPTANCE.md#v39) |
+| 自测通过 | [40 解释推荐并稳定翻页](../.scratch/phase-2/issues/40-ranking.md) | 39、38 | 1 人日 | [V40](PHASE-2-ACCEPTANCE.md#v40) |
+| 自测通过 | [41 获准展示有出处的评论](../.scratch/phase-2/issues/41-comments.md) | 24 | 1.5 人日 | [V41](PHASE-2-ACCEPTANCE.md#v41) |
+| 自测通过 | [42 翻译评论并呈现不同意见](../.scratch/phase-2/issues/42-discussion.md) | 41、34、38 | 1 人日 | [V42](PHASE-2-ACCEPTANCE.md#v42) |
+| 自测通过 | [43 比较同事件报道并手动拆分](../.scratch/phase-2/issues/43-events.md) | 34、40 | 1.5 人日 | [V43](PHASE-2-ACCEPTANCE.md#v43) |
 
 <a id="m10"></a>
 

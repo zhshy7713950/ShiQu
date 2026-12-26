@@ -126,6 +126,114 @@ struct AIFeedbackItem: Decodable, Identifiable {
   let created_at: Int
 }
 
+struct AIScoreDimension: Codable, Hashable {
+  let key: String
+  let label: String
+  let score: Int?
+  let weight: Int
+}
+
+struct AIScoreResult: Codable {
+  let post_id: Int?
+  let screen_status: String
+  let screen_reason: String?
+  let is_candidate: Bool
+  let source_kind: String
+  let total_score: Int?
+  let tier: String
+  let tier_label: String
+  let dimensions: [AIScoreDimension]
+  let tags: [String]
+  let reason: String
+  let evidence_note: String?
+  let rule_version: String
+  let provider_name: String?
+  let model_id: String?
+  let result_id: Int?
+  let is_stale: Bool?
+}
+
+struct EventClusterMember: Codable, Hashable, Identifiable {
+  let post_id: Int
+  let title: String
+  let translated_title: String?
+  let source: String
+  let angle: String
+  let link: String?
+  let discussion_url: String?
+  let reply_count: Int?
+  let published: Int?
+  let saved: Bool?
+  let read_at: Int?
+  var id: Int { post_id }
+}
+
+struct EventClusterInfo: Codable, Hashable {
+  let cluster_id: Int
+  let title: String
+  let summary: String
+  let lead_post_id: Int?
+  let member_count: Int
+  let method: String
+  let window_hours: Int?
+  let provider_name: String?
+  let model_id: String?
+  let members: [EventClusterMember]
+}
+
+struct PostCommentItem: Codable, Identifiable {
+  let id: Int
+  let external_id: String
+  let source_platform: String
+  let source_name: String
+  let author: String
+  let body: String
+  let translated_body: String?
+  let url: String
+  let published: Int?
+  let likes: Int?
+  let signal_kind: String
+  let selection_reason: String
+}
+
+struct DiscussionViewpoint: Codable, Hashable {
+  let stance: String
+  let point: String
+}
+
+struct DiscussionOverviewResult: Codable {
+  let result_id: Int?
+  let summary: String
+  let sample_count: Int
+  let sufficient_sample: Bool
+  let has_dissent: Bool
+  let viewpoints: [DiscussionViewpoint]
+  let notice: String
+  let provider_name: String?
+  let model_id: String?
+  let rule_version: String?
+  let cached: Bool?
+}
+
+struct PostCommentsResponse: Codable {
+  let post_id: Int
+  let status: String
+  let policy: String
+  let policy_note: String
+  let can_ai: Bool
+  let ai_enabled: Bool
+  let source_platform: String
+  let source_name: String
+  let discussion_url: String
+  let signal_mode: String
+  let reliable_likes: Bool
+  let total_sampled: Int
+  let displayed_count: Int
+  let error_message: String
+  let comments: [PostCommentItem]
+  let overview: DiscussionOverviewResult?
+}
+
 struct Post: Codable, Identifiable {
   let id: Int
   let title, body, author, source, topic: String
@@ -150,6 +258,8 @@ struct Post: Codable, Identifiable {
   let ai_title: AITitleResult?
   let ai_summary: AISummaryResult?
   let ai_full_translation: AIFullTranslationResult?
+  let ai_score: AIScoreResult?
+  let event_cluster: EventClusterInfo?
   var date: Date { Date(timeIntervalSince1970: Double(published ?? collected ?? 0)) }
 }
 
@@ -588,6 +698,7 @@ struct Home: View {
           }
           guard activeGen == generation else { return }
           posts = refreshed
+          cursor = position
           recordConnectionSuccess(clearPageFailure: true)
           store.ingest(refreshed)
           persistCache(activeMode)
@@ -753,6 +864,15 @@ struct Home: View {
       cursor = nil
       Task { await fetch(.accept) }
     }
+    .onChange(of: store.eventsVersion) { _, _ in
+      if mode == "recommend" {
+        generation += 1
+        snapshot = nil
+        posts = []
+        cursor = nil
+        Task { await fetch(.accept) }
+      }
+    }
   }
 
   private func feedScrollView(for targetMode: String) -> some View {
@@ -762,7 +882,7 @@ struct Home: View {
           Color.clear.frame(height: 0).id("home-top-\(targetMode)")
           LazyVStack(spacing: 12) {
             ForEach(posts) { post in
-              Card(reader: reader, store: store, post: post)
+              Card(reader: reader, store: store, post: post, feedMode: targetMode)
             }
             if failed {
               VStack(spacing: 8) {

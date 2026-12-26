@@ -93,6 +93,8 @@ def _source_dict(row) -> dict:
         "interval_sec": row["interval_sec"],
         "allow_extract": bool(row["allow_extract"]),
         "allow_ai": bool(row["allow_ai"]) if "allow_ai" in row.keys() else True,
+        "comment_policy": str(row["comment_policy"] or "none") if "comment_policy" in row.keys() else "none",
+        "comment_policy_note": str(row["comment_policy_note"] or "") if "comment_policy_note" in row.keys() else "",
         "enabled": bool(row["enabled"]),
         "next_due": row["next_due"],
         "failures": row["failures"],
@@ -832,6 +834,8 @@ class SourceCreate(BaseModel):
     interval_sec: int = Field(default=7200, ge=MIN_INTERVAL, le=MAX_INTERVAL)
     allow_extract: bool = False
     allow_ai: bool = True
+    comment_policy: str | None = Field(default=None, max_length=32)
+    comment_policy_note: str | None = Field(default=None, max_length=300)
 
 
 class SourceUpdate(BaseModel):
@@ -841,6 +845,8 @@ class SourceUpdate(BaseModel):
     interval_sec: int | None = Field(default=None, ge=MIN_INTERVAL, le=MAX_INTERVAL)
     allow_extract: bool | None = None
     allow_ai: bool | None = None
+    comment_policy: str | None = Field(default=None, max_length=32)
+    comment_policy_note: str | None = Field(default=None, max_length=300)
     enabled: bool | None = None
 
 
@@ -938,15 +944,25 @@ def register(routes, directory, fetch, now) -> Scheduler:
         topic = payload.topic.strip() or "未分类"
         if not name:
             raise HTTPException(400, "请输入来源名称")
+        from . import ai_comments
+
+        if payload.comment_policy is not None:
+            c_policy = payload.comment_policy.strip()
+            if c_policy not in ai_comments.VALID_COMMENT_POLICIES:
+                raise HTTPException(400, "评论授权策略无效")
+            c_note = (payload.comment_policy_note or "").strip()
+        else:
+            c_policy, auto_note = ai_comments.default_comment_policy_for_url(url)
+            c_note = (payload.comment_policy_note or "").strip() or auto_note
         with database(directory) as db:
             if db.execute(
                 "SELECT 1 FROM sources WHERE canonical_url=? OR url=?", (canonical, url)
             ).fetchone():
                 raise HTTPException(409, "该订阅地址已存在")
             cur = db.execute(
-                """INSERT INTO sources(name, url, canonical_url, topic, interval_sec, allow_extract, allow_ai, enabled, next_due)
-                VALUES(?,?,?,?,?,?,?,1,?)""",
-                (name, url, canonical, topic, payload.interval_sec, int(payload.allow_extract), int(payload.allow_ai), int(now())),
+                """INSERT INTO sources(name, url, canonical_url, topic, interval_sec, allow_extract, allow_ai, comment_policy, comment_policy_note, enabled, next_due)
+                VALUES(?,?,?,?,?,?,?,?,?,1,?)""",
+                (name, url, canonical, topic, payload.interval_sec, int(payload.allow_extract), int(payload.allow_ai), c_policy, c_note, int(now())),
             )
             row = db.execute("SELECT * FROM sources WHERE id=?", (cur.lastrowid,)).fetchone()
         return _source_dict(row)
@@ -980,6 +996,18 @@ def register(routes, directory, fetch, now) -> Scheduler:
             interval_sec = payload.interval_sec if payload.interval_sec is not None else row["interval_sec"]
             allow_extract = int(payload.allow_extract) if payload.allow_extract is not None else row["allow_extract"]
             allow_ai = int(payload.allow_ai) if payload.allow_ai is not None else row["allow_ai"]
+            old_c_policy = str(row["comment_policy"] or "none") if "comment_policy" in row.keys() else "none"
+            c_policy = old_c_policy
+            c_note = str(row["comment_policy_note"] or "") if "comment_policy_note" in row.keys() else ""
+            if payload.comment_policy is not None:
+                from . import ai_comments
+
+                cand_p = payload.comment_policy.strip()
+                if cand_p not in ai_comments.VALID_COMMENT_POLICIES:
+                    raise HTTPException(400, "评论授权策略无效")
+                c_policy = cand_p
+            if payload.comment_policy_note is not None:
+                c_note = payload.comment_policy_note.strip()
             enabled = int(payload.enabled) if payload.enabled is not None else row["enabled"]
             failures = row["failures"]
             next_due = row["next_due"]
@@ -1028,9 +1056,13 @@ def register(routes, directory, fetch, now) -> Scheduler:
                     )
             db.execute(
                 """UPDATE sources SET name=?, url=?, canonical_url=?, topic=?, interval_sec=?,
-                allow_extract=?, allow_ai=?, enabled=?, failures=?, next_due=? WHERE id=?""",
-                (name, url, canonical, topic, interval_sec, allow_extract, allow_ai, enabled, failures, next_due, source_id),
+                allow_extract=?, allow_ai=?, comment_policy=?, comment_policy_note=?, enabled=?, failures=?, next_due=? WHERE id=?""",
+                (name, url, canonical, topic, interval_sec, allow_extract, allow_ai, c_policy, c_note, enabled, failures, next_due, source_id),
             )
+            if c_policy == "none" and old_c_policy != "none":
+                from . import ai_comments
+
+                ai_comments.revoke_source_comments(db, source_id, name, int(now()))
             updated = db.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
         return _source_dict(updated)
 

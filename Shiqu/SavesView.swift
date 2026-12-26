@@ -312,11 +312,12 @@ struct SavesView: View {
         HStack(spacing: 12) {
           PostThumb(reader: reader, post: post)
           VStack(alignment: .leading, spacing: 5) {
-            Text(post.title)
-              .font(.subheadline.bold())
-              .foregroundStyle(.primary)
-              .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 3)
-              .multilineTextAlignment(.leading)
+            let display = store.displayTitle(for: post)
+            TranslatedListTitle(
+              text: display.text,
+              isTranslated: display.isTranslated,
+              lineLimit: dynamicTypeSize.isAccessibilitySize ? nil : 3
+            )
             Text("\(post.source) · \(post.topic)")
               .font(.caption)
               .foregroundStyle(.secondary)

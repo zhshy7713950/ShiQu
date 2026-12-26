@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import platform
+import secrets
 import threading
 from pathlib import Path
 from time import time
@@ -145,22 +146,64 @@ def create_app(
     ):
         if mode not in library.VALID_MODES:
             raise HTTPException(400, "排序模式无效")
-        parsed_snapshot, offset = library.parse_cursor(cursor, mode)
+        parsed_snapshot, offset, snap_token = library.parse_cursor(cursor, mode)
         with database(directory) as db:
             snapshot = (
                 parsed_snapshot
                 if parsed_snapshot is not None
                 else db.execute("SELECT coalesce(max(id), 0) FROM posts").fetchone()[0]
             )
+            if snap_token is not None:
+                snap_data = library.load_feed_snapshot(db, token=snap_token, mode=mode)
+                if snap_data is not None:
+                    snap_id, ordered_ids = snap_data
+                    page_ids = ordered_ids[offset : offset + 10]
+                    if page_ids:
+                        ph = ",".join("?" for _ in page_ids)
+                        found = {
+                            int(r["id"]): r
+                            for r in db.execute(
+                                f"SELECT {library.POST_COLUMNS} FROM posts WHERE id IN ({ph})",
+                                page_ids,
+                            ).fetchall()
+                        }
+                        page_rows = [found[pid] for pid in page_ids if pid in found]
+                    else:
+                        page_rows = []
+                    has_more = len(ordered_ids) > offset + 10
+                    return {
+                        "items": library.hydrate_posts(db, page_rows, include_blocks=False),
+                        "snapshot": snap_id,
+                        "next": f"{mode}.{snap_id}.{offset + 10}.{snap_token}" if has_more else None,
+                        "mode": mode,
+                        "all_hidden": False,
+                    }
+
             ranked, all_hidden = library.load_feed_candidates(
                 db, snapshot=snapshot, mode=mode, topic=topic
             )
             page_rows = ranked[offset : offset + 10]
             has_more = len(ranked) > offset + 10
+            next_cursor = None
+            if has_more:
+                if mode == "recommend":
+                    new_token = secrets.token_hex(6)
+                    library.save_feed_snapshot(
+                        db,
+                        token=new_token,
+                        mode=mode,
+                        topic=topic,
+                        post_snapshot=snapshot,
+                        ordered_ids=[int(r["id"]) for r in ranked],
+                        ts=int(now()),
+                    )
+                    next_cursor = f"{mode}.{snapshot}.{offset + 10}.{new_token}"
+                else:
+                    next_cursor = f"{mode}.{snapshot}.{offset + 10}"
             return {
                 "items": library.hydrate_posts(db, page_rows, include_blocks=False),
                 "snapshot": snapshot,
-                "next": f"{mode}.{snapshot}.{offset + 10}" if has_more else None,
+                "next": next_cursor,
                 "mode": mode,
                 "all_hidden": all_hidden,
             }
@@ -185,6 +228,7 @@ def create_app(
         secret_key=secret_key,
         secret_key_path=secret_key_path,
         on_enqueue=ai_worker.wake,
+        fetch=scheduler.fetch,
     )
     app.state.scheduler = scheduler
     app.state.ai_worker = ai_worker

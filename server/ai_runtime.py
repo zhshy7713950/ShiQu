@@ -20,7 +20,10 @@ TASK_TYPE_TO_FEATURE = {
     "summary": "summary",
     "score": "score",
     "comments": "comments",
+    "comment_translate": "comments",
+    "discussion_overview": "comments",
     "events": "events",
+    "event_judge": "events",
     "edition": "edition",
 }
 DEFAULT_TASK_PRIORITY = {

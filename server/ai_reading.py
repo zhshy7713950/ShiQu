@@ -1401,11 +1401,24 @@ def register_reading(routes, directory, *, now=time, transport, current_master_k
                     "SELECT id, model_id, content_hash, rule_version FROM ai_results WHERE id=? AND post_id=?",
                     (payload.result_id, payload.post_id),
                 ).fetchone()
-            elif target in ("title_translate", "full_translate", "summary"):
+            elif target in ("title_translate", "full_translate", "summary", "score"):
                 rrow = db.execute(
                     """SELECT id, model_id, content_hash, rule_version FROM ai_results
                     WHERE post_id=? AND task_type=? ORDER BY id DESC LIMIT 1""",
                     (payload.post_id, target),
+                ).fetchone()
+            elif target == "comments":
+                rrow = db.execute(
+                    """SELECT id, model_id, content_hash, rule_version FROM ai_results
+                    WHERE post_id=? AND task_type IN ('discussion_overview', 'comment_translate')
+                    ORDER BY CASE WHEN task_type='discussion_overview' THEN 0 ELSE 1 END, id DESC LIMIT 1""",
+                    (payload.post_id,),
+                ).fetchone()
+            elif target == "events":
+                rrow = db.execute(
+                    """SELECT id, model_id, content_hash, rule_version FROM ai_results
+                    WHERE post_id=? AND task_type IN ('event_judge', 'events') ORDER BY id DESC LIMIT 1""",
+                    (payload.post_id,),
                 ).fetchone()
             cur = db.execute(
                 """INSERT INTO ai_feedback(
@@ -1425,7 +1438,10 @@ def register_reading(routes, directory, *, now=time, transport, current_master_k
                 ),
             )
             created = db.execute(
-                """SELECT f.*, coalesce(p.title, '') AS post_title
+                """SELECT f.*, coalesce(
+                    (SELECT r.result_text FROM ai_results r WHERE r.post_id = p.id AND r.task_type = 'title_translate' AND r.status = 'ready' ORDER BY r.id DESC LIMIT 1),
+                    p.title, ''
+                ) AS post_title
                 FROM ai_feedback f LEFT JOIN posts p ON p.id = f.post_id
                 WHERE f.id=?""",
                 (cur.lastrowid,),
@@ -1446,7 +1462,10 @@ def register_reading(routes, directory, *, now=time, transport, current_master_k
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         with database(directory) as db:
             rows = db.execute(
-                f"""SELECT f.*, coalesce(p.title, '') AS post_title
+                f"""SELECT f.*, coalesce(
+                    (SELECT r.result_text FROM ai_results r WHERE r.post_id = p.id AND r.task_type = 'title_translate' AND r.status = 'ready' ORDER BY r.id DESC LIMIT 1),
+                    p.title, ''
+                ) AS post_title
                 FROM ai_feedback f LEFT JOIN posts p ON p.id = f.post_id
                 {where} ORDER BY f.id DESC LIMIT ?""",
                 [*params, lim],
@@ -1473,8 +1492,8 @@ def register_reading(routes, directory, *, now=time, transport, current_master_k
     @routes.post("/v1/posts/{post_id}/ai/regenerate")
     def regenerate_result(post_id: int, payload: RegeneratePayload):
         target = payload.target_type.strip()
-        if target not in ("title_translate", "full_translate", "summary"):
-            raise HTTPException(400, "暂仅支持重新生成标题译文、全文译文或摘要")
+        if target not in ("title_translate", "full_translate", "summary", "score", "comments"):
+            raise HTTPException(400, "暂仅支持重新生成标题译文、全文译文、摘要、评分或讨论速览")
         master_key = current_master_key()
         _preflight_regeneration(directory, post_id, target, master_key, int(now()))
         # Feedback text is NEVER read or included in any outbound AI request.
@@ -1493,6 +1512,28 @@ def register_reading(routes, directory, *, now=time, transport, current_master_k
                 directory,
                 post_id,
                 target_lang=payload.target_lang,
+                force=True,
+                transport=transport,
+                master_key=master_key,
+                now=now,
+            )
+        if target == "score":
+            from . import ai_scoring
+
+            return ai_scoring.run_post_score(
+                directory,
+                post_id,
+                force=True,
+                transport=transport,
+                master_key=master_key,
+                now=now,
+            )
+        if target == "comments":
+            from . import ai_comments
+
+            return ai_comments.run_discussion_overview(
+                directory,
+                post_id,
                 force=True,
                 transport=transport,
                 master_key=master_key,

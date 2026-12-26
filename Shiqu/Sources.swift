@@ -7,6 +7,8 @@ struct SourceItem: Decodable, Identifiable {
   let topic: String
   let interval_sec: Int
   let allow_extract: Bool
+  let comment_policy: String?
+  let comment_policy_note: String?
   let enabled: Bool
   let next_due: Int
   let failures: Int
@@ -243,8 +245,15 @@ struct SourceEditor: View {
   @State private var topic = "技术"
   @State private var intervalSec = 7200
   @State private var allowExtract = false
+  @State private var commentPolicy = "none"
   @State private var errorText = ""
   @State private var saving = false
+
+  private let commentPolicies = [
+    ("none", "不读取（仅原讨论入口）"),
+    ("read_only", "仅阅读（不发给 AI）"),
+    ("read_and_ai", "允许阅读与 AI 翻译总结"),
+  ]
 
   private let intervals = [
     (1800, "30 分钟"),
@@ -260,6 +269,7 @@ struct SourceEditor: View {
     let topic: String
     let interval_sec: Int
     let allow_extract: Bool
+    let comment_policy: String
   }
 
   func save() async {
@@ -271,7 +281,8 @@ struct SourceEditor: View {
       url: url.trimmingCharacters(in: .whitespaces),
       topic: topic.trimmingCharacters(in: .whitespaces).isEmpty ? "未分类" : topic.trimmingCharacters(in: .whitespaces),
       interval_sec: intervalSec,
-      allow_extract: allowExtract
+      allow_extract: allowExtract,
+      comment_policy: commentPolicy
     )
     do {
       let data = try JSONEncoder().encode(payload)
@@ -308,6 +319,14 @@ struct SourceEditor: View {
             }
           }
           Toggle("允许补全原文正文", isOn: $allowExtract)
+          Picker("评论授权", selection: $commentPolicy) {
+            ForEach(commentPolicies, id: \.0) { value, label in
+              Text(label).tag(value)
+            }
+          }
+          if let note = existing?.comment_policy_note, !note.isEmpty {
+            Text(note).font(.caption).foregroundStyle(.secondary)
+          }
         }
         if !errorText.isEmpty {
           Section {
@@ -332,6 +351,7 @@ struct SourceEditor: View {
           topic = existing.topic
           intervalSec = existing.interval_sec
           allowExtract = existing.allow_extract
+          commentPolicy = existing.comment_policy ?? "none"
         }
       }
     }

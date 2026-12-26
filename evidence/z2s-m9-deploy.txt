@@ -1,0 +1,33 @@
+Z2S shiqu · 2026-12-26 17:55–17:58 (UTC+8) · 最新工作树部署记录（M9 本地改动）
+
+本地工作树打包（含未提交的 M9 本地改动）
+  包路径: .build/m9/shiqu-src.tar.gz
+  包大小: 173047 bytes
+  SHA-256: 4629409de6ce074879b00607de42e6898f1cd1d18c76c501fad5a556602ba732
+  内容: server/*.py（含 ai_comments.py、ai_events.py、ai_scoring.py、test_m9.py）、requirements.txt、m5-catalog.json、checks/*.py
+  本地校验: 62 项服务端单测全部通过
+  覆盖前远程包备份: .build/backup/shiqu-src-before-m9.tar.gz
+  备份 SHA-256: 308f3ff44bce7a6e844a466f809fd813556ccdbcd2c8f3da63e59721917321e9
+
+上传与重启
+  远程目标: /sata1/my/data/shiqu/shiqu-src.tar.gz
+  上传响应: HTTP 200，远程 size=173047，change_time=1798278825
+  极空间 Docker → shiqu → 重启；容器运行中（重启后约 29 秒）
+  data/m5.jsonl 新启动记录: boot=1798278895, release=04d8ce0773c2（旧 fb2dd431357f）
+  新生成标记: data/m5-start-04d8ce0773c2、data/m5-restore-ok-04d8ce0773c2
+
+健康检查
+  GET http://127.0.0.1:10002/healthz -> {"ok":true,"version":"1.0.1","arch":"aarch64"}
+  GET http://127.0.0.1:10002/v1/posts -> HTTP 401（未登录拒绝正常）
+  GET http://127.0.0.1:10002/v1/events -> HTTP 401（M9 新路由已加载，非 404）
+  GET http://127.0.0.1:10002/v1/posts/1/comments -> HTTP 401（M9 新路由已加载，非 404）
+
+说明
+  部署仅覆盖源码归档并重启容器，/shiqu/data 数据卷保持原样。
+
+iPhone 真机原位升级
+  构建: DEVELOPMENT_TEAM=XK9466FZ8C bash checks/package_ipa.sh 19 1.0.1
+  包路径: .build/ipa/Shiqu-1.0.1-b19-signed.ipa
+  安装: xcrun devicectl device install app --device 00008150-00024CE13608401C .build/device-derived/Build/Products/Release-iphoneos/Shiqu.app
+  设备: ZhaSy（iPhone 17 Pro，iOS 27.2.1）
+  安装后核验: bundle local.shiyue.Shiqu，version 1.0.1，bundleVersion 19（覆盖升级，无需卸载）

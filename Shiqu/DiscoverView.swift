@@ -185,11 +185,12 @@ struct DiscoverView: View {
                       .foregroundStyle(.orange)
                       .frame(width: 26, alignment: .leading)
                     VStack(alignment: .leading, spacing: 5) {
-                      Text(post.title)
-                        .font(.subheadline.bold())
-                        .foregroundStyle(.primary)
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 3)
-                        .multilineTextAlignment(.leading)
+                      let display = store.displayTitle(for: post)
+                      TranslatedListTitle(
+                        text: display.text,
+                        isTranslated: display.isTranslated,
+                        lineLimit: dynamicTypeSize.isAccessibilitySize ? nil : 3
+                      )
                       HStack(spacing: 4) {
                         Text(post.source)
                         if let count = post.reply_count {
@@ -441,11 +442,12 @@ struct PostCollectionView: View {
               HStack(spacing: 12) {
                 PostThumb(reader: reader, post: post)
                 VStack(alignment: .leading, spacing: 5) {
-                  Text(post.title)
-                    .font(.subheadline.bold())
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
+                  let display = store.displayTitle(for: post)
+                  TranslatedListTitle(
+                    text: display.text,
+                    isTranslated: display.isTranslated,
+                    lineLimit: 2
+                  )
                   Text("\(post.source) · #\(post.topic)")
                     .font(.caption)
                     .foregroundStyle(.secondary)

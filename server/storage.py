@@ -27,7 +27,7 @@ def _ensure_column(db, table, column, definition):
         db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
 
-def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_step=None):
+def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_step=None, _on_m9_step=None):
     with database(directory) as db:
         db.execute(
             "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
@@ -131,6 +131,7 @@ def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_s
     _migrate_m6(directory, now=now, _on_m6_step=_on_m6_step)
     _migrate_m7(directory, now=now, _on_m7_step=_on_m7_step)
     _migrate_m8(directory, now=now, _on_m8_step=_on_m8_step)
+    _migrate_m9(directory, now=now, _on_m9_step=_on_m9_step)
 
 
 def _migrate_m6(directory, *, now=time, _on_m6_step=None):
@@ -520,6 +521,186 @@ def _migrate_m8(directory, *, now=time, _on_m8_step=None):
                 _on_m8_step(conn)
             conn.execute(
                 "INSERT INTO schema_migrations(version, applied_at) VALUES('m8_v1', ?)",
+                (ts,),
+            )
+            conn.execute("COMMIT")
+        except BaseException:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
+    finally:
+        conn.close()
+
+
+def _migrate_m9(directory, *, now=time, _on_m9_step=None):
+    db_path = Path(directory) / "reader.sqlite"
+    conn = sqlite3.connect(db_path, timeout=10.0, isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA busy_timeout=5000")
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at INTEGER NOT NULL)"
+        )
+        if conn.execute(
+            "SELECT 1 FROM schema_migrations WHERE version='m9_v1'"
+        ).fetchone():
+            return
+
+        ts = int(now())
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            source_cols = {
+                row["name"] for row in conn.execute("PRAGMA table_info(sources)")
+            }
+            if "comment_policy" not in source_cols:
+                conn.execute(
+                    "ALTER TABLE sources ADD COLUMN comment_policy TEXT NOT NULL DEFAULT 'none'"
+                )
+            if "comment_policy_note" not in source_cols:
+                conn.execute(
+                    "ALTER TABLE sources ADD COLUMN comment_policy_note TEXT NOT NULL DEFAULT ''"
+                )
+
+            conn.execute(
+                """UPDATE sources
+                SET comment_policy='read_and_ai',
+                    comment_policy_note='HN 官方公开 Algolia API（无需密钥），保留作者与原讨论链接，允许个人阅读与按需翻译总结'
+                WHERE (lower(url) LIKE '%hn.algolia.com%' OR lower(url) LIKE '%news.ycombinator.com%')
+                    AND comment_policy='none' AND comment_policy_note=''"""
+            )
+            conn.execute(
+                """UPDATE sources
+                SET comment_policy='read_only',
+                    comment_policy_note='Lobsters 官方公开 JSON 接口（无需密钥），允许展示带出处原评论并回链原帖，默认不发送至第三方 AI'
+                WHERE lower(url) LIKE '%lobste.rs%'
+                    AND comment_policy='none' AND comment_policy_note=''"""
+            )
+            conn.execute(
+                """UPDATE sources
+                SET comment_policy='none',
+                    comment_policy_note='V2EX 回复接口需个人令牌且受站方条款限制，未获免密评论授权，仅保留原讨论入口'
+                WHERE lower(url) LIKE '%v2ex.com%'
+                    AND comment_policy_note=''"""
+            )
+
+            conn.execute(
+                """UPDATE ai_models
+                SET capabilities = '["comments","events","full_translate","score","summary","title_translate","translate"]'
+                WHERE capabilities IN (
+                    '["title_translate"]',
+                    '["full_translate","summary","title_translate","translate"]'
+                )"""
+            )
+
+            conn.execute("""CREATE TABLE IF NOT EXISTS post_scores (
+                post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
+                content_hash TEXT NOT NULL,
+                rule_version TEXT NOT NULL DEFAULT 'score_v1',
+                screen_status TEXT NOT NULL DEFAULT 'candidate',
+                screen_reason TEXT NOT NULL DEFAULT '',
+                is_candidate INTEGER NOT NULL DEFAULT 1,
+                source_kind TEXT NOT NULL DEFAULT 'local',
+                total_score INTEGER,
+                tier TEXT NOT NULL DEFAULT 'normal',
+                dim_info_value INTEGER,
+                dim_depth INTEGER,
+                dim_credibility INTEGER,
+                dim_novelty INTEGER,
+                dim_utility INTEGER,
+                dim_expression INTEGER,
+                tags_json TEXT NOT NULL DEFAULT '[]',
+                reason TEXT NOT NULL DEFAULT '',
+                evidence_note TEXT NOT NULL DEFAULT '',
+                provider_name TEXT NOT NULL DEFAULT '',
+                model_id TEXT NOT NULL DEFAULT '',
+                result_id INTEGER REFERENCES ai_results(id) ON DELETE SET NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )""")
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_post_scores_tier ON post_scores(tier, total_score DESC, post_id DESC)"
+            )
+
+            conn.execute("""CREATE TABLE IF NOT EXISTS feed_snapshots (
+                token TEXT PRIMARY KEY,
+                mode TEXT NOT NULL,
+                topic TEXT NOT NULL DEFAULT '',
+                post_snapshot INTEGER NOT NULL,
+                ordered_ids_json TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            )""")
+
+            conn.execute("""CREATE TABLE IF NOT EXISTS post_comments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+                source_platform TEXT NOT NULL,
+                source_name TEXT NOT NULL,
+                external_id TEXT NOT NULL,
+                author TEXT NOT NULL,
+                body TEXT NOT NULL,
+                url TEXT NOT NULL,
+                published INTEGER,
+                likes INTEGER,
+                signal_kind TEXT NOT NULL DEFAULT 'local_selected',
+                selection_reason TEXT NOT NULL DEFAULT '',
+                fetched_at INTEGER NOT NULL,
+                UNIQUE(post_id, source_platform, external_id)
+            )""")
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_post_comments_post ON post_comments(post_id, id ASC)"
+            )
+
+            conn.execute("""CREATE TABLE IF NOT EXISTS post_comment_sync (
+                post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
+                status TEXT NOT NULL DEFAULT 'empty',
+                policy TEXT NOT NULL DEFAULT 'none',
+                policy_note TEXT NOT NULL DEFAULT '',
+                source_platform TEXT NOT NULL DEFAULT '',
+                discussion_url TEXT NOT NULL DEFAULT '',
+                total_sampled INTEGER NOT NULL DEFAULT 0,
+                displayed_count INTEGER NOT NULL DEFAULT 0,
+                signal_mode TEXT NOT NULL DEFAULT 'local_selected',
+                error_message TEXT NOT NULL DEFAULT '',
+                fetched_at INTEGER NOT NULL
+            )""")
+
+            conn.execute("""CREATE TABLE IF NOT EXISTS event_clusters (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                summary TEXT NOT NULL DEFAULT '',
+                lead_post_id INTEGER REFERENCES posts(id) ON DELETE SET NULL,
+                method TEXT NOT NULL DEFAULT 'local',
+                window_hours INTEGER NOT NULL DEFAULT 72,
+                rule_version TEXT NOT NULL DEFAULT 'event_v1',
+                content_hash TEXT NOT NULL DEFAULT '',
+                provider_name TEXT NOT NULL DEFAULT '',
+                model_id TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )""")
+
+            conn.execute("""CREATE TABLE IF NOT EXISTS event_cluster_members (
+                cluster_id INTEGER NOT NULL REFERENCES event_clusters(id) ON DELETE CASCADE,
+                post_id INTEGER NOT NULL UNIQUE REFERENCES posts(id) ON DELETE CASCADE,
+                angle TEXT NOT NULL DEFAULT '报道',
+                position INTEGER NOT NULL DEFAULT 0,
+                added_at INTEGER NOT NULL,
+                PRIMARY KEY(cluster_id, post_id)
+            )""")
+
+            conn.execute("""CREATE TABLE IF NOT EXISTS event_split_overrides (
+                post_a INTEGER NOT NULL,
+                post_b INTEGER NOT NULL,
+                reason TEXT NOT NULL DEFAULT 'user_split',
+                created_at INTEGER NOT NULL,
+                PRIMARY KEY(post_a, post_b)
+            )""")
+
+            if _on_m9_step is not None:
+                _on_m9_step(conn)
+            conn.execute(
+                "INSERT INTO schema_migrations(version, applied_at) VALUES('m9_v1', ?)",
                 (ts,),
             )
             conn.execute("COMMIT")

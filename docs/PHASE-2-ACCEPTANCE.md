@@ -84,17 +84,17 @@
 
 | 验收项 | 集中查看的结果 | 证据位置与环境 | 结论 |
 | --- | --- | --- | --- |
-| <a id="v39"></a>V39 · [39 筛选候选并校准评分](../.scratch/phase-2/issues/39-quality.md) | 本地去重初筛，候选再生成摘要和分项评分。验证权重总和 100、分档边界和证据不足状态。关闭 AI 仍能按本地规则筛选。短帖不因篇幅自动判低分，保留规则版本，记录与人工分歧。 | 待填 | 待实测 |
-| <a id="v40"></a>V40 · [40 解释推荐并稳定翻页](../.scratch/phase-2/issues/40-ranking.md) | 推荐解释具体依据，卡片最多两个标签，详情可查评分并纠错。低分仍可从最新或搜索进入。翻页中新增评分不重不漏，刷新才切换新顺序，屏蔽偏好有效，最新时间和热议信号不变。 | 待填 | 待实测 |
-| <a id="v41"></a>V41 · [41 获准展示有出处的评论](../.scratch/phase-2/issues/41-comments.md) | 在真实获准讨论展示 3～5 条代表性评论，数量少时按实展示，保留作者、来源和链接，无可靠赞数则隐藏。无权限、撤回或失败时回到原讨论，受限内容不外发。区分真实热门信号和本地选取。 | 待填 | 待实测 |
-| <a id="v42"></a>V42 · [42 翻译评论并呈现不同意见](../.scratch/phase-2/issues/42-discussion.md) | 按需显示评论译文与原文，速览写明采样数并保留分歧，可反馈偏差。仅允许读取的来源不发 AI，关闭时显示可读原评论，样本不足不推断全站多数意见。 | 待填 | 待实测 |
-| <a id="v43"></a>V43 · [43 比较同事件报道并手动拆分](../.scratch/phase-2/issues/43-events.md) | 先按链接去重，再用 72 小时候选和必要的 AI 判断。推荐折叠并可查看观点、原文和讨论，最新逐篇展示。收藏具体报道后拆分并重跑，纠正保持有效，原 ID、已读和收藏不变。关闭 AI 只保留已有聚合与确定性去重。 | 待填 | 待实测 |
+| <a id="v39"></a>V39 · [39 筛选候选并校准评分](../.scratch/phase-2/issues/39-quality.md) | 本地去重初筛，候选再生成摘要和分项评分。验证权重总和 100、分档边界和证据不足状态。关闭 AI 仍能按本地规则筛选。短帖不因篇幅自动判低分，保留规则版本，记录与人工分歧。 | [evidence/m9-http.txt](../evidence/m9-http.txt) · [evidence/m9-demo.txt](../evidence/m9-demo.txt) · [evidence/m9-ui-recheck.txt](../evidence/m9-ui-recheck.txt)（Mac + iPhone 17 模拟器；真实模型评分与一期真实样本人工校准待实测） | 待实测 |
+| <a id="v40"></a>V40 · [40 解释推荐并稳定翻页](../.scratch/phase-2/issues/40-ranking.md) | 推荐解释具体依据，卡片最多两个标签，详情可查评分并纠错。低分仍可从最新或搜索进入。翻页中新增评分不重不漏，刷新才切换新顺序，屏蔽偏好有效，最新时间和热议信号不变。 | [evidence/m9-http.txt](../evidence/m9-http.txt) · [evidence/m9-demo.txt](../evidence/m9-demo.txt) · [evidence/m9-ui-recheck.txt](../evidence/m9-ui-recheck.txt)（Mac + iPhone 17 模拟器，含 `M9-Recommend-Card` / `M9-Detail-Score`；物理真机与 Z2S NAS 待实测） | 待实测 |
+| <a id="v41"></a>V41 · [41 获准展示有出处的评论](../.scratch/phase-2/issues/41-comments.md) | 在真实获准讨论展示 3～5 条代表性评论，数量少时按实展示，保留作者、来源和链接，无可靠赞数则隐藏。无权限、撤回或失败时回到原讨论，受限内容不外发。区分真实热门信号和本地选取。 | [evidence/m9-http.txt](../evidence/m9-http.txt) · [evidence/m9-demo.txt](../evidence/m9-demo.txt) · [evidence/m9-live-comments.txt](../evidence/m9-live-comments.txt) · [evidence/m9-ui-recheck.txt](../evidence/m9-ui-recheck.txt)（Mac 自动化 + HN/Lobsters 只读公开接口实测 + iPhone 17 模拟器；Z2S 容器内访问与物理真机待实测） | 待实测 |
+| <a id="v42"></a>V42 · [42 翻译评论并呈现不同意见](../.scratch/phase-2/issues/42-discussion.md) | 按需显示评论译文与原文，速览写明采样数并保留分歧，可反馈偏差。仅允许读取的来源不发 AI，关闭时显示可读原评论，样本不足不推断全站多数意见。 | [evidence/m9-http.txt](../evidence/m9-http.txt) · [evidence/m9-demo.txt](../evidence/m9-demo.txt) · [evidence/m9-ui-recheck.txt](../evidence/m9-ui-recheck.txt)（Mac + iPhone 17 模拟器，含 `M9-Detail-Discussion`；真实 AI 模型译文/分歧总结抽查与物理真机待实测） | 待实测 |
+| <a id="v43"></a>V43 · [43 比较同事件报道并手动拆分](../.scratch/phase-2/issues/43-events.md) | 先按链接去重，再用 72 小时候选和必要的 AI 判断。推荐折叠并可查看观点、原文和讨论，最新逐篇展示。收藏具体报道后拆分并重跑，纠正保持有效，原 ID、已读和收藏不变。关闭 AI 只保留已有聚合与确定性去重。 | [evidence/m9-http.txt](../evidence/m9-http.txt) · [evidence/m9-demo.txt](../evidence/m9-demo.txt) · [evidence/m9-ui-recheck.txt](../evidence/m9-ui-recheck.txt)（Mac + iPhone 17 模拟器，含 `M9-Event-Cluster` / `M9-After-Split`；真实 AI 聚合误差统计与物理真机录屏待实测） | 待实测 |
 
 **通过条件**　分档可解释、翻页稳定、评论有依据。拆分后不错误重组，收藏和讨论链接仍可用。
 
 | 候选版本、日期 | 自动化报告与未测项 | 返工卡与复验 | 用户结论 |
 | --- | --- | --- | --- |
-| 待填 | 待填 | 待填 | 待验收 |
+| `v1.0.1`（Build `17`），2026-12-26 | HTTP/单测 `63/63 OK`（[evidence/m9-http.txt](../evidence/m9-http.txt)，含全列表译文标题与搜索断言）；M6/M7/M8/M9 隔离演练全部通过，`V39_PASS`～`V43_PASS` / `M9_DRILL_OK`（[evidence/m9-demo.txt](../evidence/m9-demo.txt)）；真实只读公开评论接口探测通过：`HN_LIVE_OK`（64 选 5 隐藏赞数）、`LOBSTERS_LIVE_OK`（14 选 5 含真实赞数）、`V2EX_POLICY: none`（[evidence/m9-live-comments.txt](../evidence/m9-live-comments.txt)）；模拟器全量 UI 19/21 通过（[evidence/m9-ui.txt](../evidence/m9-ui.txt)），修复详情容器可访问性标识及 `testSource` 滚动定位后 `testM9RecommendDiscussionAndEvents` 与 `testSource` 复验 2/2 通过（[evidence/m9-ui-recheck.txt](../evidence/m9-ui-recheck.txt)，合计 21/21 通过）；追加全列表译文标题与详情页三模式（中文/原文/双语对照）标题联动复验 4/4 通过（[evidence/m9-ui-titles.txt](../evidence/m9-ui-titles.txt)）。未测项：真实 AI 模型平台调用与评分/翻译/分歧/聚合质量抽查、Z2S NAS 实机部署与公网评论访问、物理 iPhone 真机操作与录屏、一期真实样本人工校准表。 | 待填 | 待验收 |
 
 <a id="m10"></a>
 

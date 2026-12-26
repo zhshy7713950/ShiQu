@@ -105,6 +105,33 @@ def fixture(directory):
             return FetchResponse(429, url, {"content-type": "application/json"}, err_body)
         if msg == "Reply with OK.":
             reply = "OK"
+        elif "translations" in sys_msg and "comment" in sys_msg.lower():
+            parsed = json.loads(msg)
+            tr = {c["id"]: f"中译评论：{c['text'][:40]}" for c in parsed.get("comments", [])}
+            reply = json.dumps({"translations": tr}, ensure_ascii=False)
+        elif "has_dissent" in sys_msg:
+            parsed = json.loads(msg)
+            cnt = parsed.get("sample_count", 0)
+            reply = json.dumps(
+                {
+                    "summary": f"基于 {cnt} 条采样评论，读者既肯定了轻量化体验，也提出了内存和锁竞争的质疑。",
+                    "has_dissent": True,
+                    "viewpoints": [
+                        {"stance": "support", "point": "轻量化自托管部署体验友好"},
+                        {"stance": "dissent", "point": "担忧小内存 ARM 上的并发锁竞争"},
+                    ],
+                },
+                ensure_ascii=False,
+            )
+        elif "dimensions" in sys_msg:
+            reply = json.dumps(
+                {
+                    "dimensions": {"info_value": 23, "depth": 18, "credibility": 18, "novelty": 13, "utility": 9, "expression": 8},
+                    "tags": ["深度解读", "实用工具"],
+                    "reason": "提供可复现测试数据与明确取舍",
+                },
+                ensure_ascii=False,
+            )
         elif "short_summary" in sys_msg:
             reply = json.dumps(
                 {
@@ -268,6 +295,159 @@ def fixture(directory):
     def m8_reset_health():
         with database(directory) as db:
             db.execute("DELETE FROM ai_health_state")
+
+    @app.post("/fixture/m9-seed")
+    def seed_m9():
+        ts = 1798252000
+        with database(directory) as db:
+            db.execute("DELETE FROM event_cluster_members")
+            db.execute("DELETE FROM event_clusters")
+            db.execute("DELETE FROM event_split_overrides")
+            db.execute("DELETE FROM post_comments")
+            db.execute("DELETE FROM post_comment_sync")
+            db.execute("DELETE FROM post_scores")
+            db.execute("DELETE FROM feed_snapshots")
+            db.execute(
+                "UPDATE ai_settings SET enabled=1, paid_enabled=0, background_paused=0, updated_at=? WHERE id=1",
+                (ts,),
+            )
+            # Ensure a mock AI model is ready if m8-seed was not called first
+            from server.ai import _encrypt_secret, _ensure_master_key
+
+            mk = _ensure_master_key(directory)
+            if not db.execute("SELECT 1 FROM ai_providers WHERE id=910").fetchone():
+                db.execute(
+                    "INSERT INTO ai_providers(id, name, kind, base_url, enabled, priority, created_at, updated_at) VALUES(910, '火山模拟M9', 'volcengine', 'https://ark.example/api/v3', 1, 10, ?, ?)",
+                    (ts, ts),
+                )
+                ct, nonce, tag, mk_id, fp = _encrypt_secret(mk, "SYNTH-M9-UI-KEY", 910, 910, 1)
+                db.execute(
+                    """INSERT INTO ai_keys(
+                        id, provider_id, name, secret_ciphertext, secret_nonce, secret_tag,
+                        secret_key_id, secret_fingerprint, key_version, quota_group, enabled, priority, created_at, updated_at
+                    ) VALUES(910, 910, 'Key1', ?, ?, ?, ?, ?, 1, '', 1, 10, ?, ?)""",
+                    (ct, nonce, tag, mk_id, fp, ts, ts),
+                )
+                db.execute(
+                    """INSERT INTO ai_models(
+                        id, provider_id, model_id, display_name, is_endpoint, capabilities,
+                        pricing_tier, enabled, priority, created_at, updated_at
+                    ) VALUES(910, 910, 'doubao-m9-free', '豆包M9免费', 0, '["comments","events","full_translate","score","summary","title_translate","translate"]', 'free_verified', 1, 10, ?, ?)""",
+                    (ts, ts),
+                )
+                db.execute(
+                    "INSERT INTO ai_key_models(id, key_id, model_id, enabled, priority, created_at, updated_at) VALUES(910, 910, 910, 1, 10, ?, ?)",
+                    (ts, ts),
+                )
+            # Sources for HN (read_and_ai), Lobsters (read_only), V2EX (none)
+            db.execute(
+                """INSERT OR REPLACE INTO sources(id, name, url, canonical_url, topic, interval_sec, allow_extract, allow_ai, comment_policy, comment_policy_note, enabled, next_due)
+                VALUES(91, 'Hacker News', 'https://hn.algolia.com/api/v1/search?tags=front_page', 'https://hn.algolia.com/api/v1/search?tags=front_page', '社区', 1800, 0, 1, 'read_and_ai', 'HN 官方公开接口，允许阅读与按需翻译总结', 1, 4102444800)"""
+            )
+            db.execute(
+                """INSERT OR REPLACE INTO sources(id, name, url, canonical_url, topic, interval_sec, allow_extract, allow_ai, comment_policy, comment_policy_note, enabled, next_due)
+                VALUES(92, 'Lobsters', 'https://lobste.rs/hottest.json', 'https://lobste.rs/hottest.json', '社区', 1800, 0, 1, 'read_only', 'Lobsters 仅允许展示原评论，不发 AI', 1, 4102444800)"""
+            )
+            # Posts 61 & 62: Event cluster pair (lead 61 + secondary 62)
+            db.execute(
+                """INSERT OR REPLACE INTO posts(id, title, body, author, source, topic, published, collected, link, canonical_url, discussion_url, post_kind, content_kind, reply_count)
+                VALUES(61, 'Radio Globe adds city search update', 'Radio Globe launched instant city search across thousands of live local stations.', 'Alice', 'Hacker News', '工具', ?, ?, 'https://www.nasa.gov/', 'https://example.org/rg-61', 'https://news.ycombinator.com/item?id=61001', 'article', 'full', 42)""",
+                (ts, ts),
+            )
+            db.execute(
+                """INSERT OR REPLACE INTO posts(id, title, body, author, source, topic, published, collected, link, canonical_url, discussion_url, post_kind, content_kind, reply_count)
+                VALUES(62, 'Hands-on review: Radio Globe city search', 'Testing small-town radio discovery after the new city search release.', 'Bob', 'CityWeekly', '见闻', ?, ?, 'https://www.nasa.gov/', 'https://example.org/rg-62', NULL, 'article', 'full', NULL)""",
+                (ts - 600, ts - 600),
+            )
+            db.execute(
+                """INSERT OR REPLACE INTO posts(id, title, body, author, source, topic, published, collected, link, canonical_url, discussion_url, post_kind, content_kind, reply_count)
+                VALUES(63, '限时优惠码 PROMO99 推广广告', '领券立即下单购买云主机活动。', 'AdBot', 'AdFeed', '见闻', ?, ?, 'https://www.nasa.gov/', 'https://example.org/ad-63', NULL, 'article', 'summary', NULL)""",
+                (ts - 300, ts - 300),
+            )
+            db.execute(
+                "INSERT OR REPLACE INTO entries(source, guid, post, source_id, source_name, discussion_url, reply_count) VALUES('Hacker News', '61001', 61, 91, 'Hacker News', 'https://news.ycombinator.com/item?id=61001', 42)"
+            )
+            # Pre-seed score for 61 (top_candidate, 89, 2 tags) and 63 (low promo, 20)
+            from server import ai_reading
+            from server.ai_scoring import _compute_score_hash
+
+            p61 = db.execute("SELECT * FROM posts WHERE id=61").fetchone()
+            t61_hash = ai_reading.compute_content_hash(p61, "title_translate")
+            db.execute(
+                """INSERT OR REPLACE INTO ai_results(
+                    id, post_id, task_type, target_lang, content_hash, rule_version,
+                    source_text, result_text, result_json, status, total_segments, completed_segments,
+                    input_basis, provider_name, model_id, ledger_id, created_at, updated_at
+                ) VALUES(961, 61, 'title_translate', 'zh-Hans', ?, 'title_v1',
+                    'Radio Globe adds city search update', 'Radio Globe 新增城市搜索功能', ?, 'ready', 1, 1,
+                    'title', '火山模拟M9', 'doubao-m9-free', NULL, ?, ?)""",
+                (
+                    t61_hash,
+                    json.dumps(
+                        {
+                            "original_title": "Radio Globe adds city search update",
+                            "translated_title": "Radio Globe 新增城市搜索功能",
+                        },
+                        ensure_ascii=False,
+                    ),
+                    ts,
+                    ts,
+                ),
+            )
+            db.execute(
+                """INSERT OR REPLACE INTO post_scores(
+                    post_id, content_hash, rule_version, screen_status, screen_reason,
+                    is_candidate, source_kind, total_score, tier,
+                    dim_info_value, dim_depth, dim_credibility, dim_novelty, dim_utility, dim_expression,
+                    tags_json, reason, evidence_note, provider_name, model_id, created_at, updated_at
+                ) VALUES(61, ?, 'score_v1', 'candidate', '通过本地初筛', 1, 'ai', 89, 'top_candidate',
+                    23, 18, 18, 13, 9, 8, '["实用工具","深度解读"]', '功能明确且具备实测细节', '基于全文评估', '火山模拟M9', 'doubao-m9-free', ?, ?)""",
+                (_compute_score_hash(p61), ts, ts),
+            )
+            db.execute(
+                """INSERT OR REPLACE INTO post_scores(
+                    post_id, content_hash, rule_version, screen_status, screen_reason,
+                    is_candidate, source_kind, total_score, tier,
+                    tags_json, reason, evidence_note, provider_name, model_id, created_at, updated_at
+                ) VALUES(63, 'ad63', 'score_v1', 'filtered_promo', '命中推广关键词', 0, 'local', 20, 'low',
+                    '["推广"]', '命中推广关键词，仅在最新与搜索可见', '本地初筛', 'local', 'local-rule', ?, ?)""",
+                (ts, ts),
+            )
+            # Event cluster linking 61 and 62
+            db.execute(
+                """INSERT INTO event_clusters(id, title, summary, lead_post_id, method, window_hours, rule_version, created_at, updated_at)
+                VALUES(501, 'Radio Globe 新增城市搜索', '同一更新的发布与实测报道', 61, 'ai', 72, 'event_v1', ?, ?)""",
+                (ts, ts),
+            )
+            db.execute(
+                "INSERT INTO event_cluster_members(cluster_id, post_id, angle, position, added_at) VALUES(501, 61, '公告', 0, ?)",
+                (ts,),
+            )
+            db.execute(
+                "INSERT INTO event_cluster_members(cluster_id, post_id, angle, position, added_at) VALUES(501, 62, '评测', 1, ?)",
+                (ts,),
+            )
+            # Pre-seed authorized HN comments for post 61 (likes=NULL -> hidden in UI)
+            db.execute(
+                """INSERT INTO post_comments(post_id, source_platform, source_name, external_id, author, body, url, likes, signal_kind, selection_reason, fetched_at)
+                VALUES(61, 'hacker_news', 'Hacker News', 'c6101', 'alice', 'Instant city search works surprisingly smoothly on mobile browsers.', 'https://news.ycombinator.com/item?id=6101', NULL, 'local_selected', '本地选取（信息密度较高）', ?)""",
+                (ts,),
+            )
+            db.execute(
+                """INSERT INTO post_comments(post_id, source_platform, source_name, external_id, author, body, url, likes, signal_kind, selection_reason, fetched_at)
+                VALUES(61, 'hacker_news', 'Hacker News', 'c6102', 'bob', 'However, duplicate city names still need region filtering to avoid confusion.', 'https://news.ycombinator.com/item?id=6102', NULL, 'local_selected', '本地选取（呈现不同意见）', ?)""",
+                (ts,),
+            )
+            db.execute(
+                """INSERT INTO post_comments(post_id, source_platform, source_name, external_id, author, body, url, likes, signal_kind, selection_reason, fetched_at)
+                VALUES(61, 'hacker_news', 'Hacker News', 'c6103', 'carol', 'Nice lightweight alternative to heavy streaming apps.', 'https://news.ycombinator.com/item?id=6103', NULL, 'local_selected', '本地选取（信息密度较高）', ?)""",
+                (ts,),
+            )
+            db.execute(
+                """INSERT INTO post_comment_sync(post_id, status, policy, policy_note, source_platform, discussion_url, total_sampled, displayed_count, signal_mode, error_message, fetched_at)
+                VALUES(61, 'ready', 'read_and_ai', 'HN 官方公开接口', 'hacker_news', 'https://news.ycombinator.com/item?id=61001', 3, 3, 'local_selected', '', ?)""",
+                (ts,),
+            )
 
     @app.post("/fixture/m8-seed")
     def seed_m8():

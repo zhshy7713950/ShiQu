@@ -82,10 +82,10 @@ def _validate_base_url(raw_url: str) -> str:
 
 def _normalize_capabilities(raw: list[str] | None) -> list[str]:
     if raw is None:
-        return ["full_translate", "summary", "title_translate", "translate"]
+        return ["comments", "events", "full_translate", "score", "summary", "title_translate", "translate"]
     items = [str(x).strip() for x in raw if str(x).strip()]
     if not items:
-        return ["full_translate", "summary", "title_translate", "translate"]
+        return ["comments", "events", "full_translate", "score", "summary", "title_translate", "translate"]
     return sorted(set(items))
 
 
@@ -1043,6 +1043,7 @@ def register(
     secret_key=None,
     secret_key_path=None,
     on_enqueue=None,
+    fetch=None,
 ):
     transport = ai_transport or _default_transport
 
@@ -1298,7 +1299,10 @@ def register(
                 params.append(status)
             where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
             rows = db.execute(
-                f"""SELECT j.*, coalesce(p.title, '') AS post_title
+                f"""SELECT j.*, coalesce(
+                    (SELECT r.result_text FROM ai_results r WHERE r.post_id = p.id AND r.task_type = 'title_translate' AND r.status = 'ready' ORDER BY r.id DESC LIMIT 1),
+                    p.title, ''
+                ) AS post_title
                 FROM ai_jobs j LEFT JOIN posts p ON p.id = j.post_id
                 {where}
                 ORDER BY CASE j.status
@@ -1325,7 +1329,10 @@ def register(
     def get_job(job_id: int):
         with database(directory) as db:
             row = db.execute(
-                "SELECT j.*, coalesce(p.title, '') AS post_title FROM ai_jobs j LEFT JOIN posts p ON p.id = j.post_id WHERE j.id=?",
+                """SELECT j.*, coalesce(
+                    (SELECT r.result_text FROM ai_results r WHERE r.post_id = p.id AND r.task_type = 'title_translate' AND r.status = 'ready' ORDER BY r.id DESC LIMIT 1),
+                    p.title, ''
+                ) AS post_title FROM ai_jobs j LEFT JOIN posts p ON p.id = j.post_id WHERE j.id=?""",
                 (job_id,),
             ).fetchone()
             if not row:
@@ -1347,7 +1354,10 @@ def register(
                 (ts, ts, job_id),
             )
             updated = db.execute(
-                "SELECT j.*, coalesce(p.title, '') AS post_title FROM ai_jobs j LEFT JOIN posts p ON p.id = j.post_id WHERE j.id=?",
+                """SELECT j.*, coalesce(
+                    (SELECT r.result_text FROM ai_results r WHERE r.post_id = p.id AND r.task_type = 'title_translate' AND r.status = 'ready' ORDER BY r.id DESC LIMIT 1),
+                    p.title, ''
+                ) AS post_title FROM ai_jobs j LEFT JOIN posts p ON p.id = j.post_id WHERE j.id=?""",
                 (job_id,),
             ).fetchone()
         return ai_runtime._job_dict(updated)
@@ -1412,7 +1422,10 @@ def register(
                 (ts, job_id),
             )
             updated = db.execute(
-                "SELECT j.*, coalesce(p.title, '') AS post_title FROM ai_jobs j LEFT JOIN posts p ON p.id = j.post_id WHERE j.id=?",
+                """SELECT j.*, coalesce(
+                    (SELECT r.result_text FROM ai_results r WHERE r.post_id = p.id AND r.task_type = 'title_translate' AND r.status = 'ready' ORDER BY r.id DESC LIMIT 1),
+                    p.title, ''
+                ) AS post_title FROM ai_jobs j LEFT JOIN posts p ON p.id = j.post_id WHERE j.id=?""",
                 (job_id,),
             ).fetchone()
         return ai_runtime._job_dict(updated)
@@ -1918,4 +1931,28 @@ def register(
         transport=transport,
         current_master_key=_current_master_key,
         on_enqueue=on_enqueue,
+    )
+    from . import ai_comments, ai_events, ai_scoring
+
+    ai_scoring.register_scoring(
+        routes,
+        directory,
+        now=now,
+        transport=transport,
+        current_master_key=_current_master_key,
+    )
+    ai_comments.register_comments(
+        routes,
+        directory,
+        now=now,
+        fetch=fetch,
+        transport=transport,
+        current_master_key=_current_master_key,
+    )
+    ai_events.register_events(
+        routes,
+        directory,
+        now=now,
+        transport=transport,
+        current_master_key=_current_master_key,
     )

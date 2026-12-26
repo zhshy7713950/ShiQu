@@ -117,6 +117,8 @@ final class LibraryStore: ObservableObject {
   @Published var saveVersion = 0
   @Published var saveRollbackVersion = 0
   @Published var preferencesSyncedVersion = 0
+  @Published var eventsVersion = 0
+  @Published var knownAITitles: [Int: AITitleResult] = [:]
   private var retryAction: (() async -> Void)?
 
   private var confirmedLiked: [Int: Bool] = [:]
@@ -199,12 +201,36 @@ final class LibraryStore: ObservableObject {
         folderOverrides[p.id] = p.folder_id
       }
       if p.read_at != nil { readIDs.insert(p.id) }
+      if let ai = p.ai_title, !ai.translated_title.isEmpty {
+        knownAITitles[p.id] = ai
+      }
     }
+  }
+
+  func recordAITitle(_ postID: Int, _ result: AITitleResult) {
+    if !result.translated_title.isEmpty {
+      knownAITitles[postID] = result
+    }
+  }
+
+  func resolvedAITitle(for post: Post) -> AITitleResult? {
+    post.ai_title ?? knownAITitles[post.id]
+  }
+
+  func displayTitle(for post: Post) -> (text: String, isTranslated: Bool) {
+    if let ai = resolvedAITitle(for: post), !ai.translated_title.isEmpty {
+      return (ai.translated_title, true)
+    }
+    return (post.title, false)
   }
 
   func clearError() {
     errorMessage = nil
     retryAction = nil
+  }
+
+  func notifyEventsChanged() {
+    eventsVersion += 1
   }
 
   func retryLast() async {
@@ -602,6 +628,30 @@ final class LibraryStore: ObservableObject {
         }
         return
       }
+    }
+  }
+}
+
+struct TranslatedListTitle: View {
+  let text: String
+  let isTranslated: Bool
+  var lineLimit: Int? = 3
+
+  var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 5) {
+      if isTranslated {
+        Text("译")
+          .font(.caption2.bold())
+          .padding(.horizontal, 4)
+          .padding(.vertical, 1)
+          .background(Theme.brandYellow, in: RoundedRectangle(cornerRadius: 4))
+          .foregroundStyle(.black)
+      }
+      Text(text)
+        .font(.subheadline.bold())
+        .foregroundStyle(.primary)
+        .lineLimit(lineLimit)
+        .multilineTextAlignment(.leading)
     }
   }
 }

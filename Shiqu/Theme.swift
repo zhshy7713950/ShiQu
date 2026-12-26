@@ -117,6 +117,18 @@ enum Theme {
       ? Color.yellow.opacity(0.16)
       : Color.yellow.opacity(0.30)
   }
+
+  static func eventBackground(_ scheme: ColorScheme) -> Color {
+    scheme == .dark
+      ? Color(red: 0.12, green: 0.21, blue: 0.28)
+      : Color(red: 0.914, green: 0.957, blue: 0.980) // #e9f4fa
+  }
+
+  static func eventForeground(_ scheme: ColorScheme) -> Color {
+    scheme == .dark
+      ? Color(red: 0.72, green: 0.87, blue: 0.96)
+      : Color(red: 0.141, green: 0.314, blue: 0.416) // #24506a
+  }
 }
 
 struct ShiquCard<Content: View>: View {

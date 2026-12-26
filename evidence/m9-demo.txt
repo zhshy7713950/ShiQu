@@ -1,0 +1,9 @@
+V39_CAL: #1:exp=high|local=77/priority|ai=88/top_candidate ; #2:exp=keep_short|local=79/priority|ai=88/top_candidate ; #3:exp=high|local=77/priority|ai=88/top_candidate ; #4:exp=demoted|local=40/demoted|ai=40/demoted ; #5:exp=low|local=21/low|ai=21/low ; #6:exp=insufficient|local=None/insufficient_evidence|ai=None/insufficient_evidence ; #8:exp=dup|local=23/low|ai=23/low
+V39_PASS: saved_summary_calls=4 ai_scored=3 disagreements=0 rule=score_v1
+V40_COMPARE: p1_unscored_rec=[1, 8, 2, 3, 7] p2_scored_rec=[1, 2, 3, 7, 6] latest=[1, 8, 2, 3, 7] hot=[10, 2, 9, 1, 3]
+V40_PASS: page1=[1, 2, 3, 7, 6, 9, 10, 11, 12, 13] page2=[14, 15, 16, 4] overlap=0 promo_in_search=ok
+V41_PASS: hn_local_null_likes=ok lob_hot_likes=ok v2ex_unauthorized=ok
+V42_PASS: translate=ok dissent_overview=ok readonly_403=ok
+V43_CLUSTERS: before=[(2, 'ai', [3, 7]), (1, 'deterministic', [1, 8])] after_split_and_aicoff=[(1, 'deterministic', [1, 8])]
+V43_PASS: url_dedup=ok ai_cluster=ok split_persisted=ok ai_off_preserved=ok bookmark_kept=ok
+M9_DRILL_OK

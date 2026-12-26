@@ -143,7 +143,7 @@ final class ReadingTests: XCTestCase {
     first.tap()
     let openBtn = app.buttons["open-original"]
     XCTAssertTrue(openBtn.waitForExistence(timeout: 6))
-    if !openBtn.isHittable { app.swipeUp() }
+    scrollTo(openBtn)
     openBtn.tap()
     // Verify in-app SFSafariViewController stays inside Shiqu and can return cleanly
     let closeSafari = app.buttons.matching(NSPredicate(format: "label IN {'Done','完成','Close','关闭'}")).firstMatch
@@ -1288,5 +1288,120 @@ final class ReadingTests: XCTestCase {
     XCTAssertTrue(app.descendants(matching: .any)["detail-offline-banner"].waitForExistence(timeout: 12))
     capture("M8-Offline-Detail")
     fixture("online")
+  }
+
+  func testM9RecommendDiscussionAndEvents() {
+    fixture("m9-seed")
+    openReader()
+
+    // 1. Recommend tab shows rationale, max 2 tags, low-score promo excluded, event cluster folded
+    let recTab = app.buttons["tab-recommend"]
+    XCTAssertTrue(recTab.waitForExistence(timeout: 6))
+    recTab.tap()
+
+    let reason = app.staticTexts["card-recommend-reason-61"]
+    XCTAssertTrue(reason.waitForExistence(timeout: 8))
+    XCTAssertTrue(app.staticTexts["card-tag-61-0"].exists)
+    XCTAssertTrue(app.staticTexts["card-tag-61-1"].exists)
+    XCTAssertFalse(app.staticTexts["card-tag-61-2"].exists)
+    // Folded post 62 and low-score promo post 63 must not appear as top-level recommend cards
+    XCTAssertFalse(app.buttons["post-62"].exists)
+    XCTAssertFalse(app.buttons["post-63"].exists)
+    let eventBtn = app.buttons["card-event-61"]
+    XCTAssertTrue(eventBtn.waitForExistence(timeout: 6))
+    capture("M9-Recommend-Card")
+
+    // 2. Latest tab still displays low-score promo post 63 & unclustered post 62
+    app.buttons["tab-latest"].tap()
+    XCTAssertTrue(app.buttons["post-63"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.buttons["post-62"].waitForExistence(timeout: 6))
+
+    // 3. Open post 61 detail: verify 3-mode title control, score card, authorized comments (no likes shown), translate & dissent overview
+    app.buttons["tab-recommend"].tap()
+    XCTAssertTrue(app.buttons["post-61"].waitForExistence(timeout: 6))
+    app.buttons["post-61"].tap()
+    // Default Chinese mode: translated title shown, original title hidden
+    XCTAssertTrue(app.staticTexts["ai-translated-title"].waitForExistence(timeout: 6))
+    XCTAssertEqual(app.staticTexts["ai-translated-title"].label, "Radio Globe 新增城市搜索功能")
+    XCTAssertFalse(app.staticTexts["ai-original-title"].exists)
+    // Switch to Original mode: original title shown, translated title hidden
+    app.buttons["reading-mode-original"].tap()
+    XCTAssertTrue(app.staticTexts["detail-original-title"].waitForExistence(timeout: 4))
+    XCTAssertFalse(app.staticTexts["ai-translated-title"].exists)
+    // Switch to Bilingual mode: BOTH original and translated titles shown
+    app.buttons["reading-mode-bilingual"].tap()
+    XCTAssertTrue(app.staticTexts["ai-original-title"].waitForExistence(timeout: 4))
+    XCTAssertTrue(app.staticTexts["ai-translated-title"].waitForExistence(timeout: 4))
+    // Switch back to Chinese mode for clean state
+    app.buttons["reading-mode-chinese"].tap()
+    XCTAssertFalse(app.staticTexts["ai-original-title"].exists)
+    // Like and Save post 61 so we can verify translated title in Likes and Saves lists
+    app.buttons["detail-like"].tap()
+    app.buttons["detail-save"].tap()
+
+    let scoreToggle = app.buttons["detail-score-toggle"]
+    scrollTo(scoreToggle)
+    XCTAssertTrue(scoreToggle.waitForExistence(timeout: 6))
+    scoreToggle.tap()
+    XCTAssertTrue(app.buttons["detail-score-feedback"].waitForExistence(timeout: 4))
+    capture("M9-Detail-Score")
+
+    let commentsSection = app.descendants(matching: .any)["detail-comments-section"]
+    scrollTo(commentsSection)
+    XCTAssertTrue(commentsSection.waitForExistence(timeout: 6))
+    XCTAssertTrue(app.staticTexts["comments-signal-badge"].exists)
+    XCTAssertFalse(app.staticTexts["comment-likes-c6101"].exists)
+
+    let trCommentsBtn = app.buttons["comments-translate-button"]
+    scrollTo(trCommentsBtn)
+    trCommentsBtn.tap()
+    let trResult = app.staticTexts.matching(
+      NSPredicate(format: "label CONTAINS %@", "中译评论：")
+    ).firstMatch
+    XCTAssertTrue(trResult.waitForExistence(timeout: 8))
+
+    let ovBtn = app.buttons["comments-overview-button"]
+    scrollTo(ovBtn)
+    ovBtn.tap()
+    XCTAssertTrue(app.descendants(matching: .any)["comments-overview-card"].waitForExistence(timeout: 8))
+    capture("M9-Detail-Discussion")
+    app.buttons["返回"].tap()
+
+    // 3b. Verify translated title appears in Saves and Likes lists, and entering Detail keeps translated title
+    app.buttons["收藏"].tap()
+    let saved61 = app.buttons["saved-post-61"]
+    XCTAssertTrue(saved61.waitForExistence(timeout: 6))
+    XCTAssertTrue(saved61.label.contains("Radio Globe 新增城市搜索功能"))
+    saved61.tap()
+    XCTAssertTrue(app.staticTexts["ai-translated-title"].waitForExistence(timeout: 6))
+    app.buttons["返回"].tap()
+
+    app.buttons["我的"].tap()
+    let likesMenu = app.buttons["menu-likes"]
+    scrollTo(likesMenu)
+    likesMenu.tap()
+    let liked61 = app.buttons["collection-post-61"]
+    XCTAssertTrue(liked61.waitForExistence(timeout: 6))
+    XCTAssertTrue(liked61.label.contains("Radio Globe 新增城市搜索功能"))
+    app.navigationBars.buttons.element(boundBy: 0).tap()
+    app.buttons["首页"].tap()
+
+    // 4. Open EventClusterView, verify translated member title, bookmark member 62, split cluster
+    let eventLink = app.buttons["card-event-61"]
+    XCTAssertTrue(eventLink.waitForExistence(timeout: 6))
+    eventLink.tap()
+    XCTAssertTrue(app.navigationBars["事件聚合"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.staticTexts["Radio Globe 新增城市搜索功能"].waitForExistence(timeout: 5))
+    let save62 = app.buttons["event-member-save-62"]
+    XCTAssertTrue(save62.waitForExistence(timeout: 5))
+    save62.tap()
+    capture("M9-Event-Cluster")
+    let splitBtn = app.buttons["event-split-button"]
+    scrollTo(splitBtn)
+    splitBtn.tap()
+    XCTAssertTrue(app.buttons["tab-recommend"].waitForExistence(timeout: 8))
+    XCTAssertTrue(app.buttons["post-62"].waitForExistence(timeout: 8))
+    XCTAssertFalse(app.buttons["card-event-61"].exists)
+    capture("M9-After-Split")
   }
 }
