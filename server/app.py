@@ -9,7 +9,7 @@ from time import perf_counter, time
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 
-from . import ai, ai_edition, ai_runtime, library, maintenance, source
+from . import ai, ai_edition, ai_runtime, interests, library, maintenance, source
 from .auth import protected_routes
 from .net import FetchError
 from .storage import database, migrate
@@ -252,6 +252,7 @@ def create_app(
             observer.record_read(enabled, (perf_counter() - started) * 1000)
         return item
 
+    interests.register(routes, directory, now)
     library.register(routes, directory, now)
     scheduler = source.register(routes, directory, fetch, now)
     ai.register(

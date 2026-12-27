@@ -1118,6 +1118,43 @@ final class ReadingTests: XCTestCase {
     capture("M6-Title-Translated")
   }
 
+  func testM12Fresh() {
+    fixture("save-many")
+    openReader()
+    app.buttons["我的"].tap()
+    app.buttons["interest-profile"].tap()
+    let fresh = app.buttons["learn-fresh"]
+    XCTAssertTrue(fresh.waitForExistence(timeout: 5))
+    fresh.tap()
+    app.buttons["confirm-learning"].tap()
+    XCTAssertTrue(app.staticTexts["已从零开始，未导入旧记录"].waitForExistence(timeout: 5))
+    capture("M12-Fresh")
+  }
+
+  func testM12Import() {
+    fixture("save-many")
+    openReader()
+    app.buttons["我的"].tap()
+    let entry = app.buttons["interest-profile"]
+    XCTAssertTrue(entry.waitForExistence(timeout: 5))
+    entry.tap()
+    let confirm = app.buttons["confirm-learning"]
+    XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+    XCTAssertFalse(confirm.isEnabled)
+    capture("M12-Choice")
+    app.buttons["learn-import"].tap()
+    confirm.tap()
+    let result = app.staticTexts["已导入收藏 24 篇"]
+    XCTAssertTrue(result.waitForExistence(timeout: 5))
+    capture("M12-Imported")
+    app.terminate()
+    openReader()
+    app.buttons["我的"].tap()
+    entry.tap()
+    XCTAssertTrue(result.waitForExistence(timeout: 5))
+    XCTAssertFalse(confirm.exists)
+  }
+
   func testM11Storage() {
     fixture("m7-seed")
     openReader()

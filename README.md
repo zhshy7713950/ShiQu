@@ -1,7 +1,9 @@
 # 拾趣 · 原生 iPhone 阅读器与 Z2S 服务
 
-**当前状态**　M1（01～04）、M2（05～09）、M3（10～16）已通过集中验收，M4 尚未启动。双击 [M3.command](M3.command) 启动模拟器，见 [M3 复验指南](docs/M3.md)、[Z2S 部署指南](docs/DEPLOY-Z2S.md) 与 [验收单](docs/ACCEPTANCE.md)。
+**当前状态**　二期 [M11 已部署至 Z2S 与 iPhone](evidence/z2s-m11-deploy.txt)，[二期集中验收](docs/PHASE-2-ACCEPTANCE.md)尚有待核项。三期 M12 已启动，[54 升级与首次选择](evidence/m12/54/README.md)本地自测通过。
 
+- [三期设计规格](docs/PHASE-3.md) · [第五版交互原型](prototype/Shiqu-v5.html) · [视觉定稿](prototype/tour-v5.png)
+- [三期开发看板](docs/PHASE-3-TASKS.md) · [集中验收单](docs/PHASE-3-ACCEPTANCE.md) · [第 54 张卡](.scratch/phase-3/issues/54-upgrade.md)
 - [三阶段长期计划书](docs/ROADMAP.md)
 - [一期规格与验收口径](docs/PHASE-1.md)
 - [开发任务看板](docs/TASKS.md) · [从第 01 张卡开始](.scratch/phase-1/issues/01-first-read.md)

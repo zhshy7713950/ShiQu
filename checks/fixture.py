@@ -258,6 +258,8 @@ def fixture(directory):
             db.execute("DELETE FROM post_comments")
             db.execute("DELETE FROM post_comment_sync")
             db.execute("DELETE FROM post_scores")
+            db.execute("DELETE FROM imported_signals")
+            db.execute("DELETE FROM learning_choice")
             db.execute("DELETE FROM read_history")
             db.execute("DELETE FROM likes")
             db.execute("DELETE FROM saves")

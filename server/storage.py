@@ -142,6 +142,7 @@ def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_s
     _migrate_m9(directory, now=now, _on_m9_step=_on_m9_step)
     _migrate_m10(directory, now=now, _on_m10_step=_on_m10_step)
     _migrate_m11(directory, now)
+    _migrate_m12(directory, now)
 
 
 def _migrate_m6(directory, *, now=time, _on_m6_step=None):
@@ -839,3 +840,22 @@ def _migrate_m11(directory, now):
         db.execute("DROP TABLE old_feedback")
         db.execute("CREATE INDEX idx_ai_feedback_post ON ai_feedback(post_id, created_at DESC)")
         db.execute("INSERT INTO schema_migrations VALUES('m11_v1', ?)", (int(now()),))
+
+
+def _migrate_m12(directory, now):
+    with database(directory) as db:
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT 1 FROM schema_migrations WHERE version='m12_v1'").fetchone():
+            return
+        db.execute("""CREATE TABLE learning_choice (
+            id INTEGER PRIMARY KEY CHECK(id=1),
+            choice TEXT NOT NULL,
+            confirmed_at INTEGER NOT NULL
+        )""")
+        db.execute("""CREATE TABLE imported_signals (
+            post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+            kind TEXT NOT NULL,
+            occurred_at INTEGER NOT NULL,
+            PRIMARY KEY(post_id, kind)
+        )""")
+        db.execute("INSERT INTO schema_migrations VALUES('m12_v1', ?)", (int(now()),))

@@ -134,6 +134,12 @@ struct Account: View {
         .listRowBackground(Theme.accountCardBackground(scheme))
       }
       Section("阅读与偏好") {
+        NavigationLink {
+          InterestSetup(reader: reader)
+        } label: {
+          Label("兴趣画像", systemImage: "chart.bar.xaxis")
+        }
+        .accessibilityIdentifier("interest-profile")
         AppIconMenu()
         NavigationLink {
           PostCollectionView(
@@ -400,6 +406,102 @@ private struct AppIconMenu: View {
       }
       icon.refresh()
       changing = false
+    }
+  }
+}
+
+private struct InterestSetup: View {
+  enum Choice: String, Codable { case fresh, `import` }
+
+  struct Profile: Decodable {
+    struct Counts: Decodable { let read, liked, saved: Int }
+    let choice: Choice?
+    let imported: Counts
+  }
+
+  let reader: Reader
+  @State private var profile: Profile?
+  @State private var selection: Choice?
+  @State private var busy = false
+  @State private var failure: String?
+
+  var body: some View {
+    List {
+      if let failure {
+        Section {
+          Text(failure)
+          Button("重新查看") { Task { await request() } }
+        }
+      } else if let profile {
+        if let choice = profile.choice {
+          Section("学习范围") {
+            if choice == .import {
+              Text("已导入收藏 \(profile.imported.saved) 篇")
+              Text("已导入喜欢 \(profile.imported.liked) 篇")
+              Text("已导入近 30 天阅读 \(profile.imported.read) 篇")
+            } else {
+              Text("已从零开始，未导入旧记录")
+            }
+          }
+        } else {
+          Section {
+            option(.import, "导入已有记录（推荐）", "使用已有喜欢、收藏和近 30 天的阅读记录。")
+            option(.fresh, "从零开始", "保留历史、喜欢和收藏，不用旧记录学习。")
+          } header: {
+            Text("选择学习范围").font(.headline).foregroundStyle(.primary)
+          } footer: {
+            Text("兴趣学习只在你的 NAS 上进行。确认前不会导入，稍后也可以回来选择。")
+          }
+          Button {
+            if let selection { Task { await request(selection) } }
+          } label: {
+            Text(busy ? "正在确认…" : "确认选择").bold().foregroundStyle(.black)
+              .frame(maxWidth: .infinity).padding(.vertical, 14)
+              .background(Theme.brandYellow, in: Capsule())
+              .opacity(selection == nil || busy ? 0.45 : 1)
+          }
+          .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+          .disabled(selection == nil || busy)
+          .accessibilityIdentifier("confirm-learning")
+        }
+      } else {
+        ProgressView("正在读取学习范围…")
+      }
+    }
+    .disabled(busy)
+    .navigationTitle("兴趣画像").navigationBarTitleDisplayMode(.inline)
+    .task { await request() }
+  }
+
+  private func option(_ choice: Choice, _ title: String, _ detail: String) -> some View {
+    Button {
+      selection = choice
+    } label: {
+      HStack(spacing: 12) {
+        Image(systemName: selection == choice ? "checkmark.circle.fill" : "circle")
+          .foregroundStyle(selection == choice ? Theme.brandYellow : Color.secondary)
+          .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 5) {
+          Text(title).font(.headline)
+          Text(detail).font(.subheadline).foregroundStyle(.secondary)
+        }
+      }.padding(.vertical, 6)
+    }
+    .foregroundStyle(.primary)
+    .accessibilityAddTraits(selection == choice ? .isSelected : [])
+    .accessibilityIdentifier("learn-\(choice.rawValue)")
+  }
+
+  private func request(_ choice: Choice? = nil) async {
+    guard !busy else { return }
+    busy = true
+    defer { busy = false }
+    do {
+      let body = try choice.map { try JSONEncoder().encode(["choice": $0]) }
+      profile = try await reader.load("/v1/interests", method: choice == nil ? "GET" : "PUT", body: body)
+      failure = nil
+    } catch {
+      failure = (error as? ServiceFailure)?.detail ?? "暂时无法确认学习范围，请检查 NAS 连接后重新查看。"
     }
   }
 }

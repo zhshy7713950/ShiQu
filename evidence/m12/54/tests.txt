@@ -1,0 +1,12 @@
+test_import_once_includes_old_likes_and_saves_but_only_recent_reads (server.test_m12.UpgradeTests.test_import_once_includes_old_likes_and_saves_but_only_recent_reads) ... ok
+test_no_learning_before_choice_across_two_starts (server.test_m12.UpgradeTests.test_no_learning_before_choice_across_two_starts) ... ok
+test_revoked_session_cannot_read_or_confirm (server.test_m12.UpgradeTests.test_revoked_session_cannot_read_or_confirm) ... ok
+test_start_fresh_preserves_library_and_rejects_later_import (server.test_m12.UpgradeTests.test_start_fresh_preserves_library_and_rejects_later_import) ... ok
+Ran 93 tests in 31.313s
+OK
+Test Case '-[ShiquUITests.ReadingTests testM12Fresh]' passed (16.721 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM12Import]' passed (28.907 seconds).
+** TEST SUCCEEDED **
+Test Case '-[ShiquUITests.ReadingTests testAccount]' passed (43.494 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM11Storage]' passed (20.146 seconds).
+** TEST SUCCEEDED **
