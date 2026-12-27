@@ -366,7 +366,7 @@ final class LibraryStore: ObservableObject {
       guard !Task.isCancelled else { return false }
       let epoch = statsEpoch
       do {
-        let body = try JSONSerialization.data(withJSONObject: ["read": true])
+        let body = try JSONSerialization.data(withJSONObject: ["read": true, "preview": true])
         let res: StateUpdateResult = try await reader.load(
           "/v1/posts/\(postID)/state", method: "PUT", body: body)
         if res.read_at != nil { readIDs.insert(postID) }

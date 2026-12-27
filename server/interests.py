@@ -44,6 +44,6 @@ def register(routes, directory, now):
                 db.execute("""INSERT INTO imported_signals(post_id, kind, occurred_at)
                     SELECT post_id, 'saved', saved_at FROM saves
                     UNION ALL SELECT post_id, 'liked', liked_at FROM likes
-                    UNION ALL SELECT post_id, 'read', read_at FROM read_history
-                        WHERE read_at BETWEEN ? AND ?""", (ts - 30 * 86400, ts))
+                    UNION ALL SELECT post_id, 'read', coalesce(qualified_at, read_at) FROM read_history
+                        WHERE coalesce(qualified_at, read_at) BETWEEN ? AND ?""", (ts - 30 * 86400, ts))
             return profile(db)

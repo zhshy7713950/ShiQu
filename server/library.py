@@ -50,7 +50,12 @@ def recommendation_context(db, now_ts):
     interests = defaultdict(int)
     for row in db.execute("""
         SELECT p.topic, p.source, sum(actions.weight) AS weight FROM (
-            SELECT post_id, 1 AS weight FROM read_history WHERE read_at >= :cutoff
+            SELECT post_id, 1 AS weight FROM (
+                SELECT post_id FROM read_history WHERE coalesce(qualified_at, read_at) >= :cutoff
+                    AND NOT EXISTS (SELECT 1 FROM learning_choice)
+                UNION SELECT post_id FROM imported_signals WHERE kind='read' AND occurred_at >= :cutoff
+                UNION SELECT post_id FROM reading_sessions WHERE active_ms>0 AND created_at >= :cutoff
+            )
             UNION ALL SELECT post_id, 3 FROM likes WHERE liked_at >= :cutoff
             UNION ALL SELECT post_id, 4 FROM saves WHERE saved_at >= :cutoff
         ) actions JOIN posts p ON p.id = actions.post_id
@@ -382,6 +387,7 @@ def load_feed_snapshot(db, *, token: str, mode: str) -> tuple[int, list[int]] | 
 
 
 class StateUpdate(BaseModel):
+    preview: bool = False
     read: bool | None = None
     liked: bool | None = None
     saved: bool | None = None
@@ -433,9 +439,12 @@ def register(routes, directory, now=time):
                     raise HTTPException(404, "找不到文件夹")
             if payload.read is True:
                 db.execute(
-                    """INSERT INTO read_history(post_id, read_at) VALUES(?, ?)
-                    ON CONFLICT(post_id) DO UPDATE SET read_at=excluded.read_at""",
-                    (post_id, ts),
+                    """INSERT INTO read_history(post_id, read_at, qualified_at) VALUES(?, ?, ?)
+                    ON CONFLICT(post_id) DO UPDATE SET read_at=excluded.read_at,
+                        qualified_at=CASE WHEN excluded.qualified_at=0
+                            THEN coalesce(read_history.qualified_at, read_history.read_at)
+                            ELSE excluded.qualified_at END""",
+                    (post_id, ts, 0 if payload.preview else ts),
                 )
             if payload.liked is True:
                 db.execute(

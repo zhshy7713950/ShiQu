@@ -16,7 +16,7 @@ PROFILE = "/v1/interests"
 def make_sample(root):
     _create_phase1_db(root, NOW - 40 * DAY)
     with database(root) as db:
-        db.executemany("INSERT INTO read_history VALUES (?, ?)", [
+        db.executemany("INSERT INTO read_history(post_id,read_at) VALUES (?, ?)", [
             (1, NOW - 30 * DAY), (2, NOW - 30 * DAY - 1), (3, NOW - DAY)
         ])
 

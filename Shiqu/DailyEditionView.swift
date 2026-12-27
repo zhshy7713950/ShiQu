@@ -563,7 +563,7 @@ struct DailyEditionView: View {
       ZStack(alignment: .topLeading) {
         if let postID = item.post_id {
           NavigationLink {
-            Detail(reader: reader, store: store, id: postID)
+            Detail(reader: reader, store: store, id: postID, scene: "edition")
           } label: {
             heroCoverBody(item: item, imagePath: imagePath, meta: meta, titleText: titleText)
           }
@@ -665,7 +665,7 @@ struct DailyEditionView: View {
           }
           if item.article_available, let postID = item.post_id {
             NavigationLink {
-              Detail(reader: reader, store: store, id: postID)
+              Detail(reader: reader, store: store, id: postID, scene: "edition")
             } label: {
               Text(titleText)
                 .font(.system(.title3, design: .serif, weight: .bold))
@@ -769,7 +769,7 @@ struct DailyEditionView: View {
       VStack(alignment: .leading, spacing: 6) {
         if item.article_available, let postID = item.post_id {
           NavigationLink {
-            Detail(reader: reader, store: store, id: postID)
+            Detail(reader: reader, store: store, id: postID, scene: "edition")
           } label: {
             VStack(alignment: .leading, spacing: 5) {
               TranslatedListTitle(text: titleText, isTranslated: translated, lineLimit: 3)

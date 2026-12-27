@@ -1,6 +1,6 @@
 # 拾趣 · 原生 iPhone 阅读器与 Z2S 服务
 
-**当前状态**　二期 [M11 已部署至 Z2S 与 iPhone](evidence/z2s-m11-deploy.txt)，[二期集中验收](docs/PHASE-2-ACCEPTANCE.md)尚有待核项。三期 M12 已启动，[54 升级与首次选择](evidence/m12/54/README.md)本地自测通过。
+**当前状态**　二期 [M11 已部署至 Z2S 与 iPhone](evidence/z2s-m11-deploy.txt)，[二期集中验收](docs/PHASE-2-ACCEPTANCE.md)尚有待核项。三期 M12 已启动，[54 升级与首次选择](evidence/m12/54/README.md)和 [55 有效阅读](evidence/m12/55/README.md)本地自测通过。
 
 - [三期设计规格](docs/PHASE-3.md) · [第五版交互原型](prototype/Shiqu-v5.html) · [视觉定稿](prototype/tour-v5.png)
 - [三期开发看板](docs/PHASE-3-TASKS.md) · [集中验收单](docs/PHASE-3-ACCEPTANCE.md) · [第 54 张卡](.scratch/phase-3/issues/54-upgrade.md)

@@ -177,7 +177,7 @@ struct DiscoverView: View {
               ForEach(Array(hotItems.enumerated()), id: \.element.id) { idx, post in
                 if idx > 0 { Divider() }
                 NavigationLink {
-                  Detail(reader: reader, store: store, id: post.id)
+                  Detail(reader: reader, store: store, id: post.id, scene: "discover")
                 } label: {
                   HStack(alignment: .top, spacing: 12) {
                     Text(String(format: "%02d", hotOffset + idx + 1))
@@ -329,7 +329,7 @@ struct ChannelFeedView: View {
       LazyVStack(spacing: 10) {
         StateErrorBar(store: store)
         ForEach(posts) { post in
-          Card(reader: reader, store: store, post: post)
+          Card(reader: reader, store: store, post: post, feedMode: "channel")
         }
         if failed {
           Button("加载失败，重试") { Task { await load(reset: posts.isEmpty) } }.padding()
@@ -438,7 +438,7 @@ struct PostCollectionView: View {
         } else {
           ForEach(items) { post in
             NavigationLink {
-              Detail(reader: reader, store: store, id: post.id)
+              Detail(reader: reader, store: store, id: post.id, scene: path == "/v1/history" ? "history" : "likes")
             } label: {
               HStack(spacing: 12) {
                 PostThumb(reader: reader, post: post)

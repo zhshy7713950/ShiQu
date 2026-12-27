@@ -237,6 +237,7 @@ struct Card: View {
   @ObservedObject var store: LibraryStore
   let post: Post
   var feedMode: String = "latest"
+  @State private var shareURL: PresentedURL?
   @State private var showOriginalText = false
   @Environment(\.colorScheme) private var scheme
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -278,7 +279,7 @@ struct Card: View {
     }()
     VStack(alignment: .leading, spacing: 10) {
       NavigationLink {
-        Detail(reader: reader, store: store, id: post.id)
+        Detail(reader: reader, store: store, id: post.id, scene: feedMode)
       } label: {
         VStack(alignment: .leading, spacing: 12) {
           if dynamicTypeSize.isAccessibilitySize {
@@ -438,8 +439,18 @@ struct Card: View {
       Button("复制标题", systemImage: "doc.on.doc") { UIPasteboard.general.string = post.title }
       if let raw = post.link ?? post.discussion_url, let url = URL(string: raw),
          ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
-        ShareLink(item: url) { Label("分享原文", systemImage: "square.and.arrow.up") }
+        Button("分享原文", systemImage: "square.and.arrow.up") {
+          shareURL = PresentedURL(url: url)
+        }
       }
+    }
+    .sheet(item: $shareURL) { item in
+      ArticleShareSheet(url: item.url) {
+        ReadingReport(post_id: post.id, scene: feedMode, active_ms: 0, progress: 0, shared: true)
+          .submit(item.id, reader: reader)
+      }
+      .presentationDetents([.medium, .large])
+      .presentationDragIndicator(.visible)
     }
     .background(
       Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
@@ -461,12 +472,15 @@ struct Detail: View {
   let reader: Reader
   @ObservedObject var store: LibraryStore
   let id: Int
+  let scene: String
   @AppStorage("shiqu.reading_mode") private var readingMode = "chinese"
   @State private var story: Post?
   @State private var failed = false
   @State private var failureReason = ""
   @State private var offlineCached = false
   @State private var markedRead = false
+  @Environment(\.scenePhase) private var scenePhase
+  @State private var visit = ReadingVisit()
   @State private var openedURL: PresentedURL?
   @State private var coverFailed = false
   @State private var aiTitle: AITitleResult?
@@ -498,6 +512,10 @@ struct Detail: View {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openExternalURL
+
+  private var readingActive: Bool {
+    story != nil && !offlineCached && scenePhase == .active && openedURL == nil && !showingFeedback
+  }
 
   private var swipeBackGesture: some Gesture {
     DragGesture(minimumDistance: 20, coordinateSpace: .global)
@@ -1092,6 +1110,15 @@ struct Detail: View {
                     }
                 }
               }
+              .onGeometryChange(for: Int.self) { proxy in
+                let frame = proxy.frame(in: .named("articleViewport"))
+                guard frame.height > 0 else { return 0 }
+                return Int(100 * min(1, max(0, (geo.size.height - frame.minY) / frame.height)))
+              } action: { percent in
+                if readingActive {
+                  visit.reached(percent)
+                }
+              }
               .accessibilityIdentifier("body")
 
               // Score & recommendation rationale collapsible card (aligned with prototype/Shiqu-v4.html: below body, above comments)
@@ -1187,6 +1214,7 @@ struct Detail: View {
             .padding(.vertical, 80)
         }
           }
+          .coordinateSpace(name: "articleViewport")
           .frame(width: geo.size.width, height: geo.size.height)
         }
       }
@@ -1288,7 +1316,11 @@ struct Detail: View {
       )
     }
     .task { await fetch() }
+    .onChange(of: readingActive, initial: true) { _, active in
+      visit.update(active: active, reader: reader, postID: id, scene: scene)
+    }
     .onDisappear {
+      visit.update(active: false, reader: reader, postID: id, scene: scene)
       fullTranslateTask?.cancel()
       fullTranslateTask = nil
     }

@@ -307,7 +307,7 @@ struct SavesView: View {
   private func savedRow(_ post: Post) -> some View {
     HStack(spacing: 12) {
       NavigationLink {
-        Detail(reader: reader, store: store, id: post.id)
+        Detail(reader: reader, store: store, id: post.id, scene: "saves")
       } label: {
         HStack(spacing: 12) {
           PostThumb(reader: reader, post: post)

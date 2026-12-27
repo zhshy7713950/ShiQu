@@ -1,0 +1,40 @@
+2026-12-27 · iPhone 17 simulator · initial run
+Test Case '-[ShiquUITests.ReadingTests testM12Import]' passed (33.085 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM13LocalScore]' passed (13.472 seconds).
+    t =    10.73s         Activate local.shiyue.Shiqu
+Test Case '-[ShiquUITests.ReadingTests testM5ReadingShortcuts]' failed (19.489 seconds).
+Test Case '-[ShiquUITests.ReadingTests testRead]' passed (26.762 seconds).
+V55 foreground 20s
+    t =    29.15s Pressing Home button
+V55 background 60s
+V55 background checkpoint ["count": 1, "latest": {
+    "active_ms" = 20112;
+    progress = 0;
+    scene = latest;
+}, "active_ms": 20112, "rereads": 0, "shares": 0]
+    t =    90.19s     Activate local.shiyue.Shiqu
+V55 foreground 11s
+V55 readback ["rereads": 0, "count": 1, "latest": {
+    "active_ms" = 31463;
+    progress = 0;
+    scene = latest;
+}, "shares": 0, "active_ms": 31463]
+Test Case '-[ShiquUITests.ReadingTests testV55Foreground]' passed (103.238 seconds).
+V55 progress ["latest": {
+    "active_ms" = 6265;
+    progress = 100;
+    scene = latest;
+}, "shares": 0, "count": 1, "rereads": 0, "active_ms": 6265]
+Test Case '-[ShiquUITests.ReadingTests testV55Progress]' passed (16.879 seconds).
+V55 quick exit and offline ["shares": 0, "rereads": 0, "latest": <null>, "active_ms": 0, "count": 0]
+Test Case '-[ShiquUITests.ReadingTests testV55QuickExitAndOfflineOriginal]' passed (28.517 seconds).
+V55 share cancel ["count": 0, "latest": <null>, "active_ms": 0, "rereads": 0, "shares": 0]
+V55 share copy ["latest": <null>, "rereads": 0, "active_ms": 0, "count": 0, "shares": 0]
+V55 share send ["rereads": 0, "count": 0, "latest": <null>, "shares": 1, "active_ms": 0]
+Test Case '-[ShiquUITests.ReadingTests testV55Share]' passed (30.736 seconds).
+
+Recheck after simulator foreground interruption (same order, unchanged code)
+Test Case '-[ShiquUITests.ReadingTests testM12Import]' passed (33.275 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM13LocalScore]' passed (13.540 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM5ReadingShortcuts]' passed (18.266 seconds).
+	 Executed 3 tests, with 0 failures (0 unexpected) in 65.081 (65.084) seconds

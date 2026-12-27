@@ -1,0 +1,8 @@
+m11 943ed58eaa61ddda4237e7503150ae2cf41a656fbc466dd6eafe3efb3d81db62 synthetic before {'read': 4, 'saved': 2, 'liked': 1}
+fresh after {'read': 4, 'saved': 2, 'liked': 1} imported {'read': 0, 'saved': 0, 'liked': 0} retry, session, library IDs, page 2 OK
+interrupted import: rolled back, restarted unselected
+import after {'read': 4, 'saved': 2, 'liked': 1} imported {'read': 2, 'saved': 2, 'liked': 1} retry, session, library IDs, page 2 OK
+rec b2fbb6e2ca0922d86ba63c05d0d367497dca326ca9ed9e4d58197df255cf9f09 synthetic before {'read': 4, 'saved': 2, 'liked': 1}
+fresh after {'read': 4, 'saved': 2, 'liked': 1} imported {'read': 0, 'saved': 0, 'liked': 0} retry, session, library IDs, page 2 OK
+interrupted import: rolled back, restarted unselected
+import after {'read': 4, 'saved': 2, 'liked': 1} imported {'read': 2, 'saved': 2, 'liked': 1} retry, session, library IDs, page 2 OK

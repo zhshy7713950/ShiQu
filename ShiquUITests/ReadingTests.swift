@@ -1684,3 +1684,144 @@ final class ReadingTests: XCTestCase {
     app.buttons["返回"].tap()
   }
 }
+
+extension ReadingTests {
+  private func readingAPI(_ path: String, token: String? = nil, method: String = "GET",
+                          body: [String: String]? = nil) async throws -> [String: Any] {
+    var req = URLRequest(url: URL(string: "http://127.0.0.1:8766/v1/" + path)!)
+    req.httpMethod = method
+    if let token { req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+    if let body {
+      req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+      req.httpBody = try JSONEncoder().encode(body)
+    }
+    let (data, response) = try await URLSession.shared.data(for: req)
+    XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200, path)
+    return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+  }
+
+  private func enableReading() async throws -> String {
+    let login = try await readingAPI("login", method: "POST", body: [
+      "name": "tester", "password": "Disposable-123", "device": "ReadingObserver"
+    ])
+    let token = try XCTUnwrap(login["token"] as? String)
+    _ = try await readingAPI("interests", token: token, method: "PUT", body: ["choice": "fresh"])
+    return token
+  }
+
+  @MainActor
+  func testV55Foreground() async throws {
+    let token = try await enableReading()
+    openReader()
+    let path = "reading-sessions?post_id=25"
+    let initial = try await readingAPI(path, token: token)
+    XCTAssertEqual(initial["count"] as? Int, 0)
+    let start = ContinuousClock.now
+    app.buttons["post-25"].tap()
+    XCTAssertTrue(app.staticTexts["body"].waitForExistence(timeout: 5))
+    print("V55 foreground 20s")
+    try await Task.sleep(until: start + .seconds(20), clock: .continuous)
+    XCUIDevice.shared.press(.home)
+    XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+    print("V55 background 60s")
+    try await Task.sleep(for: .seconds(60))
+    let checkpoint = try await readingAPI(path, token: token)
+    print("V55 background checkpoint", checkpoint)
+    XCTAssertEqual(try XCTUnwrap(checkpoint["active_ms"] as? Int), 20000, accuracy: 1000)
+    let resume = ContinuousClock.now
+    app.activate()
+    print("V55 foreground 11s")
+    try await Task.sleep(until: resume + .seconds(11), clock: .continuous)
+    app.buttons["返回"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 5))
+    let stats = try await readingAPI(path, token: token)
+    print("V55 readback", stats)
+    XCTAssertEqual(stats["count"] as? Int, 1)
+    let ms = try XCTUnwrap(stats["active_ms"] as? Int)
+    // XCUITest waits for animations and synthesizes taps on both sides of each sleep.
+    XCTAssertEqual(ms, 31000, accuracy: 1000)
+  }
+
+  @MainActor
+  func testV55Progress() async throws {
+    let token = try await enableReading()
+    openReader()
+    app.buttons["post-25"].tap()
+    XCTAssertTrue(app.staticTexts["body"].waitForExistence(timeout: 5))
+    app.swipeUp()
+    try await Task.sleep(for: .seconds(3))
+    app.buttons["返回"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 5))
+    let stats = try await readingAPI("reading-sessions?post_id=25", token: token)
+    print("V55 progress", stats)
+    let latest = try XCTUnwrap(stats["latest"] as? [String: Any])
+    XCTAssertEqual(latest["scene"] as? String, "latest")
+    XCTAssertEqual(latest["progress"] as? Int, 100)
+  }
+
+  @MainActor
+  func testV55Share() async throws {
+    fixture("reading-link")
+    let token = try await enableReading()
+    openReader()
+    let first = app.buttons["post-25"]
+    for action in ["cancel", "copy", "send"] {
+      XCTAssertTrue(first.waitForExistence(timeout: 5))
+      first.press(forDuration: 1)
+      app.buttons["分享原文"].firstMatch.tap()
+      switch action {
+      case "cancel":
+        let close = app.buttons["header.closeButton"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
+      case "copy":
+        let copy = app.cells.matching(NSPredicate(format: "label IN {'拷贝','复制','Copy'}")).firstMatch
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        copy.tap()
+      default:
+        let receiver = app.descendants(matching: .any)["本机测试接收"].firstMatch
+        XCTAssertTrue(receiver.waitForExistence(timeout: 5))
+        receiver.tap()
+      }
+      try await Task.sleep(for: .seconds(1))
+      let stats = try await readingAPI("reading-sessions?post_id=25", token: token)
+      print("V55 share", action, stats)
+      XCTAssertEqual(stats["shares"] as? Int, action == "send" ? 1 : 0)
+      XCTAssertEqual(stats["count"] as? Int, 0)
+    }
+  }
+
+  @MainActor
+  func testV55QuickExitAndOfflineOriginal() async throws {
+    fixture("reading-link")
+    let token = try await enableReading()
+    openReader()
+    let first = app.buttons["post-25"]
+    let path = "reading-sessions?post_id=25"
+    XCTAssertTrue(first.waitForExistence(timeout: 5))
+    first.tap()
+    XCTAssertTrue(app.staticTexts["body"].waitForExistence(timeout: 5))
+    app.buttons["返回"].firstMatch.tap()
+    XCTAssertTrue(first.waitForExistence(timeout: 5))
+    let quick = try await readingAPI(path, token: token)
+    XCTAssertEqual(quick["count"] as? Int, 0)
+
+    fixture("offline")
+    first.tap()
+    XCTAssertTrue(app.descendants(matching: .any)["detail-offline-banner"].waitForExistence(timeout: 5))
+    try await Task.sleep(for: .seconds(4))
+    let original = app.buttons["open-original"]
+    scrollTo(original)
+    original.tap()
+    let close = app.buttons.matching(NSPredicate(format: "label IN {'Done','完成','Close','关闭'}")).firstMatch
+    XCTAssertTrue(close.waitForExistence(timeout: 10))
+    close.tap()
+    app.buttons["返回"].firstMatch.tap()
+    XCTAssertTrue(first.waitForExistence(timeout: 5))
+    fixture("online")
+    try await Task.sleep(for: .seconds(2))
+    let after = try await readingAPI(path, token: token)
+    print("V55 quick exit and offline", after)
+    XCTAssertEqual(after["count"] as? Int, 0)
+  }
+}

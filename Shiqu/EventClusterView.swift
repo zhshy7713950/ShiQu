@@ -78,7 +78,7 @@ struct EventClusterView: View {
           let isRead = store.readIDs.contains(member.post_id) || member.read_at != nil
           VStack(alignment: .leading, spacing: 8) {
             NavigationLink {
-              Detail(reader: reader, store: store, id: member.post_id)
+              Detail(reader: reader, store: store, id: member.post_id, scene: "event")
             } label: {
               VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {

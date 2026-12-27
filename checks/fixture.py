@@ -258,6 +258,7 @@ def fixture(directory):
             db.execute("DELETE FROM post_comments")
             db.execute("DELETE FROM post_comment_sync")
             db.execute("DELETE FROM post_scores")
+            db.execute("DELETE FROM reading_sessions")
             db.execute("DELETE FROM imported_signals")
             db.execute("DELETE FROM learning_choice")
             db.execute("DELETE FROM read_history")
@@ -292,6 +293,11 @@ def fixture(directory):
                 VALUES('NASA','https://www.nasa.gov/news-release/feed/','https://nasa.gov/news-release/feed','太空',7200,0,1,4102444800)"""
             )
             seed(db)
+
+    @app.post("/fixture/reading-link")
+    def reading_link():
+        with database(directory) as db:
+            db.execute("UPDATE posts SET link='http://127.0.0.1:8766/healthz' WHERE id=25")
 
     @app.post("/fixture/m13-local")
     def local_article():

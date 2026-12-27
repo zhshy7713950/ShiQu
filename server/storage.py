@@ -144,6 +144,15 @@ def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_s
     _migrate_m11(directory, now)
     _migrate_m12(directory, now)
     with database(directory) as db:
+        db.execute("BEGIN IMMEDIATE")
+        # NULL preserves legacy clients' read_at. Zero denotes a preview with no valid read yet.
+        _ensure_column(db, "read_history", "qualified_at", "INTEGER")
+        db.execute("""CREATE TABLE IF NOT EXISTS reading_sessions (
+            visit_id TEXT PRIMARY KEY, post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+            scene TEXT NOT NULL, progress INTEGER NOT NULL, shared INTEGER NOT NULL,
+            active_ms INTEGER NOT NULL, created_at INTEGER NOT NULL)""")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_reading_post ON reading_sessions(post_id)")
+    with database(directory) as db:
         db.execute("""CREATE INDEX IF NOT EXISTS idx_shared_score
             ON post_scores(content_hash, rule_version, updated_at DESC) WHERE source_kind='ai'""")
 

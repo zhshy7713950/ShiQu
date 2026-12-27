@@ -35,7 +35,7 @@ class RecommendationTests(unittest.TestCase):
             import_catalog(directory, [dict(name="new", url="https://example.org/feed")], now=lambda: NOW)
             with database(directory) as db:
                 db.execute("INSERT INTO posts(id,topic,source) VALUES(1,'AI','blog')")
-                db.execute("INSERT INTO read_history VALUES(1,?)", (NOW,))
+                db.execute("INSERT INTO read_history(post_id,read_at) VALUES(1,?)", (NOW,))
                 db.execute("INSERT INTO likes VALUES(1,?)", (NOW,))
                 db.execute("INSERT INTO saves(post_id,saved_at) VALUES(1,?)", (NOW,))
                 prefs, new = recommendation_context(db, NOW)

@@ -2,7 +2,7 @@
 
 [定稿规格](PHASE-3.md) · [视觉基线](../prototype/tour-v5.png) · [集中验收](PHASE-3-ACCEPTANCE.md) · [首卡](../.scratch/phase-3/issues/54-upgrade.md)
 
-**设计已签收，开发自测 2/48，集中验收 0/9。** 只交付 iPhone 与 Z2S。C6 已取消，简报无通知。卡号承接二期 53，验收项同号。状态以本表为准。
+**设计已签收，开发自测 3/48，集中验收 0/9。** 只交付 iPhone 与 Z2S。C6 已取消，简报无通知。卡号承接二期 53，验收项同号。状态以本表为准。
 
 ## 发布计划
 
@@ -75,7 +75,7 @@
 | 状态 | 开发卡 | 直接依赖 | 估算 | 验收 |
 | --- | --- | --- | ---: | --- |
 | 自测通过 | [54 从二期升级并选择学习范围](../.scratch/phase-3/issues/54-upgrade.md) | 53 | 2 人日 | [V54](PHASE-3-ACCEPTANCE.md#v54) |
-| 待开发 | [55 只统计有效阅读](../.scratch/phase-3/issues/55-reading.md) | 54 | 2 人日 | [V55](PHASE-3-ACCEPTANCE.md#v55) |
+| 自测通过 | [55 只统计有效阅读](../.scratch/phase-3/issues/55-reading.md) | 54 | 2 人日 | [V55](PHASE-3-ACCEPTANCE.md#v55) |
 | 待开发 | [56 让明确偏好胜过点击](../.scratch/phase-3/issues/56-signals.md) | 55 | 1.5 人日 | [V56](PHASE-3-ACCEPTANCE.md#v56) |
 | 待开发 | [57 查看并修正四维兴趣](../.scratch/phase-3/issues/57-profile.md) | 56 | 2 人日 | [V57](PHASE-3-ACCEPTANCE.md#v57) |
 | 待开发 | [58 暂停、停用、删兴趣和重置](../.scratch/phase-3/issues/58-controls.md) | 57 | 2 人日 | [V58](PHASE-3-ACCEPTANCE.md#v58) |
