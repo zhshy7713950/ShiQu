@@ -293,6 +293,13 @@ def fixture(directory):
             )
             seed(db)
 
+    @app.post("/fixture/m13-local")
+    def local_article():
+        with database(directory) as db:
+            db.execute("""UPDATE posts SET title='SQLite 如何处理并发读取？',
+                body='在写入事务尚未提交时，另一个连接仍能读取提交前的数据。对比两组实验，观察读写行为。',
+                topic='技术', post_kind='article', reply_count=NULL WHERE id=24""")
+
     @app.post("/fixture/m8-fail-next-segment")
     def m8_fail_next():
         m8_fail_segment["match"] = "Final paragraph"

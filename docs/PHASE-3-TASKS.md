@@ -2,7 +2,7 @@
 
 [定稿规格](PHASE-3.md) · [视觉基线](../prototype/tour-v5.png) · [集中验收](PHASE-3-ACCEPTANCE.md) · [首卡](../.scratch/phase-3/issues/54-upgrade.md)
 
-**设计已签收，开发自测 1/48，集中验收 0/9。** 只交付 iPhone 与 Z2S。C6 已取消，简报无通知。卡号承接二期 53，验收项同号。状态以本表为准。
+**设计已签收，开发自测 2/48，集中验收 0/9。** 只交付 iPhone 与 Z2S。C6 已取消，简报无通知。卡号承接二期 53，验收项同号。状态以本表为准。
 
 ## 发布计划
 
@@ -87,9 +87,11 @@
 
 [集中验收](PHASE-3-ACCEPTANCE.md#m13) · 前置 M12 签收
 
+2026-12-27 用户确认单独提前开发 60。[本地证据](../evidence/m13/60/README.md) 仅覆盖该卡，58 和 M12 集中签收仍待完成，61～65 未启动。
+
 | 状态 | 开发卡 | 直接依赖 | 估算 | 验收 |
 | --- | --- | --- | ---: | --- |
-| 待开发 | [60 在不上传个人信息时理解文章](../.scratch/phase-3/issues/60-features.md) | 58 | 2 人日 | [V60](PHASE-3-ACCEPTANCE.md#v60) |
+| 自测通过 | [60 在不上传个人信息时理解文章](../.scratch/phase-3/issues/60-features.md) | 58 | 2 人日 | [V60](PHASE-3-ACCEPTANCE.md#v60) |
 | 待开发 | [61 按质量、兴趣和时效重排](../.scratch/phase-3/issues/61-rank.md) | 60 | 2 人日 | [V61](PHASE-3-ACCEPTANCE.md#v61) |
 | 待开发 | [62 调节风格与跨页多样性](../.scratch/phase-3/issues/62-mix.md) | 61 | 2 人日 | [V62](PHASE-3-ACCEPTANCE.md#v62) |
 | 待开发 | [63 按定稿展示首页与推荐依据](../.scratch/phase-3/issues/63-reasons.md) | 62 | 1.5 人日 | [V63](PHASE-3-ACCEPTANCE.md#v63) |

@@ -10,7 +10,7 @@ from time import time
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
-from . import ai_providers, ai_reading, ai_runtime
+from . import ai_providers, ai_reading, ai_runtime, article_features
 from .storage import database
 
 SCORE_RULE_VERSION = "score_v1"
@@ -382,7 +382,14 @@ def _dimensions_list(dims: dict) -> list[dict]:
     ]
 
 
-def _format_score_row(row, post_row=None, *, cached: bool = True) -> dict:
+def _article_features(post, tags=None):
+    return article_features.classify(
+        post["title"] or "", _effective_text(post),
+        tags or _clean_tags([], fallback_topic=post["topic"] or ""),
+    )
+
+
+def _format_score_row(row, post_row, *, cached: bool = True) -> dict:
     keys = set(row.keys())
     dims = {
         "info_value": row["dim_info_value"],
@@ -401,7 +408,7 @@ def _format_score_row(row, post_row=None, *, cached: bool = True) -> dict:
     tags = [str(t).strip() for t in tags if str(t).strip()][:2]
     total = int(row["total_score"]) if row["total_score"] is not None else None
     tier = str(row["tier"] or tier_for_score(total))
-    current_hash = _compute_score_hash(post_row) if post_row is not None else str(row["content_hash"])
+    current_hash = _compute_score_hash(post_row)
     is_stale = (
         str(row["content_hash"]) != current_hash
         or str(row["rule_version"] or "") != SCORE_RULE_VERSION
@@ -417,6 +424,7 @@ def _format_score_row(row, post_row=None, *, cached: bool = True) -> dict:
         "tier_label": TIER_LABELS.get(tier, "普通展示"),
         "dimensions": _dimensions_list(dims),
         "weights": dict(SCORE_WEIGHTS),
+        "features": _article_features(post_row, None if is_stale else tags),
         "tags": tags,
         "reason": str(row["reason"] or ""),
         "evidence_note": str(row["evidence_note"] or ""),
@@ -519,6 +527,13 @@ def _parse_ai_score_response(raw_text: str, *, fallback_topic: str) -> dict | No
     }
 
 
+def _allows_scoring(db, post_id: int) -> bool:
+    # A display name is not proof of provenance. Every linked source must consent.
+    row = db.execute("""SELECT min(coalesce(s.allow_ai, 0)) FROM entries e
+        LEFT JOIN sources s ON s.id=e.source_id WHERE e.post=?""", (post_id,)).fetchone()
+    return row[0] == 1
+
+
 def run_post_score(
     directory,
     post_id: int,
@@ -527,6 +542,8 @@ def run_post_score(
     transport,
     master_key: bytes | None,
     now=time,
+    job_id: int | None = None,
+    check_cancel=None,
 ) -> dict:
     from .ai import _get_settings
 
@@ -547,7 +564,7 @@ def run_post_score(
         screen = screen_post_locally(db, post)
         settings = _get_settings(db)
         ai_enabled = bool(settings["enabled"])
-        allow_ai = ai_reading._check_source_allow_ai(db, post)
+        allow_ai = _allows_scoring(db, post_id)
         local_data = score_post_locally(db, post, screen)
 
         if not screen["is_candidate"] or not ai_enabled or not allow_ai:
@@ -555,18 +572,29 @@ def run_post_score(
             row = db.execute("SELECT * FROM post_scores WHERE post_id=?", (post_id,)).fetchone()
             return _format_score_row(row, post, cached=False)
 
+        if not force:
+            shared = db.execute("""SELECT * FROM post_scores
+                WHERE content_hash=? AND rule_version=? AND source_kind='ai'
+                ORDER BY updated_at DESC LIMIT 1""", (content_hash, SCORE_RULE_VERSION)).fetchone()
+            if shared:
+                data = dict(shared)
+                data["tags"] = json.loads(shared["tags_json"])
+                data["dimensions"] = {key: shared["dim_" + key] for key in DIMENSION_ORDER}
+                # Keep the original ledger/result owned by its article.
+                data["result_id"] = None
+                _persist_score(db, post_id, content_hash, data, ts)
+                row = db.execute("SELECT * FROM post_scores WHERE post_id=?", (post_id,)).fetchone()
+                return _format_score_row(row, post)
+
     # Candidate + AI enabled + source allowed: call AI with public content only.
     title = str(post["title"] or "").strip()
     topic = str(post["topic"] or "").strip()
-    source_name = str(post["source"] or "").strip()
     post_kind = str(post["post_kind"] or "article")
     content_kind = str(post["content_kind"] or "summary")
     body = _effective_text(post)[:4000]
     user_payload = json.dumps(
         {
             "title": title,
-            "source": source_name,
-            "topic": topic,
             "post_kind": post_kind,
             "content_kind": content_kind,
             "text": body,
@@ -601,17 +629,24 @@ def run_post_score(
             master_key=master_key,
             now=now,
             temperature=0.1,
+            job_id=job_id,
+            check_cancel=check_cancel,
         )
         parsed = _parse_ai_score_response(res.text, fallback_topic=topic)
         if parsed is None:
-            raise ai_providers.ProviderError("bad_response", "评分结果格式无效", category="format_error")
-    except ai_providers.ProviderError:
+            raise ai_providers.ProviderError("format_error", "评分结果格式无效", error_code="bad_response")
+    except ai_providers.ProviderError as err:
+        if job_id is not None and err.category == "cancelled":
+            raise HTTPException(err.http_status or 502, err.message) from err
         with database(directory) as db:
             fallback = dict(local_data)
             fallback["evidence_note"] = "AI 评分不可用，已回退本地规则"
             _persist_score(db, post_id, content_hash, fallback, int(now()))
             row = db.execute("SELECT * FROM post_scores WHERE post_id=?", (post_id,)).fetchone()
-            return _format_score_row(row, post, cached=False)
+        if job_id is not None and err.billing_uncertain:
+            # Keep the local result readable while the worker tracks unsettled charges.
+            raise HTTPException(err.http_status or 502, err.message) from err
+        return _format_score_row(row, post, cached=False)
 
     ts_done = int(now())
     score_data = {
@@ -715,7 +750,7 @@ def run_batch_screening_and_scoring(
         pid = int(row["id"])
         with database(directory) as db:
             screen = screen_post_locally(db, row)
-            allow_ai = ai_reading._check_source_allow_ai(db, row)
+            allow_ai = _allows_scoring(db, pid)
         if not screen["is_candidate"]:
             st = screen["screen_status"]
             if st == "duplicate":
@@ -791,8 +826,10 @@ def register_scoring(routes, directory, *, now=time, transport, current_master_k
             if not prow:
                 raise HTTPException(404, "找不到文章")
             srow = db.execute("SELECT * FROM post_scores WHERE post_id=?", (post_id,)).fetchone()
+        result = _format_score_row(srow, prow) if srow is not None else None
         return {
-            "result": _format_score_row(srow, prow, cached=True) if srow is not None else None,
+            "result": result,
+            "features": result["features"] if result else _article_features(prow),
             "rule_version": SCORE_RULE_VERSION,
             "weights": dict(SCORE_WEIGHTS),
         }

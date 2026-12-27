@@ -1,0 +1,18 @@
+test_ai_off_can_read_local_features_while_queue_paused (server.test_m13.ArticleFeatures.test_ai_off_can_read_local_features_while_queue_paused) ... ok
+test_cached_score_connects_entity_to_topic_without_another_request (server.test_m13.ArticleFeatures.test_cached_score_connects_entity_to_topic_without_another_request) ... ok
+test_changed_title_requires_new_job_and_discards_old_feature_tags (server.test_m13.ArticleFeatures.test_changed_title_requires_new_job_and_discards_old_feature_tags) ... ok
+test_denied_source_still_gets_local_features_in_queue (server.test_m13.ArticleFeatures.test_denied_source_still_gets_local_features_in_queue) ... ok
+test_features_and_cache_add_no_charge_to_one_score (server.test_m13.ArticleFeatures.test_features_and_cache_add_no_charge_to_one_score) ... ok
+test_malformed_answer_falls_back_without_second_request (server.test_m13.ArticleFeatures.test_malformed_answer_falls_back_without_second_request) ... ok
+test_missing_article_permission_skips_both_batch_calls (server.test_m13.ArticleFeatures.test_missing_article_permission_skips_both_batch_calls) ... ok
+test_paid_queue_timeout_keeps_local_classification_while_unsettled (server.test_m13.ArticleFeatures.test_paid_queue_timeout_keeps_local_classification_while_unsettled) ... ok
+test_queued_score_reads_authorized_article_and_shares_cache (server.test_m13.ArticleFeatures.test_queued_score_reads_authorized_article_and_shares_cache) ... ok
+test_same_content_under_another_url_reuses_the_paid_score (server.test_m13.ArticleFeatures.test_same_content_under_another_url_reuses_the_paid_score) ... ok
+test_score_only_sends_public_article (server.test_m13.ArticleFeatures.test_score_only_sends_public_article) ... ok
+test_title_alone_identifies_a_work_without_inventing_a_score (server.test_m13.ArticleFeatures.test_title_alone_identifies_a_work_without_inventing_a_score) ... ok
+test_zero_budget_returns_local_without_reservation (server.test_m13.ArticleFeatures.test_zero_budget_returns_local_without_reservation) ... ok
+Ran 106 tests in 34.586s
+OK
+Test Case '-[ShiquUITests.ReadingTests testM13LocalScore]' passed (17.503 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM9RecommendDiscussionAndEvents]' passed (54.553 seconds).
+** TEST SUCCEEDED **

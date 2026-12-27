@@ -143,6 +143,9 @@ def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_s
     _migrate_m10(directory, now=now, _on_m10_step=_on_m10_step)
     _migrate_m11(directory, now)
     _migrate_m12(directory, now)
+    with database(directory) as db:
+        db.execute("""CREATE INDEX IF NOT EXISTS idx_shared_score
+            ON post_scores(content_hash, rule_version, updated_at DESC) WHERE source_kind='ai'""")
 
 
 def _migrate_m6(directory, *, now=time, _on_m6_step=None):

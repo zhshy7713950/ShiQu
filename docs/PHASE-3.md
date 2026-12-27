@@ -1,6 +1,6 @@
 # 拾趣三期设计规格 · 让推荐随兴趣变化
 
-五轮 49 项产品决策已对齐。**第五版界面已签收，三期开发未开始。** [开发看板](PHASE-3-TASKS.md) · [集中验收](PHASE-3-ACCEPTANCE.md) · [三页定稿](../prototype/tour-v5.png)。打开[第五版原型](../prototype/Shiqu-v5.html)可操作模拟数据，刷新即复原。另见[长期计划](ROADMAP.md)、[二期验收单](PHASE-2-ACCEPTANCE.md)、[实际部署记录](../evidence/z2s-m11-deploy.txt)。
+五轮 49 项产品决策已对齐。**第五版界面已签收，三期开发进度见看板。** [开发看板](PHASE-3-TASKS.md) · [集中验收](PHASE-3-ACCEPTANCE.md) · [三页定稿](../prototype/tour-v5.png)。打开[第五版原型](../prototype/Shiqu-v5.html)可操作模拟数据，刷新即复原。另见[长期计划](ROADMAP.md)、[二期验收单](PHASE-2-ACCEPTANCE.md)、[实际部署记录](../evidence/z2s-m11-deploy.txt)。
 
 ## 范围与顺序（Q1～Q6）
 

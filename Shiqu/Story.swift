@@ -1479,6 +1479,11 @@ struct Detail: View {
               .font(.footnote)
               .lineSpacing(4)
           }
+          if let relations = sc.features?.relations, !relations.isEmpty {
+            Text(relations.prefix(3).map { "\($0.entity) · \($0.topic)" }.joined(separator: "，"))
+              .font(.footnote)
+              .foregroundStyle(.secondary)
+          }
           if !sc.dimensions.isEmpty {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 6) {
               ForEach(sc.dimensions, id: \.key) { dim in

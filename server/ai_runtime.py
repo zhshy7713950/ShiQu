@@ -962,12 +962,21 @@ def enqueue_job(
     )
     with database(directory) as db:
         db.execute("BEGIN IMMEDIATE")
-        source_text = (text or "").strip()
-        if not source_text and post_id is not None:
-            prow = db.execute("SELECT title, body FROM posts WHERE id=?", (post_id,)).fetchone()
-            if prow:
-                source_text = (prow["title"] or "").strip() if task_type == "title_translate" else (prow["body"] or prow["title"] or "").strip()
-        input_hash = hashlib.sha256(source_text.encode("utf-8")).hexdigest()[:16]
+        if task_type == "score":
+            from . import ai_scoring
+
+            # Store only a fingerprint. The worker reads the current authorized article.
+            post = db.execute("SELECT * FROM posts WHERE id=?", (post_id,)).fetchone()
+            input_hash = ai_scoring._compute_score_hash(post) if post else ""
+            source_text = ""
+            segments = 1
+        else:
+            source_text = (text or "").strip()
+            if not source_text and post_id is not None:
+                prow = db.execute("SELECT title, body FROM posts WHERE id=?", (post_id,)).fetchone()
+                if prow:
+                    source_text = (prow["title"] or "").strip() if task_type == "title_translate" else (prow["body"] or prow["title"] or "").strip()
+            input_hash = hashlib.sha256(source_text.encode("utf-8")).hexdigest()[:16]
         dedupe_key = make_dedupe_key(post_id, task_type, target_lang, input_hash)
 
         statuses = ("queued", "running", "pending_reconcile") if force else ("queued", "running", "pending_reconcile", "succeeded")
@@ -1193,8 +1202,8 @@ class AIJobWorker:
                 row = db.execute("SELECT status FROM ai_jobs WHERE id=?", (job_id,)).fetchone()
                 return row is None or row["status"] == "cancelled"
 
-        # Check source allow_ai permission before sending any text outbound
-        if post_id is not None:
+        # Score handles authorization itself so denied sources can still use local rules.
+        if post_id is not None and task_type != "score":
             with database(self.directory) as db:
                 src_row = db.execute(
                     """SELECT s.allow_ai FROM entries e
@@ -1224,7 +1233,8 @@ class AIJobWorker:
                         ).fetchone()
                         return _job_dict(row)
 
-        if not source_text:
+        has_input = post_id is not None if task_type == "score" else bool(source_text)
+        if not has_input:
             with database(self.directory) as db:
                 db.execute(
                     """UPDATE ai_jobs SET status='failed', safe_to_retry=0,
@@ -1241,14 +1251,21 @@ class AIJobWorker:
         master_key = self._master_key()
         transport = self._transport()
 
-        # Delegate M8 reading tasks (title_translate / full_translate / summary) so caching,
-        # partial resume, dual-layer summary, and local-rule handling stay unified across sync & async paths.
-        if post_id is not None and task_type in ("title_translate", "full_translate", "summary"):
+        # Share caching and local fallback with the synchronous article endpoints.
+        if post_id is not None and task_type in ("title_translate", "full_translate", "summary", "score"):
             from fastapi import HTTPException
             from . import ai_reading
 
             try:
-                if task_type == "title_translate":
+                if task_type == "score":
+                    from . import ai_scoring
+
+                    score = ai_scoring.run_post_score(
+                        self.directory, int(post_id), force=force_flag, transport=transport,
+                        master_key=master_key, now=self.now, job_id=job_id, check_cancel=is_cancelled,
+                    )
+                    res_dict = {"id": score["result_id"]}
+                elif task_type == "title_translate":
                     res_dict = ai_reading.run_title_translate(
                         self.directory,
                         int(post_id),

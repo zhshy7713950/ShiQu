@@ -1118,6 +1118,24 @@ final class ReadingTests: XCTestCase {
     capture("M6-Title-Translated")
   }
 
+  func testM13LocalScore() {
+    fixture("m13-local")
+    openReader()
+    let article = app.buttons["post-24"]
+    XCTAssertTrue(article.waitForExistence(timeout: 6))
+    article.tap()
+    let generate = app.buttons["generate-score-button"]
+    scrollTo(generate)
+    generate.tap()
+    let score = app.buttons["detail-score-toggle"]
+    XCTAssertTrue(score.waitForExistence(timeout: 6))
+    XCTAssertTrue(score.label.contains("本地"))
+    let relation = app.staticTexts["SQLite · 数据库"]
+    XCTAssertTrue(relation.waitForExistence(timeout: 4))
+    scrollTo(relation)
+    capture("M13-Local")
+  }
+
   func testM12Fresh() {
     fixture("save-many")
     openReader()

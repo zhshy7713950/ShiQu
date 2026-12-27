@@ -134,6 +134,15 @@ struct AIScoreDimension: Codable, Hashable {
 }
 
 struct AIScoreResult: Codable {
+  struct Features: Codable {
+    struct Relation: Codable {
+      let entity: String
+      let topic: String
+    }
+    let relations: [Relation]
+  }
+
+  let features: Features?
   let post_id: Int?
   let screen_status: String
   let screen_reason: String?
