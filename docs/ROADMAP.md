@@ -1,6 +1,6 @@
 # 拾趣｜三阶段长期计划书
 
-**当前进度**　[二期 M11 部署记录（Build 24）](../evidence/z2s-m11-deploy.txt)，[集中验收](PHASE-2-ACCEPTANCE.md)尚待闭环。三期[设计规格](PHASE-3.md)及[第五版交互原型](../prototype/Shiqu-v5.html)已定稿，[开发看板](PHASE-3-TASKS.md)和[集中验收单](PHASE-3-ACCEPTANCE.md)已编制。12 月 27 日真机查询为 Build 31，M12 [卡 54](../evidence/m12/54/README.md)与[卡 55](../evidence/m12/55/README.md)已完成本地自测。
+**当前进度**　[二期 M11 部署记录（Build 24）](../evidence/z2s-m11-deploy.txt)，[集中验收](PHASE-2-ACCEPTANCE.md)尚待闭环。三期[设计规格](PHASE-3.md)及[第五版交互原型](../prototype/Shiqu-v5.html)已定稿，[开发看板](PHASE-3-TASKS.md)和[集中验收单](PHASE-3-ACCEPTANCE.md)已编制。12 月 27 日真机查询为 Build 31，[M12 的 54～59](M12.md) 已完成本地自测，待集中验收。
 
 **产品目标**　让一个人在 iPhone 上用几分钟刷到值得读的国内外文章、论坛讨论、创意工具和意外见闻。NAS 负责持续收集整理，用户始终能看原文、控制来源和保留收藏。
 

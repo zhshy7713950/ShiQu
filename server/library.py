@@ -9,7 +9,7 @@ from time import time
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
-from . import source
+from . import signals, source
 from .storage import database
 
 VALID_MODES = {"recommend", "latest", "hot"}
@@ -48,21 +48,22 @@ DAY = 86400
 def recommendation_context(db, now_ts):
     # Count each active signal once. A frequently refreshed source gets no implicit votes.
     interests = defaultdict(int)
-    for row in db.execute("""
-        SELECT p.topic, p.source, sum(actions.weight) AS weight FROM (
-            SELECT post_id, 1 AS weight FROM (
-                SELECT post_id FROM read_history WHERE coalesce(qualified_at, read_at) >= :cutoff
-                    AND NOT EXISTS (SELECT 1 FROM learning_choice)
-                UNION SELECT post_id FROM imported_signals WHERE kind='read' AND occurred_at >= :cutoff
-                UNION SELECT post_id FROM reading_sessions WHERE active_ms>0 AND created_at >= :cutoff
-            )
-            UNION ALL SELECT post_id, 3 FROM likes WHERE liked_at >= :cutoff
-            UNION ALL SELECT post_id, 4 FROM saves WHERE saved_at >= :cutoff
-        ) actions JOIN posts p ON p.id = actions.post_id
-        GROUP BY p.topic, p.source
-    """, {"cutoff": now_ts - 30 * DAY}):
-        interests[("topic", row["topic"])] += row["weight"]
-        interests[("source", row["source"])] += row["weight"]
+    mode = signals.mode(db)
+    if not mode:
+        for row in db.execute("""
+            SELECT p.topic, p.source, sum(actions.weight) AS weight FROM (
+                SELECT post_id, 1 AS weight FROM read_history WHERE coalesce(qualified_at, read_at) >= :cutoff
+                UNION ALL SELECT post_id, 3 FROM likes WHERE liked_at >= :cutoff
+                UNION ALL SELECT post_id, 4 FROM saves WHERE saved_at >= :cutoff
+            ) actions JOIN posts p ON p.id = actions.post_id
+            GROUP BY p.topic, p.source
+        """, {"cutoff": now_ts - 30 * DAY}):
+            interests[("topic", row["topic"])] += row["weight"]
+            interests[("source", row["source"])] += row["weight"]
+    elif mode != "disabled":
+        for (dim, name), item in signals.aggregate(db, now_ts).items():
+            if dim in ("channel", "source"):
+                interests[("topic" if dim == "channel" else dim, name)] = signals.weight(item)
     new_sources = {r[0]: r[1] for r in db.execute(
         "SELECT name, max(subscribed_at) FROM sources WHERE enabled=1 AND subscribed_at > ? AND subscribed_at <= ? GROUP BY name",
         (now_ts - DAY, now_ts),
@@ -447,15 +448,19 @@ def register(routes, directory, now=time):
                     (post_id, ts, 0 if payload.preview else ts),
                 )
             if payload.liked is True:
-                db.execute(
+                inserted = db.execute(
                     """INSERT INTO likes(post_id, liked_at) VALUES(?, ?)
                     ON CONFLICT(post_id) DO NOTHING""",
                     (post_id, ts),
                 )
+                if inserted.rowcount:
+                    signals.record(db, post_id, "liked", ts)
             elif payload.liked is False:
+                signals.cancel(db, post_id, "liked")
                 db.execute("DELETE FROM likes WHERE post_id=?", (post_id,))
 
             if payload.saved is False:
+                signals.cancel(db, post_id, "saved")
                 db.execute("DELETE FROM saves WHERE post_id=?", (post_id,))
             elif payload.saved is True:
                 exists = db.execute(
@@ -466,6 +471,7 @@ def register(routes, directory, now=time):
                         "INSERT INTO saves(post_id, saved_at, folder_id) VALUES(?, ?, ?)",
                         (post_id, ts, payload.folder_id if folder_specified else None),
                     )
+                    signals.record(db, post_id, "saved", ts)
                 elif folder_specified:
                     db.execute(
                         "UPDATE saves SET folder_id=? WHERE post_id=?",
@@ -480,6 +486,7 @@ def register(routes, directory, now=time):
                         "INSERT INTO saves(post_id, saved_at, folder_id) VALUES(?, ?, ?)",
                         (post_id, ts, payload.folder_id),
                     )
+                    signals.record(db, post_id, "saved", ts)
                 else:
                     db.execute(
                         "UPDATE saves SET folder_id=? WHERE post_id=?",

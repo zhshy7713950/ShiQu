@@ -1,0 +1,43 @@
+2026-12-28 · 本地临时 SQLite + FastAPI TestClient
+运行命令见 docs/M12.md
+
+test_a_new_visit_after_forgetting_can_relearn_but_a_retry_cannot (server.test_profile.ProfileTests.test_a_new_visit_after_forgetting_can_relearn_but_a_retry_cannot) ... ok
+test_delete_one_dimension_survives_restart_and_allows_new_evidence (server.test_profile.ProfileTests.test_delete_one_dimension_survives_restart_and_allows_new_evidence) ... ok
+test_disabled_mode_cannot_be_overwritten_by_stale_pause (server.test_profile.ProfileTests.test_disabled_mode_cannot_be_overwritten_by_stale_pause) ... ok
+test_export_clear_and_revocation (server.test_profile.ProfileTests.test_export_clear_and_revocation) ... ok
+test_four_dimensions_decay_and_expire_but_follow_stays (server.test_profile.ProfileTests.test_four_dimensions_decay_and_expire_but_follow_stays) ... ok
+test_import_respects_existing_state_and_undo (server.test_profile.ProfileTests.test_import_respects_existing_state_and_undo) ... ok
+test_late_delivery_cannot_undo_pause_reset_or_clear (server.test_profile.ProfileTests.test_late_delivery_cannot_undo_pause_reset_or_clear) ... ok
+test_new_read_after_deletion_is_independent_of_prior_deep_reads (server.test_profile.ProfileTests.test_new_read_after_deletion_is_independent_of_prior_deep_reads) ... ok
+test_pause_disable_and_reset_never_replay_legacy_preferences (server.test_profile.ProfileTests.test_pause_disable_and_reset_never_replay_legacy_preferences) ... ok
+test_retention_drops_body_but_keeps_local_windows (server.test_profile.ProfileTests.test_retention_drops_body_but_keeps_local_windows) ... ok
+test_save_beats_open (server.test_profile.ProfileTests.test_save_beats_open) ... ok
+test_strict_thresholds_repeat_cap_and_reversals (server.test_profile.ProfileTests.test_strict_thresholds_repeat_cap_and_reversals) ... ok
+test_upgrade_fresh_choice_does_not_guess_same_second_old_actions (server.test_profile.ProfileTests.test_upgrade_fresh_choice_does_not_guess_same_second_old_actions) ... ok
+test_upgrade_pre_signals_database_once (server.test_profile.ProfileTests.test_upgrade_pre_signals_database_once) ... ok
+test_week_month_midnight_and_unknown_duration (server.test_profile.ProfileTests.test_week_month_midnight_and_unknown_duration) ... ok
+Ran 128 tests in 45.813s
+OK
+
+iPhone 17 · iOS 27.3 · 按功能分轮复验，同名用例记录最后选定的通过轮次
+Test Case '-[ShiquUITests.ReadingTests testM12Fresh]' passed (17.577 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM12Import]' passed (29.276 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV55Foreground]' passed (103.036 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV55Progress]' passed (16.930 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV55QuickExitAndOfflineOriginal]' passed (29.105 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV55Share]' passed (31.240 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV57Profile]' passed (39.738 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV58Controls]' passed (23.573 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV59EmptyLarge]' passed (14.460 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV59Recovery]' passed (21.627 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV59Stats]' passed (19.681 seconds).
+
+V55 · 计时与分享回读摘录
+V55 foreground 20s
+V55 background 60s
+V55 foreground 11s
+V55 quick exit and offline ["shares": 0, "rereads": 0, "count": 0, "latest": <null>, "active_ms": 0]
+V55 share cancel ["latest": <null>, "shares": 0, "active_ms": 0, "count": 0, "rereads": 0]
+V55 share copy ["count": 0, "shares": 0, "rereads": 0, "latest": <null>, "active_ms": 0]
+V55 share send ["latest": <null>, "shares": 1, "active_ms": 0, "count": 0, "rereads": 0]
+后台结束 20017 ms，前台恢复 11 秒后共 31367 ms。

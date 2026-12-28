@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 from time import time
 
 from .storage import database, migrate
+from . import signals
 
 DEFAULT_RETENTION_DAYS = 30
 DEFAULT_MEDIA_MAX_BYTES = 2 * 1024 * 1024 * 1024  # 2 GB
@@ -203,6 +204,7 @@ def cleanup(
                 (cutoff,),
             ).fetchall()
         ]
+        signals.retain_windows(db, ts, old_ids)
         if old_ids:
             placeholders = ",".join("?" for _ in old_ids)
             # Preserve any ready title translation snapshot on daily_edition_items before post deletion

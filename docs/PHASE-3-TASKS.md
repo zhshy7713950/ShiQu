@@ -2,7 +2,7 @@
 
 [定稿规格](PHASE-3.md) · [视觉基线](../prototype/tour-v5.png) · [集中验收](PHASE-3-ACCEPTANCE.md) · [首卡](../.scratch/phase-3/issues/54-upgrade.md)
 
-**设计已签收，开发自测 3/48，集中验收 0/9。** 只交付 iPhone 与 Z2S。C6 已取消，简报无通知。卡号承接二期 53，验收项同号。状态以本表为准。
+**设计已签收，开发自测 7/48，集中验收 0/9。** 只交付 iPhone 与 Z2S。C6 已取消，简报无通知。卡号承接二期 53，验收项同号。状态以本表为准。
 
 ## 发布计划
 
@@ -70,16 +70,16 @@
 
 ## M12 兴趣画像与阅读行为
 
-[集中验收](PHASE-3-ACCEPTANCE.md#m12) · 前置 [入场检查](#entry)
+[集中验收](PHASE-3-ACCEPTANCE.md#m12) · 前置 [入场检查](#entry) · [本地候选与演示](M12.md)
 
 | 状态 | 开发卡 | 直接依赖 | 估算 | 验收 |
 | --- | --- | --- | ---: | --- |
 | 自测通过 | [54 从二期升级并选择学习范围](../.scratch/phase-3/issues/54-upgrade.md) | 53 | 2 人日 | [V54](PHASE-3-ACCEPTANCE.md#v54) |
 | 自测通过 | [55 只统计有效阅读](../.scratch/phase-3/issues/55-reading.md) | 54 | 2 人日 | [V55](PHASE-3-ACCEPTANCE.md#v55) |
-| 待开发 | [56 让明确偏好胜过点击](../.scratch/phase-3/issues/56-signals.md) | 55 | 1.5 人日 | [V56](PHASE-3-ACCEPTANCE.md#v56) |
-| 待开发 | [57 查看并修正四维兴趣](../.scratch/phase-3/issues/57-profile.md) | 56 | 2 人日 | [V57](PHASE-3-ACCEPTANCE.md#v57) |
-| 待开发 | [58 暂停、停用、删兴趣和重置](../.scratch/phase-3/issues/58-controls.md) | 57 | 2 人日 | [V58](PHASE-3-ACCEPTANCE.md#v58) |
-| 待开发 | [59 阅读统计与个人中心](../.scratch/phase-3/issues/59-stats.md) | 57 | 1.5 人日 | [V59](PHASE-3-ACCEPTANCE.md#v59) |
+| 自测通过 | [56 让明确偏好胜过点击](../.scratch/phase-3/issues/56-signals.md) | 55 | 1.5 人日 | [V56](PHASE-3-ACCEPTANCE.md#v56) |
+| 自测通过 | [57 查看并修正四维兴趣](../.scratch/phase-3/issues/57-profile.md) | 56 | 2 人日 | [V57](PHASE-3-ACCEPTANCE.md#v57) |
+| 自测通过 | [58 暂停、停用、删兴趣和重置](../.scratch/phase-3/issues/58-controls.md) | 57 | 2 人日 | [V58](PHASE-3-ACCEPTANCE.md#v58) |
+| 自测通过 | [59 阅读统计与个人中心](../.scratch/phase-3/issues/59-stats.md) | 57 | 1.5 人日 | [V59](PHASE-3-ACCEPTANCE.md#v59) |
 
 <a id="m13"></a>
 
@@ -87,7 +87,7 @@
 
 [集中验收](PHASE-3-ACCEPTANCE.md#m13) · 前置 M12 签收
 
-2026-12-27 用户确认单独提前开发 60。[本地证据](../evidence/m13/60/README.md) 仅覆盖该卡，58 和 M12 集中签收仍待完成，61～65 未启动。
+2026-12-27 用户确认单独提前开发 60。[本地证据](../evidence/m13/60/README.md) 仅覆盖该卡，58 已自测，M12 集中签收仍待完成，61～65 未启动。
 
 | 状态 | 开发卡 | 直接依赖 | 估算 | 验收 |
 | --- | --- | --- | ---: | --- |

@@ -133,14 +133,18 @@ struct Account: View {
         .padding(.vertical, 6)
         .listRowBackground(Theme.accountCardBackground(scheme))
       }
-      Section("阅读与偏好") {
+      Section("阅读与个性化") {
         NavigationLink {
-          InterestSetup(reader: reader)
+          InterestSetup(reader: reader, store: store)
         } label: {
           Label("兴趣画像", systemImage: "chart.bar.xaxis")
         }
         .accessibilityIdentifier("interest-profile")
-        AppIconMenu()
+        NavigationLink {
+          ReadingStats(reader: reader)
+        } label: {
+          Label("阅读统计", systemImage: "chart.xyaxis.line")
+        }.accessibilityIdentifier("reading-stats")
         NavigationLink {
           PostCollectionView(
             reader: reader,
@@ -180,7 +184,7 @@ struct Account: View {
         }
         .accessibilityIdentifier("manage-hidden-topics")
       }
-      Section("订阅与采集") {
+      Section("内容与数据") {
         NavigationLink {
           SourcesView(reader: reader)
         } label: {
@@ -224,7 +228,9 @@ struct Account: View {
         }
         .accessibilityIdentifier("manage-storage")
       }
-      Section("登录设备") {
+      Section("通用设置") {
+        AppIconMenu()
+        Text("登录设备").font(.headline)
         ForEach(devices) { device in
           HStack {
             VStack(alignment: .leading) {
@@ -420,6 +426,7 @@ private struct InterestSetup: View {
   }
 
   let reader: Reader
+  let store: LibraryStore
   @State private var profile: Profile?
   @State private var selection: Choice?
   @State private var busy = false
@@ -443,6 +450,7 @@ private struct InterestSetup: View {
               Text("已从零开始，未导入旧记录")
             }
           }
+          InterestPanel(reader: reader, store: store) { await request() }
         } else {
           Section {
             option(.import, "导入已有记录（推荐）", "使用已有喜欢、收藏和近 30 天的阅读记录。")

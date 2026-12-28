@@ -1,0 +1,17 @@
+V56 30000ms / 80% {'points': {'read': 0.5}, 'total': 0.5}
+V56 30001ms / 81% {'points': {'duration': 2, 'progress': 3, 'read': 0.5}, 'total': 5.5}
+V56 all {'points': {'duration': 2, 'liked': 8, 'progress': 3, 'read': 0.5, 'reread': 4, 'saved': 10, 'shared': 5}, 'total': 30.5}
+V56 undo {'points': {'duration': 2, 'progress': 3, 'read': 0.5, 'reread': 4, 'shared': 5}, 'total': 12.5}
+V57 day 0 SQLite {'dimension': 'entity', 'name': 'SQLite', 'manual': False, 'basis': {'saved': 1}, 'long': 10.0, 'recent': 10.0, 'day': 10.0, 'change': 10.0, 'score': 10.0, 'strength': 50} 摄影 85
+V57 day 1 SQLite {'dimension': 'entity', 'name': 'SQLite', 'manual': False, 'basis': {'saved': 1}, 'long': 9.944444444444445, 'recent': 9.285714285714286, 'day': 0.0, 'change': 10.0, 'score': 8.7524, 'strength': 47} 摄影 85
+V57 day 14 SQLite {'dimension': 'entity', 'name': 'SQLite', 'manual': False, 'basis': {'saved': 1}, 'long': 9.222222222222223, 'recent': 0.0, 'day': 0.0, 'change': -10.0, 'score': 5.5333, 'strength': 36} 摄影 85
+V57 day 180 SQLite None 摄影 85
+V58 fresh 15
+V58 like 14
+V58 pause 14
+V58 disable 15
+V58 resume 14 paused post {'points': {}, 'total': 0}
+V58 reset/restart 15
+V58 relearn 14
+V59 7 {'count': 4, 'saved': 25, 'active_ms': 60000, 'topics': {'技术': 2, '太空': 2}, 'sources': {'ExampleEng': 4}}
+V59 30 {'count': 4, 'saved': 25, 'active_ms': 60000, 'topics': {'技术': 2, '太空': 2}, 'sources': {'ExampleEng': 4}}

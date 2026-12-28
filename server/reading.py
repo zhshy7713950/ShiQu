@@ -2,9 +2,10 @@
 from typing import Literal
 from uuid import UUID
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Query
 from pydantic import BaseModel, Field
 
+from . import reading_stats, signals
 from .storage import database
 
 
@@ -18,6 +19,13 @@ class Visit(BaseModel):
 
 
 def register(routes, directory, now):
+    @routes.get("/v1/reading-stats")
+    def overview(days: int = Query(7, ge=7, le=30)):
+        if days not in (7, 30):
+            raise HTTPException(422, "请选择近 7 天或近 30 天")
+        with database(directory) as db:
+            return reading_stats.summary(db, int(now()), days)
+
     @routes.get("/v1/reading-sessions")
     def stats(post_id: int):
         with database(directory) as db:
@@ -36,13 +44,20 @@ def register(routes, directory, now):
             return {"recorded": False}
         with database(directory) as db:
             db.execute("BEGIN IMMEDIATE")
-            if not db.execute("SELECT 1 FROM learning_choice").fetchone():
+            mode = signals.mode(db)
+            if mode is None:
                 # Only qualify the existing history marker for an optional future import.
                 if active_ms:
                     db.execute("UPDATE read_history SET qualified_at=read_at WHERE post_id=?", (visit.post_id,))
                 return {"recorded": False}
+            if mode != "active":
+                db.execute("INSERT OR IGNORE INTO ignored_visits VALUES(?)", (str(visit_id),))
+                return {"recorded": False}
+            if db.execute("SELECT 1 FROM ignored_visits WHERE visit_id=?", (str(visit_id),)).fetchone():
+                return {"recorded": False}
             if not db.execute("SELECT 1 FROM posts WHERE id=?", (visit.post_id,)).fetchone():
                 raise HTTPException(404, "找不到文章")
+            previous = db.execute("SELECT * FROM reading_sessions WHERE visit_id=?", (str(visit_id),)).fetchone()
             cursor = db.execute("""INSERT INTO reading_sessions(visit_id, post_id, active_ms, created_at, scene, progress, shared)
                 VALUES(?, ?, ?, ?, ?, ?, ?) ON CONFLICT(visit_id) DO UPDATE SET
                 shared=max(shared, excluded.shared),
@@ -51,4 +66,7 @@ def register(routes, directory, now):
                 (str(visit_id), visit.post_id, active_ms, int(now()), visit.scene, visit.progress, visit.shared))
             if not cursor.rowcount:
                 raise HTTPException(409, "阅读记录与原文章或入口不符")
+            if not previous or previous["learnable"]:
+                signals.visit_signals(db, visit.post_id, active_ms, visit.progress, visit.shared,
+                                      int(now()), previous)
             return {"recorded": True}

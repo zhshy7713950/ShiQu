@@ -1825,3 +1825,145 @@ extension ReadingTests {
     XCTAssertEqual(after["count"] as? Int, 0)
   }
 }
+
+extension ReadingTests {
+  @MainActor
+  func testV57Profile() async throws {
+    fixture("m13-local")
+    let token = try await enableReading()
+    _ = try await readingAPI("posts/24/state", token: token, method: "PUT", body: ["liked": "true"])
+    openReader(selectLatest: false)
+    app.buttons["我的"].tap()
+    app.buttons["interest-profile"].tap()
+    let add = app.buttons["add-interest"]
+    XCTAssertTrue(add.waitForExistence(timeout: 5))
+    add.tap()
+    let name = app.textFields["interest-name"]
+    XCTAssertTrue(name.waitForExistence(timeout: 4))
+    name.tap()
+    name.typeText("SQLite")
+    app.buttons["save-interest"].tap()
+    let chip = app.buttons["topic-SQLite"]
+    XCTAssertTrue(chip.waitForExistence(timeout: 5))
+    chip.tap()
+    XCTAssertTrue(app.buttons["increase-strength"].waitForExistence(timeout: 4))
+    app.buttons["increase-strength"].tap()
+    app.buttons["save-interest"].tap()
+    XCTAssertTrue(app.buttons["save-interest"].waitForNonExistence(timeout: 5))
+    app.terminate()
+    openReader(selectLatest: false)
+    app.buttons["我的"].tap()
+    app.buttons["interest-profile"].tap()
+    XCTAssertTrue(chip.waitForExistence(timeout: 5))
+    XCTAssertTrue(chip.label.contains("85"))
+    XCTAssertTrue(app.buttons["inferred-entity-SQLite"].waitForExistence(timeout: 5))
+    capture("V57-Profile")
+    app.buttons["inferred-entity-SQLite"].tap()
+    XCTAssertTrue(app.staticTexts["喜欢 1 次"].waitForExistence(timeout: 5))
+    capture("V57-Basis")
+  }
+}
+
+extension ReadingTests {
+  @MainActor
+  func testV58Controls() async throws {
+    _ = try await enableReading()
+    openReader(selectLatest: false)
+    app.buttons["我的"].tap()
+    app.buttons["interest-profile"].tap()
+    let pause = app.buttons["暂停学习"]
+    XCTAssertTrue(pause.waitForExistence(timeout: 5))
+    pause.tap()
+    XCTAssertTrue(app.buttons["恢复学习"].waitForExistence(timeout: 5))
+    capture("V58-Paused")
+    app.buttons["恢复学习"].tap()
+    XCTAssertTrue(pause.waitForExistence(timeout: 5))
+    app.buttons["关闭个性化"].tap()
+    XCTAssertTrue(app.buttons["启用个性化"].waitForExistence(timeout: 5))
+    app.buttons["启用个性化"].tap()
+    XCTAssertTrue(pause.waitForExistence(timeout: 5))
+    let reset = app.buttons["重置画像"]
+    scrollTo(reset)
+    reset.tap()
+    app.buttons["确认重置"].tap()
+    XCTAssertTrue(app.staticTexts["已重置画像"].waitForExistence(timeout: 5))
+    capture("V58-Reset")
+  }
+}
+
+extension ReadingTests {
+  @MainActor
+  func testV59Stats() async throws {
+    let token = try await enableReading()
+    for post in 21...24 {
+      _ = try await readingAPI("reading-sessions/" + UUID().uuidString, token: token,
+        method: "PUT", body: ["post_id": String(post), "active_ms": "15000", "scene": "latest"])
+    }
+    _ = try await readingAPI("posts/21/state", token: token, method: "PUT", body: ["saved": "true"])
+    openReader(selectLatest: false)
+    app.buttons["我的"].tap()
+    capture("V59-Account")
+    let stats = app.buttons["reading-stats"]
+    XCTAssertTrue(stats.waitForExistence(timeout: 5))
+    stats.tap()
+    XCTAssertTrue(app.staticTexts["25%"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["1 分钟"].waitForExistence(timeout: 3))
+    capture("V59-Week")
+    app.buttons["近 30 天"].tap()
+    XCTAssertTrue(app.staticTexts["25%"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["近 30 天趋势"].waitForExistence(timeout: 3))
+    capture("V59-Month")
+    let calendar = app.staticTexts["年度活跃日历"]
+    scrollTo(calendar)
+    XCTAssertTrue(calendar.isHittable)
+    capture("V59-Calendar")
+  }
+}
+
+extension ReadingTests {
+  @MainActor
+  func testV59EmptyLarge() async throws {
+    _ = try await enableReading()
+    // Set the simulator content size with simctl before launch (see the V59 evidence).
+    openReader(selectLatest: false)
+    app.buttons["我的"].tap()
+    let link = app.buttons["reading-stats"]
+    scrollTo(link)
+    link.tap()
+    XCTAssertTrue(app.staticTexts["暂无数据"].firstMatch.waitForExistence(timeout: 5))
+    capture("V59-Large")
+  }
+}
+
+extension ReadingTests {
+  @MainActor
+  func testV59Recovery() async throws {
+    _ = try await enableReading()
+    openReader(selectLatest: false)
+    app.buttons["我的"].tap()
+    fixture("offline")
+    defer { fixture("online") }
+    app.buttons["reading-stats"].tap()
+    let retry = app.buttons["读取失败，重新加载"]
+    XCTAssertTrue(retry.waitForExistence(timeout: 8))
+    capture("V59-Retry")
+    fixture("online")
+    retry.tap()
+    XCTAssertTrue(app.staticTexts["暂无数据"].firstMatch.waitForExistence(timeout: 5))
+    app.navigationBars.buttons.firstMatch.tap()
+    XCTAssertTrue(app.buttons["interest-profile"].waitForExistence(timeout: 5))
+    fixture("offline")
+    app.buttons["interest-profile"].tap()
+    let again = app.buttons["重新查看"]
+    XCTAssertTrue(again.waitForExistence(timeout: 8))
+    fixture("online")
+    again.tap()
+    XCTAssertTrue(app.buttons["add-interest"].waitForExistence(timeout: 5))
+    capture("V58-Recovered")
+    let export = app.buttons["导出兴趣数据"]
+    scrollTo(export)
+    export.tap()
+    XCTAssertTrue(app.buttons["分享或保存文本"].waitForExistence(timeout: 5))
+    capture("V58-Export")
+  }
+}

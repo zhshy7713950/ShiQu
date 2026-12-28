@@ -151,10 +151,52 @@ def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_s
             visit_id TEXT PRIMARY KEY, post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
             scene TEXT NOT NULL, progress INTEGER NOT NULL, shared INTEGER NOT NULL,
             active_ms INTEGER NOT NULL, created_at INTEGER NOT NULL)""")
+        db.execute("CREATE TABLE IF NOT EXISTS ignored_visits (visit_id TEXT PRIMARY KEY) WITHOUT ROWID")
         db.execute("CREATE INDEX IF NOT EXISTS idx_reading_post ON reading_sessions(post_id)")
+        db.execute("""CREATE TABLE IF NOT EXISTS interest_settings (
+            dimension TEXT NOT NULL, name TEXT NOT NULL, strength INTEGER,
+            PRIMARY KEY(dimension,name))""")
+        _ensure_column(db, "reading_sessions", "learnable", "INTEGER NOT NULL DEFAULT 1")
+        _ensure_column(db, "learning_choice", "mode", "TEXT NOT NULL DEFAULT 'active'")
+        _ensure_column(db, "interest_settings", "cutoff", "INTEGER NOT NULL DEFAULT 0")
+        db.execute("""CREATE TABLE IF NOT EXISTS retired_reads (
+            article INTEGER, ts INTEGER, ms INTEGER, topic TEXT, source TEXT)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS retired_signals (
+            seq INTEGER PRIMARY KEY, article INTEGER, occurred_at INTEGER, kind TEXT, dimensions TEXT)""")
+        initial = not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='learning_signals'").fetchone()
+        db.execute("""CREATE TABLE IF NOT EXISTS learning_signals (
+            seq INTEGER PRIMARY KEY AUTOINCREMENT,
+            post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+            kind TEXT NOT NULL, occurred_at INTEGER NOT NULL, UNIQUE(post_id,kind))""")
+        for table in ("learning_signals", "retired_signals"):
+            _ensure_column(db, table, "prior_read", "INTEGER")
+        if initial:
+            _seed_learning(db)
     with database(directory) as db:
         db.execute("""CREATE INDEX IF NOT EXISTS idx_shared_score
             ON post_scores(content_hash, rule_version, updated_at DESC) WHERE source_kind='ai'""")
+
+
+def _seed_learning(db):
+    # V54–55 already persisted consent. Seed once, in the table creation transaction.
+    choice = db.execute("SELECT confirmed_at FROM learning_choice").fetchone()
+    if not choice:
+        return
+    # Old state has only second precision. Do not infer consent for same-second actions.
+    db.execute("""INSERT INTO learning_signals(post_id,kind,occurred_at)
+        SELECT post_id,kind,occurred_at FROM imported_signals WHERE kind='read'
+        UNION ALL SELECT post_id,'saved',saved_at FROM saves
+            WHERE saved_at>? OR post_id IN (SELECT post_id FROM imported_signals WHERE kind='saved')
+        UNION ALL SELECT post_id,'liked',liked_at FROM likes
+            WHERE liked_at>? OR post_id IN (SELECT post_id FROM imported_signals WHERE kind='liked')
+    """, (choice[0], choice[0]))
+    db.execute("""INSERT OR REPLACE INTO learning_signals(post_id,kind,occurred_at)
+        SELECT post_id,'read',max(created_at) FROM reading_sessions WHERE active_ms>0 GROUP BY post_id
+        UNION ALL SELECT post_id,'shared',max(created_at) FROM reading_sessions WHERE shared GROUP BY post_id
+        UNION ALL SELECT post_id,'progress',max(created_at) FROM reading_sessions WHERE active_ms>0 AND progress>80 GROUP BY post_id
+        UNION ALL SELECT post_id,'duration',max(created_at) FROM reading_sessions WHERE active_ms>30000 GROUP BY post_id
+        UNION ALL SELECT post_id,'reread',max(created_at) FROM reading_sessions WHERE active_ms>0 GROUP BY post_id HAVING count(*)>1""")
+    db.execute("DELETE FROM feed_snapshots WHERE mode='recommend'")
 
 
 def _migrate_m6(directory, *, now=time, _on_m6_step=None):
