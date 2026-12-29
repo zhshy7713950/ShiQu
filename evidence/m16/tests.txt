@@ -1,0 +1,22 @@
+.venv/bin/python -m unittest discover -v
+test_changed_title_while_paused (server.test_m16.Watches.test_changed_title_while_paused) ... ok
+test_counts_and_reenabled_history (server.test_m16.Watches.test_counts_and_reenabled_history) ... ok
+test_delete_during_collection (server.test_m16.Watches.test_delete_during_collection) ... ok
+test_paging_and_pause (server.test_m16.Watches.test_paging_and_pause) ... ok
+test_private_updates (server.test_m16.Watches.test_private_updates) ... ok
+test_rename_cannot_unblock (server.test_m16.Watches.test_rename_cannot_unblock) ... ok
+test_revoked_after_restart (server.test_m16.Watches.test_revoked_after_restart) ... ok
+test_subscribed_matches (server.test_m16.Watches.test_subscribed_matches) ... ok
+test_terms (server.test_m16.Watches.test_terms) ... ok
+Ran 175 tests in 68.276s
+OK
+bash checks/ui.sh "$SIM" -only-testing:ShiquUITests/ReadingTests/testV{66,72,73,76,77,78}
+Test Case '-[ShiquUITests.ReadingTests testV66]' passed (29.867 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV72]' passed (24.951 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV73]' passed (18.105 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV76]' passed (27.764 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV77]' failed (25.920 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV78]' passed (29.458 seconds).
+V77 使用详情页自定义返回按钮后单独复验
+Test Case '-[ShiquUITests.ReadingTests testV77]' passed (28.131 seconds).
+IPA_OK path=.build/ipa/Shiqu-1.1.0-b34-unsigned.ipa bundle=local.shiyue.Shiqu version=1.1.0 build=34 archs=arm64 mode=unsigned

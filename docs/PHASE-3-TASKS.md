@@ -2,7 +2,7 @@
 
 [定稿规格](PHASE-3.md) · [视觉基线](../prototype/tour-v5.png) · [集中验收](PHASE-3-ACCEPTANCE.md) · [首卡](../.scratch/phase-3/issues/54-upgrade.md)
 
-**设计已签收，开发自测 19/48，集中验收 0/9。** 只交付 iPhone 与 Z2S。C6 已取消，简报无通知。卡号承接二期 53，验收项同号。状态以本表为准。
+**设计已签收，开发自测 22/48，集中验收 0/9。** 只交付 iPhone 与 Z2S。C6 已取消，简报无通知。卡号承接二期 53，验收项同号。状态以本表为准。
 
 ## 发布计划
 
@@ -134,14 +134,14 @@
 
 ## M16 主动追踪
 
-[集中验收](PHASE-3-ACCEPTANCE.md#m16) · 前置 M15 签收
+[集中验收](PHASE-3-ACCEPTANCE.md#m16) · 前置 M15 签收 · [隔离候选与待验项](M16.md)
 
 | 状态 | 开发卡 | 直接依赖 | 估算 | 验收 |
 | --- | --- | --- | ---: | --- |
-| 待开发 | [76 管理关键词与实体](../.scratch/phase-3/issues/76-watch.md) | 75 | 1.5 人日 | [V76](PHASE-3-ACCEPTANCE.md#v76) |
-| 待开发 | [77 在订阅内容中匹配并去重](../.scratch/phase-3/issues/77-match.md) | 76 | 2 人日 | [V77](PHASE-3-ACCEPTANCE.md#v77) |
-| 待开发 | [78 查看、暂停和删除追踪结果](../.scratch/phase-3/issues/78-watch-feed.md) | 77 | 1.5 人日 | [V78](PHASE-3-ACCEPTANCE.md#v78) |
-| 待开发 | [79 验证追踪隐私和增量结果](../.scratch/phase-3/issues/79-watch-private.md) | 78 | 1 人日 | [V79](PHASE-3-ACCEPTANCE.md#v79) |
+| 自测通过 | [76 管理关键词与实体](../.scratch/phase-3/issues/76-watch.md) | 75 | 1.5 人日 | [V76](PHASE-3-ACCEPTANCE.md#v76) |
+| 自测通过 | [77 在订阅内容中匹配并去重](../.scratch/phase-3/issues/77-match.md) | 76 | 2 人日 | [V77](PHASE-3-ACCEPTANCE.md#v77) |
+| 待实测 | [78 查看、暂停和删除追踪结果](../.scratch/phase-3/issues/78-watch-feed.md) | 77 | 1.5 人日 | [V78](PHASE-3-ACCEPTANCE.md#v78) |
+| 自测通过 | [79 验证追踪隐私和增量结果](../.scratch/phase-3/issues/79-watch-private.md) | 78 | 1 人日 | [V79](PHASE-3-ACCEPTANCE.md#v79) |
 
 <a id="m17"></a>
 

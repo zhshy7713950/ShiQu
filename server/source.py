@@ -27,7 +27,7 @@ from .extract import (
 )
 from .net import FetchError, FetchResponse, safe_fetch, validate_public_url
 from .storage import database
-from . import square
+from . import square, watches
 
 FEED = "https://www.nasa.gov/news-release/feed/"
 MAX_INTERVAL = 86400
@@ -639,6 +639,7 @@ class Scheduler:
                         ),
                     )
                     _recompute_post_discussion_signals(db, post_id)
+                    watches.collected(db, post_id)
                     continue
 
                 canon_row = db.execute(
@@ -679,6 +680,7 @@ class Scheduler:
                         ),
                     )
                     _recompute_post_discussion_signals(db, post_id)
+                    watches.collected(db, post_id)
                     continue
 
                 blocks, body_text, excerpt, kind, note = resolved or self._resolve_content(
@@ -730,6 +732,7 @@ class Scheduler:
                         item.get("score"),
                     ),
                 )
+                watches.collected(db, cur.lastrowid)
                 if new_post_ids is not None:
                     new_post_ids.append(int(cur.lastrowid))
                 added += 1
@@ -1084,6 +1087,15 @@ def register(routes, directory, fetch, now) -> Scheduler:
                            WHERE source_id=?""", (source_id,))
             old_name = row["name"]
             if name != old_name:
+                # Blocks use display names. Preserve a shared old name and merge an existing target.
+                if db.execute("SELECT 1 FROM sources WHERE name=? AND id!=?", (old_name, source_id)).fetchone():
+                    db.execute("""INSERT OR IGNORE INTO recommendation_feedback(action,target,label,ts)
+                        SELECT action,?,?,ts FROM recommendation_feedback
+                        WHERE action='block_source' AND target=?""", (name, name, old_name))
+                else:
+                    db.execute("""UPDATE OR IGNORE recommendation_feedback SET target=?,label=?
+                        WHERE action='block_source' AND target=?""", (name, name, old_name))
+                    db.execute("DELETE FROM recommendation_feedback WHERE action='block_source' AND target=?", (old_name,))
                 # Keep source_id-linked entries aligned so renaming never duplicates discussions
                 db.execute(
                     "UPDATE entries SET source_name=? WHERE source_id=?",
@@ -1118,6 +1130,9 @@ def register(routes, directory, fetch, now) -> Scheduler:
                 allow_extract=?, allow_ai=?, comment_policy=?, comment_policy_note=?, enabled=?, failures=?, next_due=? WHERE id=?""",
                 (name, url, canonical, topic, interval_sec, allow_extract, allow_ai, c_policy, c_note, enabled, failures, next_due, source_id),
             )
+            if enabled and not row["enabled"]:
+                for entry in db.execute("SELECT DISTINCT post FROM entries WHERE source_id=?", (source_id,)):
+                    watches.collected(db, entry[0])
             if c_policy == "none" and old_c_policy != "none":
                 from . import ai_comments
 

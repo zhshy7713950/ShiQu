@@ -57,6 +57,79 @@ final class ReadingTests: XCTestCase {
     }
   }
 
+  func addWatch() {
+    openReader()
+    app.tabBars.buttons["发现"].tap()
+    app.buttons["watch-list"].tap()
+    app.buttons["添加追踪"].tap()
+    app.buttons["类型"].tap()
+    app.buttons["产品"].tap()
+    let name = app.textFields["追踪词"]
+    name.tap()
+    name.typeText("Scheduled")
+    let aliases = app.textFields["别名"]
+    aliases.tap()
+    aliases.typeText("Plan,Agenda")
+    app.buttons["保存追踪"].tap()
+    XCTAssertTrue(app.buttons["watch-Scheduled"].waitForExistence(timeout: 5))
+  }
+
+  func testV76() {
+    addWatch()
+    app.navigationBars.buttons.firstMatch.tap()
+    app.tabBars.buttons["我的"].tap()
+    let link = app.buttons["watch-list"]
+    if !link.isHittable { app.swipeUp() }
+    link.tap()
+    app.buttons["watch-Scheduled"].tap()
+    app.buttons["编辑追踪"].tap()
+    let aliases = app.textFields["别名"]
+    XCTAssertEqual(aliases.value as? String, "Plan,Agenda")
+    aliases.tap()
+    aliases.typeText(",plan")
+    app.buttons["保存追踪"].tap()
+    XCTAssertTrue(app.staticTexts["追踪词和别名不能重复（忽略大小写）"].waitForExistence(timeout: 4))
+    capture("V76")
+  }
+
+  func testV77() {
+    fixture("watch-push")
+    addWatch()
+    app.navigationBars.buttons.firstMatch.tap()
+    let quick = app.buttons["quick-Scheduled"]
+    XCTAssertTrue(quick.waitForExistence(timeout: 5))
+    capture("V77-discover")
+    quick.tap()
+    let result = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Scheduled Base")).firstMatch
+    XCTAssertTrue(result.waitForExistence(timeout: 5))
+    XCTAssertTrue(result.label.contains("标题 · Scheduled"))
+    capture("V77-match")
+    result.tap()
+    app.buttons["返回"].tap()
+    XCTAssertTrue(result.waitForExistence(timeout: 5))
+  }
+
+  func testV78() {
+    addWatch()
+    let row = app.buttons["watch-Scheduled"]
+    row.tap()
+    XCTAssertTrue(app.staticTexts["暂无匹配"].waitForExistence(timeout: 4))
+    capture("V78-empty")
+    app.buttons["暂停追踪"].tap()
+    XCTAssertTrue(app.buttons["恢复追踪"].waitForExistence(timeout: 4))
+    fixture("watch-push")
+    app.navigationBars.buttons.firstMatch.tap()
+    row.tap()
+    XCTAssertTrue(app.staticTexts["暂无匹配"].waitForExistence(timeout: 4))
+    app.buttons["恢复追踪"].tap()
+    XCTAssertTrue(app.buttons["暂停追踪"].waitForExistence(timeout: 4))
+    XCTAssertTrue(app.staticTexts["暂无匹配"].exists)
+    capture("V78-resumed")
+    app.buttons["删除追踪"].tap()
+    app.buttons["确认删除"].tap()
+    XCTAssertTrue(app.staticTexts["还没有追踪"].waitForExistence(timeout: 4))
+  }
+
   func testV72() {
     openReader()
     app.tabBars.buttons["发现"].tap()

@@ -79,6 +79,7 @@ def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_s
             PRIMARY KEY(source, guid))""")
         _ensure_column(db, "entries", "source_id", "INTEGER")
         db.execute("CREATE INDEX IF NOT EXISTS entries_by_source ON entries(source_id, post)")
+        db.execute("CREATE INDEX IF NOT EXISTS entries_by_post ON entries(post,source_id)")
         _ensure_column(db, "entries", "source_name", "TEXT")
         _ensure_column(db, "entries", "discussion_url", "TEXT")
         _ensure_column(db, "entries", "item_url", "TEXT")
@@ -168,6 +169,22 @@ def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_s
         db.execute("""CREATE TABLE IF NOT EXISTS recommendation_samples(
             token TEXT PRIMARY KEY, created INTEGER NOT NULL, payload TEXT NOT NULL)""")
         db.execute("CREATE TABLE IF NOT EXISTS recommendation_style(id INTEGER PRIMARY KEY, value TEXT NOT NULL)")
+        db.execute("""CREATE TABLE IF NOT EXISTS watches(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, name TEXT NOT NULL,
+            normalized TEXT UNIQUE NOT NULL, aliases TEXT NOT NULL, paused INTEGER NOT NULL DEFAULT 0)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS watch_skips(
+            watch_id INTEGER REFERENCES watches(id) ON DELETE CASCADE,
+            post_id INTEGER REFERENCES posts(id) ON DELETE CASCADE,
+            PRIMARY KEY(watch_id,post_id))""")
+        db.execute("CREATE INDEX IF NOT EXISTS skips_by_post ON watch_skips(post_id)")
+        db.execute("""CREATE TRIGGER IF NOT EXISTS skip_paused AFTER INSERT ON posts BEGIN
+            INSERT INTO watch_skips SELECT id,new.id FROM watches WHERE paused;
+        END""")
+        db.execute("""CREATE TABLE IF NOT EXISTS watch_hits(
+            watch_id INTEGER REFERENCES watches(id) ON DELETE CASCADE,
+            post_id INTEGER REFERENCES posts(id) ON DELETE CASCADE,
+            reasons TEXT NOT NULL, PRIMARY KEY(watch_id,post_id))""")
+        db.execute("CREATE INDEX IF NOT EXISTS hits_by_post ON watch_hits(post_id)")
         db.execute("""CREATE TABLE IF NOT EXISTS discovery_draws(
             post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
             ts INTEGER NOT NULL, mode TEXT NOT NULL, position INTEGER NOT NULL)""")

@@ -81,6 +81,8 @@ struct DiscoverView: View {
             }
             .font(.subheadline.bold()).padding(.horizontal, 12).frame(minHeight: 44)
 
+            WatchStrip(reader: reader, store: store)
+
           VStack(alignment: .leading, spacing: 14) {
             HStack {
               Text("探索频道").font(.headline)

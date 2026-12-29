@@ -10,6 +10,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 
 from . import VERSION, ai, ai_edition, ai_runtime, discovery, interests, library, maintenance, reading, recommendations, source
+from . import watches
 from .auth import protected_routes
 from .net import FetchError
 from .storage import database, migrate
@@ -267,6 +268,7 @@ def create_app(
 
     interests.register(routes, directory, now)
     discovery.register(routes, directory, now)
+    watches.register(routes, directory)
     recommendations.register(routes, directory, now)
     reading.register(routes, directory, now)
     library.register(routes, directory, now)

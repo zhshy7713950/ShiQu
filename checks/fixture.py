@@ -243,6 +243,13 @@ def fixture(directory):
                 VALUES('SchedFeed','https://sched.example/rss','https://sched.example/rss','技术',60,0,1,0)"""
             )
 
+    @app.post("/fixture/watch-push")
+    def watch_push():
+        with database(directory) as db:
+            sid = db.execute("""INSERT INTO sources(name,url,canonical_url,next_due)
+                VALUES('SchedFeed','https://sched.example/rss','https://sched.example/rss',4102444800)""").lastrowid
+        app.state.scheduler.refresh_source(sid)
+
     @app.post("/fixture/reset")
     def reset():
         from server.samples import seed
@@ -254,6 +261,7 @@ def fixture(directory):
         m8_fail_segment["match"] = ""
         m8_segment_delay["ms"] = 0
         with database(directory) as db:
+            db.execute("DELETE FROM watches")
             db.execute("DELETE FROM daily_edition_items")
             db.execute("DELETE FROM daily_editions")
             db.execute("DELETE FROM event_cluster_members")
