@@ -134,6 +134,7 @@ struct Account: View {
         .listRowBackground(Theme.accountCardBackground(scheme))
       }
       Section("阅读与个性化") {
+        StartupPicker()
         NavigationLink {
           InterestSetup(reader: reader, store: store)
         } label: {

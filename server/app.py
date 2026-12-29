@@ -9,7 +9,7 @@ from time import perf_counter, time
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 
-from . import ai, ai_edition, ai_runtime, interests, library, maintenance, reading, source
+from . import ai, ai_edition, ai_runtime, interests, library, maintenance, reading, recommendations, source
 from .auth import protected_routes
 from .net import FetchError
 from .storage import database, migrate
@@ -174,6 +174,17 @@ def create_app(
     ):
         if mode not in library.VALID_MODES:
             raise HTTPException(400, "排序模式无效")
+        notes = {}
+
+        def present(rows):
+            items = library.hydrate_posts(db, rows, include_blocks=False)
+            if mode == "recommend":
+                recommendations.hide_blocked_clusters(db, items)
+            for item in items:
+                if item["id"] in notes:
+                    item["recommendation"] = notes[item["id"]]
+            return items
+
         parsed_snapshot, offset, snap_token = library.parse_cursor(cursor, mode)
         with database(directory) as db:
             snapshot = (
@@ -184,7 +195,7 @@ def create_app(
             if snap_token is not None:
                 snap_data = library.load_feed_snapshot(db, token=snap_token, mode=mode)
                 if snap_data is not None:
-                    snap_id, ordered_ids = snap_data
+                    snap_id, ordered_ids, notes = snap_data
                     page_ids = ordered_ids[offset : offset + 10]
                     if page_ids:
                         ph = ",".join("?" for _ in page_ids)
@@ -200,7 +211,7 @@ def create_app(
                         page_rows = []
                     has_more = len(ordered_ids) > offset + 10
                     return {
-                        "items": library.hydrate_posts(db, page_rows, include_blocks=False),
+                        "items": present(page_rows),
                         "snapshot": snap_id,
                         "next": f"{mode}.{snap_id}.{offset + 10}.{snap_token}" if has_more else None,
                         "mode": mode,
@@ -208,7 +219,7 @@ def create_app(
                     }
 
             ranked, all_hidden = library.load_feed_candidates(
-                db, snapshot=snapshot, mode=mode, topic=topic, now_ts=int(now())
+                db, snapshot=snapshot, mode=mode, topic=topic, now_ts=int(now()), notes=notes
             )
             page_rows = ranked[offset : offset + 10]
             has_more = len(ranked) > offset + 10
@@ -222,14 +233,14 @@ def create_app(
                         mode=mode,
                         topic=topic,
                         post_snapshot=snapshot,
-                        ordered_ids=[int(r["id"]) for r in ranked],
+                        ordered_ids=[int(r["id"]) for r in ranked], notes=notes,
                         ts=int(now()),
                     )
                     next_cursor = f"{mode}.{snapshot}.{offset + 10}.{new_token}"
                 else:
                     next_cursor = f"{mode}.{snapshot}.{offset + 10}"
             return {
-                "items": library.hydrate_posts(db, page_rows, include_blocks=False),
+                "items": present(page_rows),
                 "snapshot": snapshot,
                 "next": next_cursor,
                 "mode": mode,
@@ -253,6 +264,7 @@ def create_app(
         return item
 
     interests.register(routes, directory, now)
+    recommendations.register(routes, directory, now)
     reading.register(routes, directory, now)
     library.register(routes, directory, now)
     scheduler = source.register(routes, directory, fetch, now)

@@ -449,10 +449,12 @@ class TestCard43EventClusteringAndSplit(unittest.TestCase):
                 p4 = c.get("/v1/posts/4").json()
                 self.assertTrue(p4["saved"])
                 self.assertIsNotNone(p4["read_at"])
-                # Recommend now shows posts 3 and 4 separately.
+                # V61 keeps reads out of recommendations. Check the split on both details.
+                self.assertIsNone(c.get("/v1/posts/3").json().get("event_cluster"))
+                self.assertIsNone(p4.get("event_cluster"))
                 rec_after = [x["id"] for x in c.get("/v1/posts?mode=recommend").json()["items"]]
                 self.assertIn(3, rec_after)
-                self.assertIn(4, rec_after)
+                self.assertNotIn(4, rec_after)
 
 
 class TestTranslatedTitlesEverywhere(unittest.TestCase):
@@ -500,12 +502,14 @@ class TestTranslatedTitlesEverywhere(unittest.TestCase):
                 )
             with TestClient(app) as c:
                 _login(c, device="TitleSync")
-                c.put("/v1/posts/1/state", json={"liked": True, "saved": True, "read": True})
                 expected = "全球电台城市搜索上线"
+                recommended = c.get("/v1/posts?mode=recommend").json()["items"]
+                self.assertEqual(next(p for p in recommended if p["id"] == 1)["ai_title"]["translated_title"], expected)
+                c.put("/v1/posts/1/state", json={"liked": True, "saved": True, "read": True})
+                self.assertNotIn(1, [p["id"] for p in c.get("/v1/posts?mode=recommend").json()["items"]])
                 self.assertEqual(c.get("/v1/posts/1").json()["ai_title"]["translated_title"], expected)
                 for path, extract in (
                     ("/v1/posts?mode=latest", lambda r: r["items"]),
-                    ("/v1/posts?mode=recommend", lambda r: r["items"]),
                     ("/v1/likes", lambda r: r),
                     ("/v1/saves", lambda r: r["items"]),
                     ("/v1/history", lambda r: r),

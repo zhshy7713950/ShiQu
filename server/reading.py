@@ -66,6 +66,8 @@ def register(routes, directory, now):
                 (str(visit_id), visit.post_id, active_ms, int(now()), visit.scene, visit.progress, visit.shared))
             if not cursor.rowcount:
                 raise HTTPException(409, "阅读记录与原文章或入口不符")
+            if active_ms:
+                db.execute("UPDATE read_history SET qualified_at=read_at WHERE post_id=?", (visit.post_id,))
             if not previous or previous["learnable"]:
                 signals.visit_signals(db, visit.post_id, active_ms, visit.progress, visit.shared,
                                       int(now()), previous)

@@ -237,6 +237,14 @@ struct Card: View {
   @ObservedObject var store: LibraryStore
   let post: Post
   var feedMode: String = "latest"
+  @State private var explain = false
+  @State private var feedbackFailed = false
+  @State private var visible = false
+  @Environment(\.scenePhase) private var phase
+
+  private var feedbackActions: some View {
+    RecommendationActions(reader: reader, store: store, post: post, failed: $feedbackFailed)
+  }
   @State private var shareURL: PresentedURL?
   @State private var showOriginalText = false
   @Environment(\.colorScheme) private var scheme
@@ -279,7 +287,7 @@ struct Card: View {
     }()
     VStack(alignment: .leading, spacing: 10) {
       NavigationLink {
-        Detail(reader: reader, store: store, id: post.id, scene: feedMode)
+        Detail(reader: reader, store: store, id: post.id, scene: feedMode, ranking: post.recommendation, allowEvent: post.event_cluster != nil)
       } label: {
         VStack(alignment: .leading, spacing: 12) {
           if dynamicTypeSize.isAccessibilitySize {
@@ -338,13 +346,6 @@ struct Card: View {
             .lineSpacing(4)
             .multilineTextAlignment(.leading)
           }
-          if feedMode == "recommend", let reason = post.ai_score?.reason, !reason.isEmpty {
-            Text("推荐依据 · \(reason)")
-              .font(.caption)
-              .foregroundStyle(Theme.accentText(scheme))
-              .lineLimit(2)
-              .accessibilityIdentifier("card-recommend-reason-\(post.id)")
-          }
           Cover(reader: reader, post: post, height: 184).clipShape(RoundedRectangle(cornerRadius: 13))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -375,13 +376,13 @@ struct Card: View {
         .accessibilityIdentifier("card-event-\(post.id)")
       }
 
-      HStack(spacing: 16) {
+      HStack(spacing: feedMode == "recommend" ? 7 : 16) {
         Button {
           store.setLiked(post.id, value: !liked)
         } label: {
           HStack(spacing: 5) {
             Image(systemName: liked ? "heart.fill" : "heart")
-            Text(liked ? "已喜欢" : "喜欢").font(.caption)
+            if !dynamicTypeSize.isAccessibilitySize { Text(liked ? "已喜欢" : "喜欢").font(.caption) }
           }
           .foregroundStyle(liked ? Color.red : Color.secondary)
         }
@@ -418,7 +419,16 @@ struct Card: View {
           Text("讨论").font(.caption).foregroundStyle(.secondary)
         }
 
-        Spacer()
+        Spacer(minLength: 0)
+        if feedMode == "recommend", let note = post.recommendation {
+          Button(note.reason) { explain = true }
+            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            .accessibilityIdentifier("card-recommend-reason-\(post.id)")
+            .sheet(isPresented: $explain) { RankingSheet(reader: reader, store: store, post: post, note: note) }
+          Menu { feedbackActions } label: {
+            Image(systemName: "ellipsis").frame(minWidth: 28, minHeight: 36)
+          }.accessibilityLabel("更多").accessibilityIdentifier("more-\(post.id)")
+        }
 
         Button {
           store.setSaved(post.id, value: !saved)
@@ -435,7 +445,21 @@ struct Card: View {
       .padding(.top, 2)
     }
     .padding(16)
+    .onGeometryChange(for: Bool.self) { proxy in
+      guard let bounds = proxy.bounds(of: .scrollView) else { return false }
+      let frame = CGRect(origin: .zero, size: proxy.size)
+      return frame.intersection(bounds).height > min(frame.height, bounds.height) * 0.5
+    } action: { visible = $0 }
+    .task(id: visible && phase == .active) {
+      guard visible, phase == .active, feedMode == "recommend", post.recommendation != nil else { return }
+      do {
+        try await Task.sleep(for: .seconds(1))
+        _ = try await reader.data("/v1/recommendations/seen/\(post.id)", method: "POST")
+      } catch { /* Best effort only. Never queue offline impressions. */ }
+    }
+    .alert("推荐反馈未保存", isPresented: $feedbackFailed) { Button("知道了") {} }
     .contextMenu {
+      if feedMode == "recommend" { feedbackActions }
       Button("复制标题", systemImage: "doc.on.doc") { UIPasteboard.general.string = post.title }
       if let raw = post.link ?? post.discussion_url, let url = URL(string: raw),
          ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
@@ -473,6 +497,9 @@ struct Detail: View {
   @ObservedObject var store: LibraryStore
   let id: Int
   let scene: String
+  var ranking: Recommendation? = nil
+  var allowEvent = true
+  @State private var explain = false
   @AppStorage("shiqu.reading_mode") private var readingMode = "chinese"
   @State private var story: Post?
   @State private var failed = false
@@ -514,7 +541,7 @@ struct Detail: View {
   @Environment(\.openURL) private var openExternalURL
 
   private var readingActive: Bool {
-    story != nil && !offlineCached && scenePhase == .active && openedURL == nil && !showingFeedback
+    story != nil && !offlineCached && scenePhase == .active && openedURL == nil && !showingFeedback && !explain
   }
 
   private var swipeBackGesture: some Gesture {
@@ -969,6 +996,15 @@ struct Detail: View {
                   Rectangle().fill(Theme.readerDivider(scheme)).frame(height: 1)
                 }
 
+              if let note = ranking {
+                Button("推荐依据 · " + note.reason) { explain = true }
+                  .font(.footnote).foregroundStyle(Theme.accentText(scheme))
+                  .accessibilityIdentifier("detail-reason")
+                  .sheet(isPresented: $explain) {
+                    RankingSheet(reader: reader, store: store, post: post, note: note)
+                  }
+              }
+
               // Mode segmented control matching prototype/tour-v4.png
               HStack(spacing: 5) {
                 modeChip("chinese", label: "中文")
@@ -1125,7 +1161,7 @@ struct Detail: View {
               scoreSection(post)
 
               // Event cluster entry when part of a multi-source group (Card 43)
-              if let cluster = post.event_cluster, cluster.member_count > 1 {
+              if scene != "recommend" || allowEvent, let cluster = post.event_cluster, cluster.member_count > 1 {
                 NavigationLink {
                   EventClusterView(reader: reader, store: store, initialCluster: cluster)
                 } label: {
@@ -2126,6 +2162,118 @@ private struct AIFeedbackSheet: View {
         }
       }
       .task { await loadItems() }
+    }
+  }
+}
+
+private struct RecommendationActions: View {
+  let reader: Reader
+  @ObservedObject var store: LibraryStore
+  let post: Post
+  @Binding var failed: Bool
+  var done: () -> Void = {}
+
+  var body: some View {
+    ForEach(RecommendationFeedback.actions, id: \.0) { key, title in
+      Button(title) {
+        Task {
+          do {
+            let body = try JSONSerialization.data(withJSONObject: ["post_id": post.id, "action": key])
+            _ = try await reader.data(RecommendationFeedback.path, method: "POST", body: body)
+            done()
+            store.notifyEventsChanged()
+          } catch { failed = true }
+        }
+      }
+    }
+  }
+}
+
+private struct RankingSheet: View {
+  let reader: Reader
+  @ObservedObject var store: LibraryStore
+  @State private var failed = false
+  let post: Post
+  let note: Recommendation
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    NavigationStack {
+      List {
+        Section {
+          Text(post.title).font(.headline)
+          Text(note.reason)
+        }
+        Section {
+          Menu("调整推荐") {
+            RecommendationActions(reader: reader, store: store, post: post, failed: $failed) { dismiss() }
+          }
+        }
+        Section("本次排序") {
+          LabeledContent("质量", value: note.quality ?? "暂无评分，按普通文章参与")
+          LabeledContent("兴趣匹配", value: note.matches.isEmpty ? "无直接匹配" : note.matches.joined(separator: "、"))
+          LabeledContent("发布时间", value: post.date.formatted(date: .abbreviated, time: .shortened))
+          if let adjustment = note.correction, adjustment != 0 {
+            LabeledContent("同类反馈", value: adjustment.formatted(.number.precision(.fractionLength(1))))
+          }
+          if note.seen { Text("近期展示过，已适当降低优先级") }
+          if !note.relaxed.isEmpty { Text(note.relaxed.joined(separator: "，")) }
+          if let reason = note.qualityReason { Text(reason).foregroundStyle(.secondary) }
+        }
+      }.alert("推荐反馈未保存", isPresented: $failed) { Button("知道了") {} }
+        .navigationTitle("推荐依据").navigationBarTitleDisplayMode(.inline)
+        .toolbar { Button("完成") { dismiss() } }
+    }
+  }
+}
+
+struct RecommendationFeedback: Decodable, Identifiable {
+  let id: Int
+  let action, label: String
+  static let actions = [("more", "更多此类"), ("less", "减少此类"), ("block_topic", "屏蔽主题"),
+                        ("block_source", "屏蔽来源"), ("quality", "反馈质量")]
+  static let path = "/v1/recommendations/feedback"
+}
+
+struct FeedbackManager: View {
+  let reader: Reader
+  @ObservedObject var store: LibraryStore
+  @Environment(\.dismiss) private var dismiss
+  @State private var entries: [RecommendationFeedback] = []
+  @State private var failed = false
+
+  func reload() async {
+    do { entries = try await reader.load(RecommendationFeedback.path) }
+    catch { failed = true }
+  }
+
+  var body: some View {
+    NavigationStack {
+      List {
+        if entries.isEmpty { Text("暂无推荐反馈").foregroundStyle(.secondary) }
+        ForEach(entries) { entry in
+          HStack {
+            VStack(alignment: .leading) {
+              Text(entry.label)
+              Text(RecommendationFeedback.actions.first { $0.0 == entry.action }?.1 ?? entry.action)
+                .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("撤销") {
+              Task {
+                do {
+                  _ = try await reader.data("\(RecommendationFeedback.path)/\(entry.id)", method: "DELETE")
+                  entries.removeAll { $0.id == entry.id }
+                  store.notifyEventsChanged()
+                } catch { failed = true }
+              }
+            }.buttonStyle(.bordered)
+          }
+        }
+      }.navigationTitle("推荐反馈").navigationBarTitleDisplayMode(.inline)
+        .toolbar { Button("完成") { dismiss() } }
+        .task { await reload() }
+        .alert("同步失败", isPresented: $failed) { Button("重试") { Task { await reload() } } }
     }
   }
 }

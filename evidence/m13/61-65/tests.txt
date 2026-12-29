@@ -1,0 +1,37 @@
+2026-12-29 · python -m unittest discover -v (M13 ranking tests and full summary)
+test_balanced_pages (server.test_personal.Personal.test_balanced_pages) ... ok
+test_blind_comparison_is_frozen_and_read_only_for_learning (server.test_personal.Personal.test_blind_comparison_is_frozen_and_read_only_for_learning) ... ok
+test_block_survives_old_cursor_and_keeps_direct_access (server.test_personal.Personal.test_block_survives_old_cursor_and_keeps_direct_access) ... ok
+test_cold_diversity_with_far_candidates (server.test_personal.Personal.test_cold_diversity_with_far_candidates) ... ok
+test_cold_reader_also_excludes_explicit_reads (server.test_personal.Personal.test_cold_reader_also_excludes_explicit_reads) ... ok
+test_custom_and_snapshot (server.test_personal.Personal.test_custom_and_snapshot) ... ok
+test_diversity_beats_excess_demand_and_records_shortages (server.test_personal.Personal.test_diversity_beats_excess_demand_and_records_shortages) ... ok
+test_event_summary_cannot_reveal_a_blocked_member (server.test_personal.Personal.test_event_summary_cannot_reveal_a_blocked_member) ... ok
+test_explanation_records_actual_quality (server.test_personal.Personal.test_explanation_records_actual_quality) ... ok
+test_follow_wins_only_in_recommend (server.test_personal.Personal.test_follow_wins_only_in_recommend) ... ok
+test_hiding_channel_also_invalidates_issued_recommendation_page (server.test_personal.Personal.test_hiding_channel_also_invalidates_issued_recommendation_page) ... ok
+test_independent_blocks_override_follow_and_survive_reset (server.test_personal.Personal.test_independent_blocks_override_follow_and_survive_reset) ... ok
+test_preference_correction_decays_and_is_separate_from_quality (server.test_personal.Personal.test_preference_correction_decays_and_is_separate_from_quality) ... ok
+test_private_endpoints_require_a_live_session (server.test_personal.Personal.test_private_endpoints_require_a_live_session) ... ok
+test_ranking_does_not_restore_feedback_when_personalization_disabled (server.test_personal.Personal.test_ranking_does_not_restore_feedback_when_personalization_disabled) ... ok
+test_secondary_topic_cannot_bypass_a_block (server.test_personal.Personal.test_secondary_topic_cannot_bypass_a_block) ... ok
+test_seen_penalty_and_read_exit (server.test_personal.Personal.test_seen_penalty_and_read_exit) ... ok
+test_short_sample_uses_actual_denominators_and_requires_all_votes (server.test_personal.Personal.test_short_sample_uses_actual_denominators_and_requires_all_votes) ... ok
+test_styles_and_diversity (server.test_personal.Personal.test_styles_and_diversity) ... ok
+test_valid_session_but_not_preview_exits_recommendations (server.test_personal.Personal.test_valid_session_but_not_preview_exits_recommendations) ... ok
+Ran 148 tests in 69.209s
+OK
+iPhone 17 · iOS 27.3
+Test Case '-[ShiquUITests.ReadingTests testV63RememberOrPin]' passed (33.627 seconds).
+** TEST SUCCEEDED **
+Test Case '-[ShiquUITests.ReadingTests testHomeSwipeSwitchesTabs]' passed (25.870 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM13LocalScore]' passed (13.725 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM9RecommendDiscussionAndEvents]' passed (56.019 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV63]' passed (23.899 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV64]' passed (39.966 seconds).
+** TEST SUCCEEDED **
+iPhone 17e · iOS 27.3
+Test Case '-[ShiquUITests.ReadingTests testV63]' passed (26.988 seconds).
+iPhone 18 Pro Max · iOS 27.3 · dark / accessibility-large
+Test Case '-[ShiquUITests.ReadingTests testV63]' passed (30.428 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV63Large]' passed (13.334 seconds).

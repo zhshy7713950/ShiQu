@@ -62,6 +62,9 @@ def register(routes, directory, now):
             if not current:
                 raise HTTPException(409, "请先选择学习范围")
             if payload.action in ("reset", "clear"):
+                db.execute("UPDATE learning_choice SET baseline=1")
+                db.execute("DELETE FROM recommendation_seen")
+                db.execute("DELETE FROM recommendation_feedback WHERE action IN ('more','less')")
                 db.execute("DELETE FROM learning_signals")
                 db.execute("DELETE FROM retired_signals")
                 db.execute("DELETE FROM imported_signals")
@@ -105,6 +108,7 @@ def register(routes, directory, now):
             db.execute("BEGIN IMMEDIATE")
             if not db.execute("SELECT 1 FROM learning_choice").fetchone():
                 raise HTTPException(409, "请先选择学习范围")
+            db.execute("UPDATE learning_choice SET baseline=0")
             db.execute("""INSERT INTO interest_settings(dimension,name,strength) VALUES(?,?,?)
                 ON CONFLICT(dimension,name) DO UPDATE SET strength=excluded.strength""",
                 (payload.dimension, payload.name, payload.strength))

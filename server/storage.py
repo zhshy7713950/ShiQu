@@ -158,6 +158,16 @@ def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_s
             PRIMARY KEY(dimension,name))""")
         _ensure_column(db, "reading_sessions", "learnable", "INTEGER NOT NULL DEFAULT 1")
         _ensure_column(db, "learning_choice", "mode", "TEXT NOT NULL DEFAULT 'active'")
+        _ensure_column(db, "feed_snapshots", "reasons", "BLOB")
+        _ensure_column(db, "learning_choice", "baseline", "INTEGER NOT NULL DEFAULT 0")
+        db.execute("""CREATE TABLE IF NOT EXISTS recommendation_feedback(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT NOT NULL, target TEXT NOT NULL,
+            label TEXT NOT NULL, ts INTEGER NOT NULL, UNIQUE(action,target))""")
+        db.execute("""CREATE TABLE IF NOT EXISTS recommendation_samples(
+            token TEXT PRIMARY KEY, created INTEGER NOT NULL, payload TEXT NOT NULL)""")
+        db.execute("CREATE TABLE IF NOT EXISTS recommendation_style(id INTEGER PRIMARY KEY, value TEXT NOT NULL)")
+        db.execute("""CREATE TABLE IF NOT EXISTS recommendation_seen(
+            post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE, ts INTEGER NOT NULL)""")
         _ensure_column(db, "interest_settings", "cutoff", "INTEGER NOT NULL DEFAULT 0")
         db.execute("""CREATE TABLE IF NOT EXISTS retired_reads (
             article INTEGER, ts INTEGER, ms INTEGER, topic TEXT, source TEXT)""")

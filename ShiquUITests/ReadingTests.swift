@@ -916,6 +916,7 @@ final class ReadingTests: XCTestCase {
   }
 
   func testHomeSwipeSwitchesTabs() {
+    app.launchArguments += ["-shiqu.start", "edition"]
     fixture("m3")
     openReader(selectLatest: false)
     let edition = app.buttons["tab-edition"]
@@ -1116,6 +1117,70 @@ final class ReadingTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["ai-translated-title"].waitForExistence(timeout: 6))
     XCTAssertTrue(app.staticTexts["ai-title-meta"].waitForExistence(timeout: 5))
     capture("M6-Title-Translated")
+  }
+
+  func testV63Large() {
+    // Run on the dedicated large-type simulator (simctl ui ... content_size accessibility-large).
+    openReader()
+    app.buttons["tab-recommend"].tap()
+    XCTAssertTrue(app.buttons["more-25"].waitForExistence(timeout: 6))
+    capture("V63-Large")
+  }
+
+  func testV64() {
+    openReader()
+    app.buttons["tab-recommend"].tap()
+    let post = app.buttons["post-25"]
+    XCTAssertTrue(post.waitForExistence(timeout: 6))
+    for action in ["更多此类", "减少此类", "反馈质量"] {
+      app.buttons["more-25"].tap()
+      app.buttons[action].tap()
+      XCTAssertTrue(app.buttons["more-25"].waitForExistence(timeout: 6))
+    }
+    post.press(forDuration: 1)
+    app.buttons["屏蔽来源"].tap()
+    XCTAssertTrue(post.waitForNonExistence(timeout: 6))
+    capture("V64-Blocked")
+    app.buttons["tab-latest"].tap()
+    XCTAssertTrue(post.waitForExistence(timeout: 6))
+    app.buttons["tab-recommend"].tap()
+    app.buttons["recommend-style"].tap()
+    app.buttons["管理推荐反馈"].tap()
+    capture("V64-Manage")
+    app.buttons["撤销"].firstMatch.tap()
+    app.buttons["完成"].tap()
+    XCTAssertTrue(post.waitForExistence(timeout: 6))
+    app.buttons["more-25"].tap()
+    app.buttons["屏蔽主题"].tap()
+    XCTAssertTrue(post.waitForNonExistence(timeout: 6))
+  }
+
+  func testV63() {
+    openReader()
+    app.buttons["tab-recommend"].tap()
+    let style = app.buttons["recommend-style"]
+    XCTAssertTrue(style.waitForExistence(timeout: 5))
+    XCTAssertTrue(style.label.contains("均衡"))
+    capture("V63-Home")
+    style.tap()
+    app.buttons["专注"].tap()
+    XCTAssertTrue(app.buttons["recommend-style"].label.contains("专注"))
+    app.buttons["tab-latest"].tap()
+    XCTAssertFalse(style.exists)
+    app.buttons["tab-recommend"].tap()
+    XCTAssertTrue(style.waitForExistence(timeout: 5))
+    XCTAssertTrue(style.label.contains("专注"))
+    let reason = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'card-recommend-reason-'")).firstMatch
+    XCTAssertTrue(reason.waitForExistence(timeout: 5))
+    reason.tap()
+    XCTAssertTrue(app.navigationBars["推荐依据"].waitForExistence(timeout: 4))
+    capture("V63-Reason")
+    XCTAssertTrue(app.buttons["调整推荐"].exists)
+    app.buttons["完成"].tap()
+    app.buttons["post-25"].tap()
+    XCTAssertTrue(app.buttons["detail-reason"].waitForExistence(timeout: 6))
+    app.buttons["返回"].tap()
+    XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 5))
   }
 
   func testM13LocalScore() {
@@ -1423,7 +1488,7 @@ final class ReadingTests: XCTestCase {
     XCTAssertTrue(recTab.waitForExistence(timeout: 6))
     recTab.tap()
 
-    let reason = app.staticTexts["card-recommend-reason-61"]
+    let reason = app.buttons["card-recommend-reason-61"]
     XCTAssertTrue(reason.waitForExistence(timeout: 8))
     XCTAssertTrue(app.staticTexts["card-tag-61-0"].exists)
     XCTAssertTrue(app.staticTexts["card-tag-61-1"].exists)
@@ -1965,5 +2030,25 @@ extension ReadingTests {
     export.tap()
     XCTAssertTrue(app.buttons["分享或保存文本"].waitForExistence(timeout: 5))
     capture("V58-Export")
+  }
+}
+
+extension ReadingTests {
+  func testV63RememberOrPin() {
+    app.launchArguments += ["-shiqu.start", "last"]
+    openReader()
+    app.buttons["tab-recommend"].tap()
+    XCTAssertTrue(app.buttons["post-25"].waitForExistence(timeout: 6))
+    app.swipeUp()
+    app.buttons["tab-recommend"].tap()
+    XCTAssertTrue(waitUntilHittable(app.buttons["post-25"]))
+    app.terminate()
+    openReader(selectLatest: false)
+    XCTAssertTrue(waitForSelected(app.buttons["tab-recommend"]))
+    app.terminate()
+    app.launchArguments = ["-shiqu.start", "hot"]
+    openReader(selectLatest: false)
+    XCTAssertTrue(waitForSelected(app.buttons["tab-hot"]))
+    XCTAssertFalse(app.buttons["recommend-style"].exists)
   }
 }

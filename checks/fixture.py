@@ -264,6 +264,8 @@ def fixture(directory):
             db.execute("DELETE FROM reading_sessions")
             db.execute("DELETE FROM imported_signals")
             db.execute("DELETE FROM learning_choice")
+            db.execute("DELETE FROM recommendation_style")
+            db.execute("DELETE FROM recommendation_feedback")
             db.execute("DELETE FROM interest_settings")
             db.execute("DELETE FROM read_history")
             db.execute("DELETE FROM likes")

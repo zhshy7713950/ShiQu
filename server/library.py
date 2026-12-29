@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import zlib
 from collections import defaultdict, deque
 from time import time
 
@@ -64,14 +65,17 @@ def recommendation_context(db, now_ts):
         for (dim, name), item in signals.aggregate(db, now_ts).items():
             if dim in ("channel", "source"):
                 interests[("topic" if dim == "channel" else dim, name)] = signals.weight(item)
-    new_sources = {r[0]: r[1] for r in db.execute(
+    return interests, recent_sources(db, now_ts)
+
+
+def recent_sources(db, now_ts):
+    return {r[0]: r[1] for r in db.execute(
         "SELECT name, max(subscribed_at) FROM sources WHERE enabled=1 AND subscribed_at > ? AND subscribed_at <= ? GROUP BY name",
         (now_ts - DAY, now_ts),
     )}
-    return interests, new_sources
 
 
-def rank_recommend(rows, score_map=None, *, now_ts=None, interests=None, new_sources=None, db=None):
+def rank_recommend(rows, score_map=None, *, now_ts=None, interests=None, new_sources=None, db=None, adjustments=None):
     from . import ai_events, ai_scoring
 
     now_ts = int(time()) if now_ts is None else now_ts
@@ -85,6 +89,7 @@ def rank_recommend(rows, score_map=None, *, now_ts=None, interests=None, new_sou
         quality = sc.get("total_score")
         affinity = min(6, interests.get(("topic", row["topic"]), 0))
         affinity += min(6, interests.get(("source", row["source"]), 0))
+        affinity += (adjustments or {}).get(row["id"], 0)
         published = _eff_time(row)
         age_hours = max(0, now_ts - published) / 3600
         value = (60 if quality is None else quality) + affinity - age_hours / 2
@@ -313,9 +318,13 @@ def parse_cursor(cursor: str | None, mode: str) -> tuple[int | None, int, str | 
     return snapshot, offset, snap_token
 
 
-def load_feed_candidates(db, *, snapshot: int, mode: str, topic: str | None, now_ts=None):
+def load_feed_candidates(db, *, snapshot: int, mode: str, topic: str | None, now_ts=None, notes=None, comparison=None):
     clauses = ["id <= ?"]
     params: list = [snapshot]
+    if mode == "recommend":
+        clauses.append("""id NOT IN (SELECT post_id FROM read_history WHERE qualified_at>0
+            OR (qualified_at IS NULL AND read_at>=?))""")
+        params.append((int(time()) if now_ts is None else now_ts) - 30 * DAY)
     all_hidden = False
     if topic:
         clauses.append("topic = ?")
@@ -343,28 +352,50 @@ def load_feed_candidates(db, *, snapshot: int, mode: str, topic: str | None, now
             ids = [int(r["id"]) for r in rows]
             placeholders = ",".join("?" for _ in ids)
             for srow in db.execute(
-                f"SELECT post_id, tier, total_score, screen_status FROM post_scores WHERE post_id IN ({placeholders})",
+                f"SELECT post_id, tier, total_score, screen_status, tags_json, reason FROM post_scores WHERE post_id IN ({placeholders})",
                 ids,
             ).fetchall():
                 score_map[int(srow["post_id"])] = {
                     "tier": srow["tier"],
                     "total_score": srow["total_score"],
                     "screen_status": srow["screen_status"],
+                    "tags_json": srow["tags_json"],
+                    "reason": srow["reason"],
                 }
         ts = int(time()) if now_ts is None else now_ts
-        interests, new_sources = recommendation_context(db, ts)
-        ranked = rank_recommend(rows, score_map, now_ts=ts, interests=interests,
+        if signals.mode(db):
+            interests, new_sources = {}, recent_sources(db, ts)
+        else:
+            interests, new_sources = recommendation_context(db, ts)
+        from . import recommendations
+        blocked = recommendations.blocked_targets(db, "block_source")
+        rows = [r for r in rows if r["source"] not in blocked]
+        info = recommendations.describe(db, rows, score_map, ts)
+        rows = [r for r in rows if r["id"] in info]
+        changes = {pid: n["affinity"] + n["correction"] - 2*n["seen"] for pid,n in info.items()}
+        ranked = rank_recommend(rows, score_map, now_ts=ts, adjustments=changes,
+                                interests=interests,
                                 new_sources=new_sources, db=db)
+        ranked = recommendations.mix(ranked, info, recommendations.settings(db).ratios())
+        if comparison is not None:
+            comparison["generic"] = rank_recommend(ranked, score_map, now_ts=ts, new_sources=new_sources)
+            comparison["timeline"] = rank_latest(ranked)
+        if notes is not None:
+            notes.update((r["id"], info[r["id"]]) for r in ranked)
         return ranked, all_hidden
     # shortcut: in-memory ranking is deterministic and exact for personal libraries; push sorting into SQLite when exceeding ~10k posts.
     return rank_rows(rows, mode), all_hidden
 
 
-def save_feed_snapshot(db, *, token: str, mode: str, topic: str | None, post_snapshot: int, ordered_ids: list[int], ts: int) -> None:
+def save_feed_snapshot(db, *, token: str, mode: str, topic: str | None, post_snapshot: int, ordered_ids: list[int], notes: dict, ts: int) -> None:
+    # Preserve the original ID list for old clients and compress repeated explanations.
+    reasons = json.dumps([notes[pid] for pid in ordered_ids], ensure_ascii=False, separators=(",", ":"))
     db.execute(
-        """INSERT OR REPLACE INTO feed_snapshots(token, mode, topic, post_snapshot, ordered_ids_json, created_at)
-        VALUES(?,?,?,?,?,?)""",
-        (token, mode, topic or "", post_snapshot, json.dumps(ordered_ids), ts),
+        """INSERT OR REPLACE INTO feed_snapshots(
+            token, mode, topic, post_snapshot, ordered_ids_json, created_at, reasons)
+        VALUES(?,?,?,?,?,?,?)""",
+        (token, mode, topic or "", post_snapshot, json.dumps(ordered_ids), ts,
+         zlib.compress(reasons.encode(), level=1)),
     )
     old_rows = db.execute(
         "SELECT token FROM feed_snapshots ORDER BY created_at DESC, rowid DESC LIMIT -1 OFFSET 64"
@@ -373,18 +404,21 @@ def save_feed_snapshot(db, *, token: str, mode: str, topic: str | None, post_sna
         db.executemany("DELETE FROM feed_snapshots WHERE token=?", [(r["token"],) for r in old_rows])
 
 
-def load_feed_snapshot(db, *, token: str, mode: str) -> tuple[int, list[int]] | None:
+def load_feed_snapshot(db, *, token: str, mode: str):
     row = db.execute(
-        "SELECT post_snapshot, ordered_ids_json FROM feed_snapshots WHERE token=? AND mode=?",
+        "SELECT post_snapshot, ordered_ids_json, reasons FROM feed_snapshots WHERE token=? AND mode=?",
         (token, mode),
     ).fetchone()
     if not row:
         return None
     try:
         ids = [int(x) for x in json.loads(row["ordered_ids_json"])]
-    except (ValueError, TypeError):
+        notes = {}
+        if row["reasons"]:
+            notes = dict(zip(ids, json.loads(zlib.decompress(row["reasons"])), strict=True))
+    except (ValueError, TypeError, zlib.error):
         return None
-    return int(row["post_snapshot"]), ids
+    return int(row["post_snapshot"]), ids, notes
 
 
 class StateUpdate(BaseModel):
@@ -708,6 +742,7 @@ def register(routes, directory, now=time):
             raise HTTPException(400, "频道名称不能为空")
         ts = int(now())
         with database(directory) as db:
+            db.execute("DELETE FROM feed_snapshots WHERE mode='recommend'")
             if payload.hidden:
                 db.execute(
                     """INSERT INTO hidden_topics(topic, hidden_at) VALUES(?, ?)
@@ -726,6 +761,7 @@ def register(routes, directory, now=time):
         )
         with database(directory) as db:
             db.execute("BEGIN IMMEDIATE")
+            db.execute("DELETE FROM feed_snapshots WHERE mode='recommend'")
             db.execute("DELETE FROM hidden_topics")
             db.executemany(
                 "INSERT INTO hidden_topics(topic, hidden_at) VALUES(?, ?)",

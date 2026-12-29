@@ -244,6 +244,7 @@ struct PostCommentsResponse: Codable {
 }
 
 struct Post: Codable, Identifiable {
+  var recommendation: Recommendation? = nil
   let id: Int
   let title, body, author, source, topic: String
   let published: Int?
@@ -560,6 +561,10 @@ struct Home: View {
   @State private var loading = false
   @State private var updateError = false
   @State private var mode = "edition"
+  @State private var didStart = false
+  @State private var reselect = 0
+  @AppStorage("shiqu.start") private var startup = "last"
+  @AppStorage("shiqu.lastMode") private var lastMode = "edition"
   @State private var generation = 0
   @State private var editionRefreshToken = 0
 
@@ -624,6 +629,7 @@ struct Home: View {
   private func selectMode(_ nextMode: String) {
     guard nextMode != mode else { return }
     mode = nextMode
+    lastMode = nextMode
     generation += 1
     feed.posts = []
     feed.cursor = nil
@@ -636,7 +642,7 @@ struct Home: View {
     showingCache = false
     consecutiveOfflineFailures = 0
     guard nextMode != "edition" else { return }
-    restoreCachedMode(nextMode)
+    if nextMode != "recommend" { restoreCachedMode(nextMode) }
     // Re-rank on entry even when interests changed without new posts.
     let action: Load = (nextMode == "recommend" || feed.snapshot == nil) ? .accept : .refresh
     Task { await fetch(action) }
@@ -768,7 +774,7 @@ struct Home: View {
 
   @MainActor
   func watch() async {
-    if mode != "edition" && feed.snapshot == nil {
+    if mode != "edition" && mode != "recommend" && feed.snapshot == nil {
       restoreCachedMode(mode)
       await fetch()
     }
@@ -840,7 +846,9 @@ struct Home: View {
       }.padding(.horizontal, 20).padding(.vertical, 8)
       modeTabsRow
         .padding(.horizontal, 20)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .frame(minHeight: 44)
+      if mode == "recommend" { StyleRow(reader: reader, store: store) }
       TabView(
         selection: Binding(
           get: { mode },
@@ -853,7 +861,7 @@ struct Home: View {
               DailyEditionView(
                 reader: reader,
                 store: store,
-                scrollToTopToken: mode == "edition" ? scrollToTopToken : 0,
+                scrollToTopToken: mode == "edition" ? scrollToTopToken + reselect : 0,
                 refreshToken: editionRefreshToken,
                 onSwitchMode: { next in
                   withAnimation(.easeInOut(duration: 0.2)) { selectMode(next) }
@@ -867,7 +875,7 @@ struct Home: View {
                 targetMode: value,
                 statusLine: statusLine,
                 importing: importing,
-                scrollToTopToken: scrollToTopToken,
+                scrollToTopToken: scrollToTopToken + reselect,
                 onImport: { Task { await importFeed() } },
                 onFetch: { action in await fetch(action) },
                 onSwitchMode: { next in
@@ -889,6 +897,12 @@ struct Home: View {
       }
     }
     .toolbar(.hidden, for: .navigationBar)
+    .onAppear {
+      guard !didStart else { return }
+      didStart = true
+      let initial = startup == "last" ? lastMode : startup
+      if modes.contains(where: { $0.0 == initial }) { selectMode(initial) }
+    }
     .task { await watch() }
     .onChange(of: store.preferencesSyncedVersion) { _, _ in
       if mode == "edition" {
@@ -920,7 +934,8 @@ struct Home: View {
         let value = entry.0
         let label = entry.1
         Button {
-          withAnimation(.easeInOut(duration: 0.2)) { selectMode(value) }
+          if mode == value { reselect += 1 }
+          else { withAnimation(.easeInOut(duration: 0.2)) { selectMode(value) } }
         } label: {
           Text(label)
             .font(.headline)
@@ -998,29 +1013,30 @@ private struct HomeFeedPage: View {
       ScrollView {
         VStack(spacing: 0) {
           Color.clear.frame(height: 0).id("home-top-\(targetMode)")
-          HStack(spacing: 12) {
-            if !statusLine.isEmpty {
-              Text(statusLine).font(.caption).foregroundStyle(.secondary)
-                .lineLimit(1)
-                .accessibilityIdentifier("sync-status")
+          if targetMode != "recommend" {
+            HStack(spacing: 12) {
+              if !statusLine.isEmpty {
+                Text(statusLine).font(.caption).foregroundStyle(.secondary)
+                  .lineLimit(1)
+                  .accessibilityIdentifier("sync-status")
+              }
+              Spacer()
+              Button(action: onImport) {
+                HStack(spacing: 6) {
+                  if importing { ProgressView().controlSize(.mini).tint(.black) }
+                  Text(importing ? "更新中" : "立即更新")
+                }.font(.caption.bold()).foregroundStyle(.black)
+                  .padding(.horizontal, 12).padding(.vertical, 7)
+                  .background(Theme.brandYellow, in: Capsule())
+                  .frame(minHeight: 44)
+              }
+              .disabled(importing)
+              .opacity(importing ? 0.45 : 1.0)
+              .font(.subheadline.bold())
             }
-            Spacer()
-            Button(action: onImport) {
-              HStack(spacing: 6) {
-                if importing { ProgressView().controlSize(.mini).tint(.black) }
-                Text(importing ? "更新中" : "立即更新")
-              }.font(.caption.bold()).foregroundStyle(.black)
-                .padding(.horizontal, 12).padding(.vertical, 7)
-                .background(Theme.brandYellow, in: Capsule())
-                .frame(minHeight: 44)
-            }
-            .disabled(importing)
-            .opacity(importing ? 0.45 : 1.0)
-            .font(.subheadline.bold())
+            .padding(.horizontal, 16)
+            .padding(.top, 6)
           }
-          .padding(.horizontal, 16)
-          .padding(.top, 6)
-
           if feed.posts.isEmpty {
             VStack(spacing: 12) {
               if feed.failed {
@@ -1118,6 +1134,118 @@ private struct HomeFeedPage: View {
       .padding(24)
     } else {
       Text(feed.posts.isEmpty ? "暂无文章" : "已经到底了").foregroundStyle(.secondary).padding()
+    }
+  }
+}
+
+struct Recommendation: Codable {
+  let bucket, topic: String
+  let matches, relaxed: [String]
+  let quality, qualityReason: String?
+  let correction: Double?
+  let affinity: Double
+  let seen: Bool
+
+  var reason: String {
+    if let correction, correction > 0 { return "更多 · " + topic }
+    if let match = matches.first { return "兴趣 · " + match }
+    return bucket == "new" ? "探索 · " + topic : "延伸阅读"
+  }
+}
+
+private struct ReadingStyle: Codable {
+  var style = "balanced"
+  var custom = [60, 25, 15]
+  static let choices = [("focused", "专注"), ("balanced", "均衡"), ("explore", "探索"), ("custom", "自定义")]
+  var name: String { Self.choices.first { $0.0 == style }?.1 ?? "均衡" }
+}
+
+private struct StyleRow: View {
+  let reader: Reader
+  @ObservedObject var store: LibraryStore
+  @Environment(\.colorScheme) private var scheme
+  @State private var value = ReadingStyle()
+  @State private var managing = false
+  @State private var draft = ReadingStyle().custom
+  @State private var editing = false
+  @State private var saving = false
+  @State private var failed = false
+
+  func choose(_ style: String) {
+    var next = value
+    next.style = style
+    if style == "custom" { next.custom = draft }
+    saving = true
+    Task {
+      defer { saving = false }
+      do {
+        value = try await reader.load("/v1/recommendations", method: "PUT", body: JSONEncoder().encode(next))
+        editing = false
+        store.notifyEventsChanged()
+      } catch { failed = true }
+    }
+  }
+
+  var body: some View {
+    HStack {
+      Text("为你推荐").font(.subheadline.bold())
+      Spacer()
+      Menu {
+        ForEach(ReadingStyle.choices, id: \.0) { key, label in
+          Button(label) {
+            if key == "custom" { draft = value.custom; editing = true }
+            else { choose(key) }
+          }
+        }
+        Divider()
+        Button("管理推荐反馈") { managing = true }
+      } label: {
+        HStack(spacing: 5) {
+          Text(value.name)
+          Image(systemName: "chevron.down").font(.caption2.bold())
+        }
+        .font(.subheadline.bold()).foregroundStyle(Theme.tagForeground(scheme))
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .background(Theme.tagBackground(scheme), in: Capsule())
+        .frame(minHeight: 44)
+      }.accessibilityIdentifier("recommend-style").disabled(saving)
+    }
+    .padding(.horizontal, 18)
+    .background(Color(uiColor: .systemGroupedBackground))
+    .task {
+      do {
+        let saved: ReadingStyle = try await reader.load("/v1/recommendations")
+        guard saved.custom.count == 3 else { throw URLError(.cannotParseResponse) }
+        value = saved
+      }
+      catch { if !Task.isCancelled { failed = true } }
+    }
+    .sheet(isPresented: $managing) { FeedbackManager(reader: reader, store: store) }
+    .sheet(isPresented: $editing) {
+      NavigationStack {
+        Form {
+          ForEach(0..<3, id: \.self) { i in
+            Stepper("\(["已知", "延伸", "陌生"][i])  \(draft[i])%", value: $draft[i], in: 0...100, step: 5)
+          }
+          Text("当前合计 \(draft.reduce(0,+))%，三项之和须为 100%。").font(.footnote)
+          Button("保存") { choose("custom") }.disabled(saving || draft.reduce(0,+) != 100)
+        }.navigationTitle("自定义比例")
+        .toolbar { Button("取消") { editing = false } }
+      }
+    }
+    .alert("推荐风格同步失败", isPresented: $failed) { Button("知道了") {} }
+  }
+}
+
+struct StartupPicker: View {
+  @AppStorage("shiqu.start") private var startup = "last"
+  var body: some View {
+    Picker("启动栏目", selection: $startup) {
+      Text("上次栏目").tag("last")
+      Text("精选").tag("edition")
+      Text("推荐").tag("recommend")
+      Text("最新").tag("latest")
+      Text("热议").tag("hot")
     }
   }
 }
