@@ -9,13 +9,12 @@ from time import perf_counter, time
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 
-from . import ai, ai_edition, ai_runtime, interests, library, maintenance, reading, recommendations, source
+from . import VERSION, ai, ai_edition, ai_runtime, discovery, interests, library, maintenance, reading, recommendations, source
 from .auth import protected_routes
 from .net import FetchError
 from .storage import database, migrate
 
 ROOT = Path(__file__).parent
-VERSION = "1.0.1"
 ALLOWED_IMAGE_TYPES = {
     "image/png",
     "image/jpeg",
@@ -248,14 +247,17 @@ def create_app(
             }
 
     @routes.get("/v1/posts/{post_id}")
-    def detail(post_id: int):
+    def detail(post_id: int, explore: bool = False):
         observer = getattr(app.state, "observation", None)
         started = perf_counter()
         with database(directory) as db:
+            if explore and post_id not in discovery.eligible(db, int(now()), reserved=True):
+                raise HTTPException(404, "该探索内容已不可用")
             row = db.execute("SELECT * FROM posts WHERE id=?", (post_id,)).fetchone()
             if not row:
                 raise HTTPException(404, "找不到文章")
-            item = library.hydrate_posts(db, [row], include_blocks=True)[0]
+            item = (discovery.present(db, [row], detail=True) if explore
+                    else library.hydrate_posts(db, [row], include_blocks=True))[0]
             if observer:
                 enabled = db.execute("SELECT enabled FROM ai_settings WHERE id=1").fetchone()[0]
         item["discussions"] = source.discussions_for_post(directory, post_id)
@@ -264,6 +266,7 @@ def create_app(
         return item
 
     interests.register(routes, directory, now)
+    discovery.register(routes, directory, now)
     recommendations.register(routes, directory, now)
     reading.register(routes, directory, now)
     library.register(routes, directory, now)

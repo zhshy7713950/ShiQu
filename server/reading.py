@@ -12,7 +12,7 @@ from .storage import database
 class Visit(BaseModel):
     shared: bool = False
     post_id: int
-    scene: Literal["latest", "hot", "recommend", "edition", "channel", "discover",
+    scene: Literal["latest", "hot", "recommend", "edition", "channel", "discover", "explore",
                    "saves", "search", "history", "likes", "event"]
     progress: int = Field(default=0, ge=0, le=100)
     active_ms: int = Field(ge=0, le=2_147_483_647)
@@ -47,7 +47,7 @@ def register(routes, directory, now):
             mode = signals.mode(db)
             if mode is None:
                 # Only qualify the existing history marker for an optional future import.
-                if active_ms:
+                if active_ms and visit.scene != "explore":
                     db.execute("UPDATE read_history SET qualified_at=read_at WHERE post_id=?", (visit.post_id,))
                 return {"recorded": False}
             if mode != "active":
@@ -70,5 +70,5 @@ def register(routes, directory, now):
                 db.execute("UPDATE read_history SET qualified_at=read_at WHERE post_id=?", (visit.post_id,))
             if not previous or previous["learnable"]:
                 signals.visit_signals(db, visit.post_id, active_ms, visit.progress, visit.shared,
-                                      int(now()), previous)
+                                      int(now()), previous, explore=visit.scene == "explore")
             return {"recorded": True}

@@ -15,6 +15,8 @@ from urllib.parse import quote, urljoin, urlsplit
 
 import certifi
 
+from . import VERSION
+
 REDIRECT_STATUSES = {301, 302, 303, 307, 308}
 _DOH_ENDPOINTS = (
     ("223.5.5.5", "/resolve"),
@@ -386,7 +388,7 @@ def safe_post_json(
 
     body_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     req_headers = {
-        "User-Agent": "Shiqu/1.0.1 (+personal-reader)",
+        "User-Agent": f"Shiqu/{VERSION} (+personal-reader)",
         "Content-Type": "application/json",
         "Accept": "application/json",
         "Host": host if (parts.port is None or parts.port == 443) else f"{host}:{port}",

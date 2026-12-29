@@ -305,6 +305,15 @@ def fixture(directory):
         with database(directory) as db:
             db.execute("UPDATE posts SET link='http://127.0.0.1:8766/healthz' WHERE id=25")
 
+    @app.post("/fixture/m14")
+    def discovery(count: int = 25):
+        with database(directory) as db:
+            for pid, topic in enumerate("技术 科技 社区 太空 在路上 见闻 设计 讨论 工具 旅行 宝藏网站 家庭实验室 人文 生活 动手做 科学 城市观察 城市漫步".split(), 1):
+                db.execute("UPDATE posts SET topic=?,reply_count=? WHERE id=?", (topic, pid if pid <= 4 else None, pid))
+
+            db.execute("""INSERT INTO entries(source,guid,post,source_id)
+                SELECT 'NASA',id,id,(SELECT id FROM sources WHERE name='NASA') FROM posts WHERE id<=?""", (count,))
+
     @app.post("/fixture/m13-local")
     def local_article():
         with database(directory) as db:

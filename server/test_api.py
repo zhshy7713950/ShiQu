@@ -247,7 +247,7 @@ class Deployment(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             data = response.json()
             self.assertEqual(data["ok"], True)
-            self.assertEqual(data["version"], "1.0.1")
+            self.assertEqual(data["version"], "1.1.0")
             self.assertTrue(data["arch"])
             self.assertNotIn("account", data)
 

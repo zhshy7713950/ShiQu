@@ -244,6 +244,7 @@ struct PostCommentsResponse: Codable {
 }
 
 struct Post: Codable, Identifiable {
+  var exploration_topic: String? = nil
   var recommendation: Recommendation? = nil
   let id: Int
   let title, body, author, source, topic: String

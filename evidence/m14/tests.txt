@@ -1,0 +1,17 @@
+Ran 156 tests in 65.893s
+OK
+Test Case '-[ShiquUITests.ReadingTests testM12Fresh]' passed (17.981 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM12Import]' passed (28.947 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM13LocalScore]' passed (13.496 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV55Progress]' passed (16.968 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV55QuickExitAndOfflineOriginal]' passed (28.635 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV57Profile]' passed (35.786 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV58Controls]' passed (21.449 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV59Stats]' passed (20.497 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV63]' passed (23.222 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV63RememberOrPin]' passed (28.897 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV64]' passed (38.611 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV66]' passed (27.319 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV68]' passed (28.985 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV69]' passed (30.306 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV69ShortBox]' passed (17.149 seconds).

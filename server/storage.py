@@ -166,6 +166,9 @@ def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_s
         db.execute("""CREATE TABLE IF NOT EXISTS recommendation_samples(
             token TEXT PRIMARY KEY, created INTEGER NOT NULL, payload TEXT NOT NULL)""")
         db.execute("CREATE TABLE IF NOT EXISTS recommendation_style(id INTEGER PRIMARY KEY, value TEXT NOT NULL)")
+        db.execute("""CREATE TABLE IF NOT EXISTS discovery_draws(
+            post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
+            ts INTEGER NOT NULL, mode TEXT NOT NULL, position INTEGER NOT NULL)""")
         db.execute("""CREATE TABLE IF NOT EXISTS recommendation_seen(
             post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE, ts INTEGER NOT NULL)""")
         _ensure_column(db, "interest_settings", "cutoff", "INTEGER NOT NULL DEFAULT 0")
@@ -180,6 +183,7 @@ def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_s
             kind TEXT NOT NULL, occurred_at INTEGER NOT NULL, UNIQUE(post_id,kind))""")
         for table in ("learning_signals", "retired_signals"):
             _ensure_column(db, table, "prior_read", "INTEGER")
+            _ensure_column(db, table, "multiplier", "REAL NOT NULL DEFAULT 1")
         if initial:
             _seed_learning(db)
     with database(directory) as db:

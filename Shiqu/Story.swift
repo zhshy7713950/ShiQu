@@ -497,6 +497,7 @@ struct Detail: View {
   @ObservedObject var store: LibraryStore
   let id: Int
   let scene: String
+  private var exploring: Bool { scene == "explore" }
   var ranking: Recommendation? = nil
   var allowEvent = true
   @State private var explain = false
@@ -582,7 +583,9 @@ struct Detail: View {
     coverFailed = false
     offlineCached = false
     do {
-      let loaded: Post = try await reader.load("/v1/posts/\(id)")
+      let query = exploring ? "?explore=true" : ""
+      let loaded: Post = try await reader.load("/v1/posts/\(id)" + query)
+      try Task.checkCancellation()
       story = loaded
       let resolved = loaded.ai_title ?? store.knownAITitles[id]
       aiTitle = resolved
@@ -607,7 +610,7 @@ struct Detail: View {
         await attachActiveFullTranslateIfNeeded()
       }
     } catch {
-      if let cached = FeedCache.loadDetail(id: id, server: reader.base.absoluteString, token: reader.token) {
+      if !exploring, let cached = FeedCache.loadDetail(id: id, server: reader.base.absoluteString, token: reader.token) {
         story = cached
         aiTitle = cached.ai_title ?? store.knownAITitles[id]
         aiSummary = cached.ai_summary

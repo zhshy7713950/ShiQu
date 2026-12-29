@@ -1,0 +1,102 @@
+V61 · synthetic, equal time and quality
+cold [2, 1]
+recommend [1, 2]
+latest [2, 1]
+hot [2, 1]
+disable [2, 1]
+resume [1, 2]
+reset [2, 1]
+V62 · 62 candidates
+focused {'known': 16, 'related': 3, 'new': 1}
+[1, 22, 42, 21, 20, 19, 13, 18, 2, 17] sources 8 topics {'数据库': 2, '自托管': 2, '技术': 1, '编程语言': 1, '设计工具': 1, '航天': 2, '天文': 1}
+[16, 41, 15, 14, 12, 11, 10, 40, 9, 8] sources 7 topics {'编程语言': 2, '技术': 2, '数据库': 2, '设计工具': 2, '自托管': 1, '航天': 1}
+explore {'known': 8, 'related': 6, 'new': 6}
+[1, 42, 2, 22, 41, 62, 21, 40, 61, 20] sources 6 topics {'数据库': 2, '技术': 3, '天文': 1, '自托管': 1, '地理': 1, '编程语言': 1, '美术': 1}
+[19, 39, 60, 13, 38, 59, 18, 37, 58, 17] sources 5 topics {'设计工具': 1, '技术': 3, '编程': 1, '航天': 2, '气候': 1, '建筑': 1, '自托管': 1}
+balanced {'known': 12, 'related': 5, 'new': 3}
+[1, 42, 22, 2, 21, 20, 41, 19, 13, 40] sources 6 topics {'数据库': 2, '技术': 3, '自托管': 1, '天文': 1, '编程语言': 1, '设计工具': 1, '航天': 1}
+[62, 18, 17, 39, 16, 15, 61, 14, 38, 12] sources 7 topics {'地理': 1, '航天': 1, '自托管': 2, '技术': 2, '编程语言': 1, '数据库': 1, '美术': 1, '设计工具': 1}
+V65 · synthetic parity votes, not human judgments
+AI off, pinned model-a, pinned model-b: identical frozen groups, zero ledger entries
+distinct 20 {
+  "version": "m13.1",
+  "created": 1798423200,
+  "pool": 62,
+  "groups": {
+    "generic": {
+      "ids": [
+        62,
+        61,
+        60,
+        59,
+        58,
+        57,
+        56,
+        55,
+        54,
+        53
+      ],
+      "count": 10,
+      "sources": 7,
+      "missing": 0,
+      "worth": 5
+    },
+    "timeline": {
+      "ids": [
+        62,
+        61,
+        60,
+        59,
+        58,
+        57,
+        56,
+        55,
+        54,
+        53
+      ],
+      "count": 10,
+      "sources": 7,
+      "missing": 0,
+      "worth": 5
+    },
+    "personal": {
+      "ids": [
+        1,
+        42,
+        22,
+        2,
+        21,
+        20,
+        41,
+        19,
+        13,
+        40
+      ],
+      "count": 10,
+      "sources": 6,
+      "missing": 0,
+      "worth": 5
+    }
+  }
+}
+V62 · single known topic
+1 known 数据库
+22 known 数据库
+42 related 技术
+21 known 数据库
+20 known 数据库
+2 new 天文 目标分组合格候选不足
+41 related 技术 目标分组合格候选不足
+62 new 地理 目标分组合格候选不足
+40 related 技术 目标分组合格候选不足
+39 related 技术 目标分组合格候选不足
+19 known 数据库
+13 known 数据库
+18 known 数据库
+17 known 数据库
+61 new 美术 目标分组合格候选不足
+38 related 技术 目标分组合格候选不足
+60 new 编程 目标分组合格候选不足
+37 related 技术 目标分组合格候选不足
+59 new 气候 目标分组合格候选不足
+36 related 技术 目标分组合格候选不足

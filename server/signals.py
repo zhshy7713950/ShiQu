@@ -27,16 +27,16 @@ def cancel(db, post, kind):
     db.execute("DELETE FROM learning_signals WHERE post_id=? AND kind=?", (post, kind))
 
 
-def visit_signals(db, post, active_ms, progress, shared, ts, previous):
+def visit_signals(db, post, active_ms, progress, shared, ts, previous, *, explore=False):
     # Only fresh crossings can advance an interest past its deletion boundary.
     prior = previous or {"active_ms": 0, "progress": 0, "shared": False}
     kinds = []
     prior_read = None
     if shared and not prior["shared"]:
         kinds.append("shared")
-    if active_ms and not prior["active_ms"]:
+    if not explore and active_ms and not prior["active_ms"]:
         kinds.append("read")
-        if db.execute("""SELECT 1 FROM reading_sessions WHERE post_id=? AND active_ms>0 AND learnable=1
+        if db.execute("""SELECT 1 FROM reading_sessions WHERE post_id=? AND active_ms>0 AND learnable=1 AND scene!='explore'
                          LIMIT 1 OFFSET 1""", (post,)).fetchone():
             kinds.append("reread")
             prior_read = db.execute("SELECT seq FROM learning_signals WHERE post_id=? AND kind='read'", (post,)).fetchone()
@@ -45,18 +45,26 @@ def visit_signals(db, post, active_ms, progress, shared, ts, previous):
     if active_ms and prior["progress"] <= 80 < progress:
         kinds.append("progress")
     for kind in kinds:
-        db.execute("""INSERT OR REPLACE INTO learning_signals(post_id,kind,occurred_at,prior_read)
-            VALUES(?,?,?,?)""", (post, kind, ts, prior_read[0] if prior_read and kind == "reread" else None))
+        multiplier = 0.3 if explore and kind in READ_KINDS else 1
+        # A later random visit cannot replace or refresh a stronger normal signal.
+        db.execute("""INSERT OR REPLACE INTO learning_signals(post_id,kind,occurred_at,prior_read,multiplier)
+            SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM learning_signals
+                WHERE post_id=? AND kind=? AND multiplier>?)""",
+            (post, kind, ts, prior_read[0] if prior_read and kind == "reread" else None,
+             multiplier, post, kind, multiplier))
 
 
-def _read_factor(kinds):
-    total = sum(POINTS[k] for k in kinds if k in READ_KINDS)
+def _read_factor(parts):
+    total = sum(v for k, v in parts.items() if k in READ_KINDS)
     return READ_CAP / max(READ_CAP, total)
 
 
+def _points(events):
+    return {r["kind"]: round(POINTS[r["kind"]] * r["multiplier"], 4) for r in events}
+
+
 def score(db, post):
-    parts = {row[0]: POINTS[row[0]] for row in db.execute(
-        "SELECT kind FROM learning_signals WHERE post_id=?", (post,))}
+    parts = _points(db.execute("SELECT kind,multiplier FROM learning_signals WHERE post_id=?", (post,)))
     factor = _read_factor(parts)
     return {"points": parts, "total": round(sum(v * factor if k in READ_KINDS else v for k, v in parts.items()), 4)}
 
@@ -102,8 +110,8 @@ def retain_windows(db, ts, ids):
     rows = db.execute(f"""SELECT s.*,p.title,substr(p.body,1,4000) AS body,p.topic,p.source,sc.tags_json
         FROM learning_signals s JOIN posts p ON p.id=s.post_id LEFT JOIN post_scores sc ON sc.post_id=p.id
         WHERE s.post_id IN ({marks}) AND occurred_at>?""", (*ids, ts-180*DAY))
-    db.executemany("INSERT INTO retired_signals VALUES(?,?,?,?,?,?)",
-        ((r["seq"], keys[r["post_id"]], r["occurred_at"], r["kind"], json.dumps(list(dimensions(r))), r["prior_read"]) for r in rows))
+    db.executemany("INSERT INTO retired_signals VALUES(?,?,?,?,?,?,?)",
+        ((r["seq"], keys[r["post_id"]], r["occurred_at"], r["kind"], json.dumps(list(dimensions(r))), r["prior_read"], r["multiplier"]) for r in rows))
 
 
 def _groups(db, rows, ts):
@@ -139,11 +147,12 @@ def aggregate(db, ts):
             if not current:
                 continue
             item = result.setdefault((dimension, name), empty_item(dimension, name))
-            factor = _read_factor(e["kind"] for e in current)
+            parts = _points(current)
+            factor = _read_factor(parts)
             for event in current:
                 age = max(0, ts - event["occurred_at"]) / DAY
                 kind = event["kind"]
-                points = POINTS[kind]
+                points = parts[kind]
                 if kind in READ_KINDS:
                     points *= factor
                 item["basis"][kind] += 1

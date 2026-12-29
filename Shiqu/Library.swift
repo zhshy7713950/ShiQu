@@ -60,18 +60,39 @@ struct StateUpdateResult: Decodable {
 }
 
 enum TopicStyle {
-  static func symbol(for topic: String) -> String {
-    switch topic {
-    case "在路上", "旅行": return "paperplane.fill"
-    case "动手做", "工具": return "wrench.and.screwdriver.fill"
-    case "家庭实验室": return "externaldrive.fill"
-    case "太空": return "moon.stars.fill"
-    case "科学": return "atom"
-    case "技术", "科技": return "chevron.left.forwardslash.chevron.right"
-    case "社区", "讨论": return "bubble.left.and.bubble.right.fill"
-    case "见闻", "宝藏网站": return "antenna.radiowaves.left.and.right"
-    default: return "tag.fill"
+  static let icons = [
+    "技术": ("chevron.left.forwardslash.chevron.right", "代码"), "科技": ("cpu", "芯片"),
+    "社区": ("bubble.left.and.bubble.right", "双对话框"), "讨论": ("quote.opening", "引号"),
+    "动手做": ("wrench.adjustable", "扳手"), "工具": ("briefcase", "工具箱"),
+    "太空": ("moon.stars", "环行星"), "科学": ("flask", "烧瓶"),
+    "在路上": ("signpost.right.and.left", "路标"), "旅行": ("suitcase.rolling", "行李箱"),
+    "见闻": ("binoculars", "望远镜"), "宝藏网站": ("shippingbox", "宝箱"),
+    "家庭实验室": ("house", "房屋"), "设计": ("pencil.tip", "笔尖"),
+    "人文": ("book", "书本"), "生活": ("cup.and.saucer", "茶杯")
+  ]
+
+  static func symbol(for topic: String) -> String { icons[topic]?.0 ?? "tag" }
+
+  @ViewBuilder
+  static func glyph(_ topic: String, among names: [String] = []) -> some View {
+    if topic == "太空" {
+      ZStack {
+        Circle().stroke(lineWidth: 1.8).frame(width: 17, height: 17)
+        Ellipse().stroke(lineWidth: 1.6).frame(width: 27, height: 7).rotationEffect(.degrees(-26))
+      }
+    } else if let icon = icons[topic] {
+      Image(systemName: icon.0)
+    } else {
+      Text(shortName(topic, among: names)).font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.45)
     }
+  }
+
+  static func shortName(_ topic: String, among names: [String]) -> String {
+    var length = 2
+    while length < topic.count && names.contains(where: { $0 != topic && $0.hasPrefix(topic.prefix(length)) }) {
+      length += 1
+    }
+    return String(topic.prefix(length))
   }
 
   static func tint(for topic: String, scheme: ColorScheme = .light) -> Color {
@@ -688,6 +709,7 @@ struct PostThumb: View {
   let reader: Reader
   let post: Post
   var size: CGSize = CGSize(width: 78, height: 66)
+  var channels: [String] = []
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
@@ -699,7 +721,7 @@ struct PostThumb: View {
       ZStack {
         RoundedRectangle(cornerRadius: 11)
           .fill(TopicStyle.background(for: post.topic, scheme: scheme))
-        Image(systemName: TopicStyle.symbol(for: post.topic))
+        TopicStyle.glyph(post.topic, among: channels)
           .font(.title3)
           .foregroundStyle(TopicStyle.tint(for: post.topic, scheme: scheme))
       }

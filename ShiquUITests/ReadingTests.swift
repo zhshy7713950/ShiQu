@@ -57,6 +57,116 @@ final class ReadingTests: XCTestCase {
     }
   }
 
+  func testV66() {
+    fixture("m14")
+    openReader()
+    app.tabBars.buttons["发现"].tap()
+    for (name, icon) in [("技术", "代码"), ("科技", "芯片")] {
+      let link = app.buttons["channel-\(name)"]
+      XCTAssertTrue(link.waitForExistence(timeout: 6))
+      XCTAssertEqual(link.value as? String, icon)
+      capture("V66-\(name)")
+      link.tap()
+      XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 5))
+      app.navigationBars.buttons.firstMatch.tap()
+    }
+    let next = app.buttons["discover-next-batch"]
+    scrollTo(next)
+    capture("V66-hot")
+    fixture("offline")
+    next.tap()
+    XCTAssertTrue(app.staticTexts["热议加载失败"].waitForExistence(timeout: 6))
+    fixture("online")
+    app.buttons["重试"].firstMatch.tap()
+    let reset = app.buttons["discover-reset-batch"]
+    XCTAssertTrue(reset.waitForExistence(timeout: 6))
+    reset.tap()
+    XCTAssertTrue(next.waitForExistence(timeout: 6))
+  }
+
+  func testV68() {
+    fixture("m14")
+    openReader()
+    app.tabBars.buttons["发现"].tap()
+    let banner = app.buttons["discover-banner"]
+    XCTAssertTrue(banner.waitForExistence(timeout: 6))
+    let initialY = banner.frame.minY
+    banner.tap()
+    let next = app.buttons["再来一篇"]
+    XCTAssertTrue(next.waitForExistence(timeout: 6))
+    XCTAssertTrue(app.buttons["detail-save"].waitForExistence(timeout: 6))
+    let title = app.staticTexts["detail-original-title"]
+    let first = title.label
+    XCTAssertFalse(first.isEmpty)
+    capture("V68-roam")
+    next.tap()
+    XCTAssertTrue(app.buttons["detail-save"].waitForExistence(timeout: 6))
+    let changed = NSPredicate(format: "exists == true AND label != %@ AND label != ''", first)
+    wait(for: [expectation(for: changed, evaluatedWith: title)], timeout: 6)
+    app.buttons["探索频道"].tap()
+    XCTAssertTrue(app.buttons["换个频道"].waitForExistence(timeout: 6))
+    let station = app.buttons["station"].firstMatch
+    XCTAssertTrue(station.waitForExistence(timeout: 5))
+    capture("V68-channel")
+    let target = station.label
+    station.tap()
+    let item = app.buttons["explore-item"].firstMatch
+    wait(for: [expectation(for: NSPredicate(format: "value == %@", target), evaluatedWith: item)], timeout: 6)
+    app.buttons["explore-item"].firstMatch.tap()
+    XCTAssertTrue(app.buttons["detail-save"].waitForExistence(timeout: 6))
+    app.buttons["返回"].tap()
+    app.buttons["返回发现"].tap()
+    XCTAssertTrue(banner.waitForExistence(timeout: 6))
+    XCTAssertEqual(banner.frame.minY, initialY, accuracy: 2)
+    fixture("offline")
+    banner.tap()
+    XCTAssertTrue(app.staticTexts["暂时无法探索"].waitForExistence(timeout: 6))
+    app.buttons["返回发现"].tap()
+    XCTAssertTrue(banner.waitForExistence(timeout: 6))
+    fixture("online")
+  }
+
+  func testV69() {
+    fixture("m14")
+    openReader()
+    app.tabBars.buttons["发现"].tap()
+    app.buttons["今日盲盒"].tap()
+    XCTAssertTrue(app.buttons["查看盲盒全部文章"].waitForExistence(timeout: 6))
+    capture("V69-card")
+    app.buttons["查看盲盒全部文章"].tap()
+    let cards = app.buttons.matching(identifier: "explore-item")
+    XCTAssertEqual(cards.count, 5)
+    XCTAssertEqual(Set(cards.allElementsBoundByIndex.map { $0.value as? String }).count, 5)
+    capture("V69-five")
+    var titles: Set<String> = []
+    for i in 0..<5 {
+      cards.element(boundBy: i).tap()
+      XCTAssertTrue(app.buttons["detail-save"].waitForExistence(timeout: 6))
+      XCTAssertTrue(titles.insert(app.staticTexts["detail-original-title"].label).inserted)
+      app.buttons["返回"].tap()
+      XCTAssertTrue(app.staticTexts["已读 \(i + 1) / 5"].waitForExistence(timeout: 6))
+    }
+  }
+
+  func testV69ShortBox() {
+    fixture("m14?count=2")
+    openReader()
+    app.tabBars.buttons["发现"].tap()
+    app.buttons["今日盲盒"].tap()
+    XCTAssertTrue(app.staticTexts["已读 0 / 2"].waitForExistence(timeout: 6))
+    app.buttons["查看盲盒全部文章"].tap()
+    XCTAssertEqual(app.buttons.matching(identifier: "explore-item").count, 2)
+    capture("V69-two")
+    app.buttons["随机漫游"].tap()
+    XCTAssertTrue(app.staticTexts["暂时没有更多陌生内容"].waitForExistence(timeout: 6))
+    capture("V68-empty")
+    app.buttons["返回发现"].tap()
+    fixture("reset")
+    app.buttons["今日盲盒"].tap()
+    XCTAssertTrue(app.staticTexts["暂时没有更多陌生内容"].waitForExistence(timeout: 6))
+    capture("V69-empty")
+  }
+
   func testAccount() {
     app.launch()
     if !app.textFields["账号"].waitForExistence(timeout: 3) && app.buttons["我的"].exists {

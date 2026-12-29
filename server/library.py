@@ -75,8 +75,16 @@ def recent_sources(db, now_ts):
     )}
 
 
+def eligible_for_recommendation(row, score):
+    from . import ai_scoring
+
+    if score.get("tier") == "low" or score.get("screen_status") in ("filtered_promo", "duplicate"):
+        return False
+    return bool(score) or not ai_scoring.is_promotional(row["title"] or "", row["body"] or "")
+
+
 def rank_recommend(rows, score_map=None, *, now_ts=None, interests=None, new_sources=None, db=None, adjustments=None):
-    from . import ai_events, ai_scoring
+    from . import ai_events
 
     now_ts = int(time()) if now_ts is None else now_ts
     interests = interests or {}
@@ -95,14 +103,7 @@ def rank_recommend(rows, score_map=None, *, now_ts=None, interests=None, new_sou
         value = (60 if quality is None else quality) + affinity - age_hours / 2
         return (published < recent, tier, -value, -published, -row["id"])
 
-    eligible = []
-    for row in rows:
-        sc = scores.get(row["id"], {})
-        if sc.get("tier") == "low" or sc.get("screen_status") in ("filtered_promo", "duplicate"):
-            continue
-        if not sc and ai_scoring.is_promotional(row["title"] or "", row["body"] or ""):
-            continue
-        eligible.append(row)
+    eligible = [r for r in rows if eligible_for_recommendation(r, scores.get(r["id"], {}))]
     ordered = sorted(eligible, key=sort_key)
     # Fold before filling pages, otherwise a collapsed event can break page quotas.
     if db is not None:

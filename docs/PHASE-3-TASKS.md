@@ -2,7 +2,7 @@
 
 [定稿规格](PHASE-3.md) · [视觉基线](../prototype/tour-v5.png) · [集中验收](PHASE-3-ACCEPTANCE.md) · [首卡](../.scratch/phase-3/issues/54-upgrade.md)
 
-**设计已签收，开发自测 12/48，集中验收 0/9。** 只交付 iPhone 与 Z2S。C6 已取消，简报无通知。卡号承接二期 53，验收项同号。状态以本表为准。
+**设计已签收，开发自测 17/48，集中验收 0/9。** 只交付 iPhone 与 Z2S。C6 已取消，简报无通知。卡号承接二期 53，验收项同号。状态以本表为准。
 
 ## 发布计划
 
@@ -104,15 +104,17 @@
 
 ## M14 发现与随机探索
 
+2026-12-29 用户指定继续 66～70，基线 2f9c5e1。[1.1 候选演示](M14.md) · [自测证据](../evidence/m14/README.md)。未代签前批或启动真实试读。
+
 [集中验收](PHASE-3-ACCEPTANCE.md#m14) · 前置 M13 签收
 
 | 状态 | 开发卡 | 直接依赖 | 估算 | 验收 |
 | --- | --- | --- | ---: | --- |
-| 待开发 | [66 恢复发现页卡片与频道图标](../.scratch/phase-3/issues/66-discover.md) | 65 | 1.5 人日 | [V66](PHASE-3-ACCEPTANCE.md#v66) |
-| 待开发 | [67 抽取合格的陌生内容](../.scratch/phase-3/issues/67-pool.md) | 65 | 1.5 人日 | [V67](PHASE-3-ACCEPTANCE.md#v67) |
-| 待开发 | [68 随机漫游与探索频道](../.scratch/phase-3/issues/68-roam.md) | 66、67 | 1.5 人日 | [V68](PHASE-3-ACCEPTANCE.md#v68) |
-| 待开发 | [69 抽取五篇今日盲盒](../.scratch/phase-3/issues/69-box.md) | 67、66 | 1 人日 | [V69](PHASE-3-ACCEPTANCE.md#v69) |
-| 待开发 | [70 限制探索学习并交付 1.1](../.scratch/phase-3/issues/70-learning.md) | 68、69 | 1.5 人日 | [V70](PHASE-3-ACCEPTANCE.md#v70) |
+| 自测通过 | [66 恢复发现页卡片与频道图标](../.scratch/phase-3/issues/66-discover.md) | 65 | 1.5 人日 | [V66](PHASE-3-ACCEPTANCE.md#v66) |
+| 自测通过 | [67 抽取合格的陌生内容](../.scratch/phase-3/issues/67-pool.md) | 65 | 1.5 人日 | [V67](PHASE-3-ACCEPTANCE.md#v67) |
+| 自测通过 | [68 随机漫游与探索频道](../.scratch/phase-3/issues/68-roam.md) | 66、67 | 1.5 人日 | [V68](PHASE-3-ACCEPTANCE.md#v68) |
+| 自测通过 | [69 抽取五篇今日盲盒](../.scratch/phase-3/issues/69-box.md) | 67、66 | 1 人日 | [V69](PHASE-3-ACCEPTANCE.md#v69) |
+| 自测通过 | [70 限制探索学习并交付 1.1](../.scratch/phase-3/issues/70-learning.md) | 68、69 | 1.5 人日 | [V70](PHASE-3-ACCEPTANCE.md#v70) |
 
 <a id="m15"></a>
 

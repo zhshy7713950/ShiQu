@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 from time import time
 
 from .storage import database, migrate
-from . import signals
+from . import VERSION, signals
 
 DEFAULT_RETENTION_DAYS = 30
 DEFAULT_MEDIA_MAX_BYTES = 2 * 1024 * 1024 * 1024  # 2 GB
@@ -268,7 +268,7 @@ def _collect_counts(conn: sqlite3.Connection) -> dict[str, int]:
     }
 
 
-def backup_library(source_dir, output_path, now=time, version: str = "1.0.1") -> dict:
+def backup_library(source_dir, output_path, now=time, version: str = VERSION) -> dict:
     src_db = Path(source_dir) / "reader.sqlite"
     if not src_db.is_file():
         raise ValueError(f"找不到源数据库：{src_db}")
@@ -379,7 +379,6 @@ def restore_library(backup_path, target_dir) -> dict:
         except (ValueError, UnicodeDecodeError) as exc:
             raise ValueError("备份清单 manifest.json 已损坏") from exc
 
-        from .app import VERSION
         if not isinstance(manifest, dict) or not isinstance(manifest.get("version"), str):
             raise ValueError("备份版本缺失")
         version = manifest["version"].split(".")

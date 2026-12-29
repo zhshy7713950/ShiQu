@@ -19,11 +19,8 @@ struct DiscoverView: View {
     store.channels.filter { !$0.hidden }
   }
 
-  private var featuredChannel: ChannelItem? {
-    visibleChannels.first { $0.count > 0 } ?? visibleChannels.first
-  }
-
   func loadHot(offset: Int = 0) async {
+    guard !loadingHot else { return }
     loadingHot = true
     defer { loadingHot = false }
     var path = "/v1/discover/hot?offset=\(offset)&limit=3"
@@ -38,6 +35,7 @@ struct DiscoverView: View {
       hotError = false
       store.ingest(resp.items)
     } catch {
+      hotOffset = offset
       hotError = true
     }
   }
@@ -68,6 +66,20 @@ struct DiscoverView: View {
           VStack(alignment: .leading, spacing: 12) {
             Color.clear.frame(height: 0).id("discover-top")
             bannerCard
+            HStack {
+              NavigationLink {
+                Exploration(reader: reader, store: store, mode: .box)
+              } label: {
+                Label("今日盲盒", systemImage: "gift")
+              }
+              Spacer()
+              NavigationLink {
+                Exploration(reader: reader, store: store, mode: .channel)
+              } label: {
+                Label("随机选一站", systemImage: "map")
+              }
+            }
+            .font(.subheadline.bold()).padding(.horizontal, 12).frame(minHeight: 44)
 
           VStack(alignment: .leading, spacing: 14) {
             HStack {
@@ -103,7 +115,7 @@ struct DiscoverView: View {
                     ChannelFeedView(reader: reader, store: store, topic: channel.topic)
                   } label: {
                     VStack(spacing: 7) {
-                      Image(systemName: TopicStyle.symbol(for: channel.topic))
+                      TopicStyle.glyph(channel.topic, among: visibleChannels.map(\.topic))
                         .font(.title3)
                         .foregroundStyle(TopicStyle.tint(for: channel.topic, scheme: scheme))
                         .frame(width: 44, height: 44)
@@ -119,6 +131,8 @@ struct DiscoverView: View {
                     }
                   }
                   .buttonStyle(.plain)
+                  .accessibilityLabel(channel.topic)
+                  .accessibilityValue(TopicStyle.icons[channel.topic]?.1 ?? "")
                   .accessibilityIdentifier("channel-\(channel.topic)")
                 }
               }
@@ -175,7 +189,6 @@ struct DiscoverView: View {
               .padding(.vertical, 16)
             } else {
               ForEach(Array(hotItems.enumerated()), id: \.element.id) { idx, post in
-                if idx > 0 { Divider() }
                 NavigationLink {
                   Detail(reader: reader, store: store, id: post.id, scene: "discover")
                 } label: {
@@ -201,20 +214,16 @@ struct DiscoverView: View {
                       .foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 0)
-                    PostThumb(reader: reader, post: post, size: CGSize(width: 68, height: 56))
+                    PostThumb(reader: reader, post: post, size: CGSize(width: 68, height: 56), channels: visibleChannels.map(\.topic))
                   }
-                  .padding(.vertical, 4)
+                  .padding(14)
+                  .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("hot-item-\(post.id)")
               }
             }
           }
-          .padding(16)
-          .background(
-            Color(uiColor: .secondarySystemGroupedBackground),
-            in: RoundedRectangle(cornerRadius: 20)
-          )
           }
           .padding(12)
         }
@@ -228,7 +237,7 @@ struct DiscoverView: View {
       }
     }
     .toolbar(.hidden, for: .navigationBar)
-    .task { await reload() }
+    .task { if hotSnapshot == nil { await reload() } }
     .onChange(of: store.preferencesSyncedVersion) { _, _ in
       Task { await loadHot(offset: 0) }
     }
@@ -236,30 +245,20 @@ struct DiscoverView: View {
 
   @ViewBuilder
   private var bannerCard: some View {
-    if let featured = featuredChannel {
+    if !visibleChannels.isEmpty {
       NavigationLink {
-        ChannelFeedView(reader: reader, store: store, topic: featured.topic)
+        Exploration(reader: reader, store: store)
       } label: {
         HStack {
-          VStack(alignment: .leading, spacing: 6) {
-            Text("浏览频道").font(.system(.title2, design: .serif, weight: .bold))
-            Text("\(featured.topic) · 当前 \(featured.count) 篇内容")
-              .font(.subheadline)
-              .opacity(0.8)
-            Label("进入频道", systemImage: "paperplane.fill")
-              .font(.subheadline.bold())
-              .foregroundStyle(.black)
-              .padding(.horizontal, 14)
-              .padding(.vertical, 9)
-              .background(Theme.brandYellow, in: Capsule())
-              .padding(.top, 8)
+          VStack(alignment: .leading, spacing: 8) {
+            Text("随便看看").font(.system(.title2, design: .serif, weight: .bold))
+            Text("去兴趣之外的地方逛逛").font(.subheadline)
+            Text("带我出发  →").font(.subheadline.bold()).padding(.top, 8)
           }
           Spacer()
-          if !dynamicTypeSize.isAccessibilitySize {
-            Image(systemName: "paperplane.circle.fill")
-              .font(.system(size: 64))
-              .foregroundStyle(Theme.bannerForeground(scheme).opacity(0.22))
-          }
+          Image(systemName: "paperplane.fill")
+            .font(.system(size: dynamicTypeSize.isAccessibilitySize ? 32 : 60))
+            .foregroundStyle(.blue).rotationEffect(.degrees(12))
         }
         .foregroundStyle(Theme.bannerForeground(scheme))
         .padding(20)
@@ -289,6 +288,205 @@ struct DiscoverView: View {
       .foregroundStyle(Theme.bannerForeground(scheme))
       .padding(20)
       .background(Theme.bannerBackground(scheme), in: RoundedRectangle(cornerRadius: 20))
+    }
+  }
+}
+
+private struct Exploration: View {
+  enum Mode: String { case roam, channel, box }
+  struct Draw: Decodable {
+    let items: [Post]
+    let stations: [String]
+  }
+  let reader: Reader
+  @ObservedObject var store: LibraryStore
+  @Environment(\.dismiss) private var dismiss
+  @State var mode = Mode.roam
+  @State private var showAll = false
+  @State private var index = 0
+  @State private var posts: [Post] = []
+  @State private var loading = true
+  @State private var failed = false
+  @State private var request = UUID()
+  @State private var stations: [String] = []
+  @State private var station: String?
+  @Environment(\.colorScheme) private var scheme
+
+  private func draw(_ target: Mode, station: String? = nil) {
+    self.station = station
+    showAll = false
+    index = 0
+    mode = target
+    loading = true
+    request = UUID()
+  }
+
+  private var unread: [Post] {
+    posts.filter { !store.isRead(postID: $0.id, readAt: $0.read_at) }
+  }
+
+  private func detail(_ post: Post) -> some View {
+    Detail(reader: reader, store: store, id: post.id, scene: "explore", allowEvent: false)
+      .onDisappear { if mode == .box { loading = true; request = UUID() } }
+  }
+
+  private var box: some View {
+    ScrollView {
+      VStack(spacing: 18) {
+        if !unread.isEmpty {
+          let card = unread[index % unread.count]
+          VStack(spacing: 18) {
+            PostThumb(reader: reader, post: card, size: CGSize(width: 160, height: 128))
+            Text(store.displayTitle(for: card).text)
+              .font(.system(.title2, design: .serif, weight: .bold))
+              .multilineTextAlignment(.center)
+            Text((card.exploration_topic ?? card.topic) + " · " + card.source).font(.subheadline).foregroundStyle(.secondary)
+            NavigationLink("打开这篇") { detail(card) }
+              .buttonStyle(.borderedProminent).tint(Theme.brandYellow).foregroundStyle(.black)
+          }
+          .padding(24).frame(maxWidth: .infinity)
+          .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
+          .shadow(color: .blue.opacity(0.12), radius: 0, x: 7, y: -7)
+          if unread.count > 1 { Button("再抽一张") { index += 1 } }
+        } else {
+          Text("今天的盲盒已读完").font(.headline)
+        }
+        Button("查看盲盒全部文章") { showAll = true }
+      }.padding(24)
+    }
+    .background(Color(uiColor: .systemGroupedBackground))
+  }
+
+  private var route: some View {
+    VStack(spacing: 12) {
+      ForEach(Array(stations.enumerated()), id: \.element) { i, topic in
+        Button {
+          draw(.channel, station: topic)
+        } label: {
+          HStack {
+            TopicStyle.glyph(topic, among: stations)
+            Text(topic).font(.subheadline.bold())
+          }
+          .padding(.horizontal, 16).frame(minHeight: 44)
+          .background(Color(uiColor: .systemBackground), in: Capsule())
+        }
+        .accessibilityLabel(topic)
+        .accessibilityIdentifier("station")
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: i.isMultiple(of: 2) ? .leading : .trailing)
+      }
+    }
+    .background {
+      GeometryReader { geo in
+        Path { path in
+          let height = geo.size.height / CGFloat(max(stations.count, 1))
+          for i in stations.indices {
+            let point = CGPoint(x: geo.size.width * (i.isMultiple(of: 2) ? 0.2 : 0.8),
+                                y: height * (CGFloat(i) + 0.5))
+            if i == 0 { path.move(to: point) }
+            else { path.addLine(to: point) }
+          }
+        }.stroke(.blue.opacity(0.55), style: StrokeStyle(lineWidth: 2, dash: [5, 6]))
+      }
+    }
+    .padding().background(Theme.bannerBackground(scheme), in: RoundedRectangle(cornerRadius: 18))
+  }
+
+  var body: some View {
+    VStack(spacing: 0) {
+      if mode != .roam || posts.isEmpty || failed || loading {
+        HStack {
+          Button { dismiss() } label: {
+            Image(systemName: "chevron.left").frame(width: 44, height: 44)
+          }.accessibilityLabel("返回发现")
+          Text(mode == .box ? "今日盲盒" : mode == .channel ? "探索频道" : "随机漫游").font(.headline)
+          Spacer()
+          if mode == .box && !loading && !failed && !posts.isEmpty {
+            Text("已读 \(posts.count - unread.count) / \(posts.count)").padding(.trailing)
+          }
+        }
+      }
+      if loading {
+        Spacer()
+        ProgressView()
+        Spacer()
+      } else if failed {
+        ContentUnavailableView {
+          Label("暂时无法探索", systemImage: "wifi.exclamationmark")
+        } actions: {
+          Button("重试") { draw(mode) }
+        }
+      } else if let first = posts.first {
+        if mode == .roam {
+          Detail(reader: reader, store: store, id: first.id, scene: "explore", allowEvent: false)
+            .id(first.id)
+        } else if mode == .box && !showAll {
+          box
+        } else {
+          List {
+            Section {
+              ForEach(posts) { post in
+                NavigationLink {
+                  detail(post)
+                } label: {
+                  HStack {
+                    PostThumb(reader: reader, post: post, channels: posts.map(\.topic))
+                    VStack(alignment: .leading) {
+                      Text(post.exploration_topic ?? post.topic).font(.caption).foregroundStyle(.secondary)
+                      Text(store.displayTitle(for: post).text).font(.headline)
+                    }
+                    if store.isRead(postID: post.id, readAt: post.read_at) {
+                      Image(systemName: "checkmark.circle.fill").accessibilityLabel("已读")
+                    }
+                  }
+                }.accessibilityValue(mode == .box ? post.exploration_topic ?? post.topic : post.topic)
+                .accessibilityIdentifier("explore-item")
+              }
+            } header: {
+              if mode == .box {
+                Button("返回抽卡") { showAll = false }
+              } else {
+                Label(first.topic, systemImage: "map").font(.title2.bold())
+              }
+            }
+            if mode == .channel && !stations.isEmpty {
+              Section("选择下一站") {
+                route.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+              }
+            }
+          }
+        }
+      } else {
+        ContentUnavailableView("暂时没有更多陌生内容", systemImage: "map",
+                               description: Text("稍后再来，或试试其他探索方式。"))
+      }
+      Divider()
+      HStack(spacing: 16) {
+        Button(mode == .roam ? "再来一篇" : "随机漫游") { draw(.roam) }
+        if mode != .box { Button("今日盲盒") { draw(.box) } }
+        Button(mode == .channel ? "换个频道" : "探索频道") { draw(.channel) }
+      }
+      .font(.subheadline.bold()).frame(minHeight: 48).disabled(loading)
+    }
+    .toolbar(.hidden, for: .navigationBar, .tabBar)
+    .task(id: request) {
+      guard loading else { return }
+      do {
+        var path = URLComponents()
+        path.path = "/v1/discover/\(mode.rawValue)"
+        if let station { path.queryItems = [URLQueryItem(name: "topic", value: station)] }
+        guard let url = path.string else { throw URLError(.badURL) }
+        let response: Draw = try await reader.load(url, method: "POST")
+        stations = response.stations
+        try Task.checkCancellation()
+        posts = response.items
+        store.ingest(posts)
+        failed = false
+      } catch {
+        if Task.isCancelled { return }
+        failed = true
+      }
+      loading = false
     }
   }
 }
