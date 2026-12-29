@@ -1,5 +1,80 @@
 # 拾趣｜来源验收记录
 
+## M15 · 2026-12-29
+
+沿用 M5 登记依据，新增候选只按站点公开订阅入口核对。公开可读不推定正文提取、模型、归档或导出许可。下表每行核验日同上，详情见[逐源权限矩阵](../server/square.json)和[实采记录](../evidence/m15/README.md)。原有 feed 允许个人阅读订阅所附内容，新源 link 仅显示标题、出处和链接。所有项关闭站外正文抓取、文章模型、正文归档与导出，评论沿用 M9 的上限并受模型开关约束。blocked 禁止订阅。各行 Z2S 两轮与 iPhone 均待验，均未计数。
+
+| 批次 | 主体和依据 | 分类 · 地区 | 展示 / 评论上限 | Mac 单轮（接收 / 新增） | Z2S ①② / iPhone |
+|---|---|---|---|---|---|
+| M5 | [小众软件](https://www.appinn.com/feed/) | 动手做 · cn | feed / none | 10 / 10 | 待验 |
+| M5 | [Solidot](https://www.solidot.org/index.rss) | 技术 · cn | feed / none | 20 / 20 | 待验 |
+| M5 | [V2EX](https://www.v2ex.com/api/topics/hot.json) | 社区 · cn | feed / none | 10 / 10 | 待验 |
+| M5 | [少数派](https://sspai.com/feed) | 动手做 · cn | feed / none | 10 / 10 | 待验 |
+| M5 | [爱范儿](https://www.ifanr.com/feed) | 见闻 · cn | feed / none | 20 / 20 | 待验 |
+| M5 | [机核](https://www.gcores.com/rss) | 见闻 · cn | feed / none | 20 / 20 | 待验 |
+| M5 | [异次元软件世界](https://www.iplaysoft.com/feed) | 动手做 · cn | feed / none | 30 / 30 | 待验 |
+| M5 | [IT之家](https://www.ithome.com/rss/) | 技术 · cn | feed / none | 60 / 60 | 待验 |
+| M5 | [数字尾巴](https://www.dgtle.com/rss/dgtle.xml) | 见闻 · cn | feed / none | 40 / 40 | 待验 |
+| M5 | [游研社](https://www.yystv.cn/rss/feed) | 见闻 · cn | feed / none | 12 / 12 | 待验 |
+| M5 | [美团技术团队](https://tech.meituan.com/feed/) | 技术 · cn | feed / none | 10 / 10 | 待验 |
+| M5 | [阮一峰的网络日志](https://www.ruanyifeng.com/blog/atom.xml) | 技术 · cn | feed / none | 3 / 3 | 待验 |
+| M5 | [NASA](https://www.nasa.gov/news-release/feed/) | 太空 · global | feed / none | 10 / 10 | 待验 |
+| M5 | [Hacker News](https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=30) | 社区 · global | feed / read_and_ai | 30 / 29 | 待验 |
+| M5 | [Lobsters](https://lobste.rs/hottest.json) | 社区 · global | feed / read_only | 25 / 25 | 待验 |
+| M5 | [Hackaday](https://hackaday.com/feed/) | 动手做 · global | feed / none | 7 / 7 | 待验 |
+| M5 | [Raspberry Pi News](https://www.raspberrypi.com/news/feed/) | 动手做 · global | feed / none | 10 / 10 | 待验 |
+| M5 | [The Verge](https://www.theverge.com/rss/index.xml) | 见闻 · global | feed / none | 10 / 10 | 待验 |
+| M5 | [Ars Technica](https://feeds.arstechnica.com/arstechnica/index) | 技术 · global | feed / none | 20 / 20 | 待验 |
+| M5 | [Quanta Magazine](https://www.quantamagazine.org/feed/) | 太空 · global | feed / none | 5 / 5 | 待验 |
+| M5 | [Atlas Obscura](https://www.atlasobscura.com/feeds/latest) | 在路上 · global | feed / none | 27 / 27 | 待验 |
+| M5 | [Aeon](https://aeon.co/feed.rss) | 见闻 · global | feed / none | 20 / 20 | 待验 |
+| M5 | [Julia Evans](https://jvns.ca/atom.xml) | 技术 · global | feed / none | 20 / 20 | 待验 |
+| M5 | [Cloudflare Blog](https://blog.cloudflare.com/rss/) | 技术 · global | feed / none | 20 / 20 | 待验 |
+| 74 | [Home Assistant](https://community.home-assistant.io/latest.rss) | 海外社区 · overseas | link / none | 30 / 30 | 待验 |
+| 74 | [Discourse Meta](https://meta.discourse.org/latest.rss) | 海外社区 · overseas | link / none | 30 / 30 | 待验 |
+| 74 | [Python Discuss](https://discuss.python.org/latest.rss) | 海外社区 · overseas | link / none | 30 / 30 | 待验 |
+| 74 | [Rust Users](https://users.rust-lang.org/latest.rss) | 海外社区 · overseas | link / none | 30 / 30 | 待验 |
+| 74 | [Julia Discourse](https://discourse.julialang.org/latest.rss) | 海外社区 · overseas | link / none | 30 / 30 | 待验 |
+| 74 | [NixOS](https://discourse.nixos.org/latest.rss) | 海外社区 · overseas | link / none | 30 / 30 | 待验 |
+| 74 | [Fedora Discussion](https://discussion.fedoraproject.org/latest.rss) | 海外社区 · overseas | link / none | 30 / 30 | 待验 |
+| 74 | [Ziggit](https://ziggit.dev/latest.rss) | 海外社区 · overseas | blocked / none | 探测失败 503 | 待验 |
+| 75 | [酷壳](https://coolshell.cn/feed) | 国内社区与独立博客 · cn | blocked / none | 探测失败 The read operation timed out | 待验 |
+| 75 | [张鑫旭](https://www.zhangxinxu.com/wordpress/feed/) | 国内社区与独立博客 · cn | link / none | 5 / 5 | 待验 |
+| 75 | [L站](https://linux.do/latest.rss) | 国内社区与独立博客 · cn | blocked / none | 探测失败 403 | 待验 |
+| 75 | [王垠](https://www.yinwang.org/atom.xml) | 国内社区与独立博客 · cn | link / none | 126 / 126 | 待验 |
+| 75 | [编程随想](https://program-think.blogspot.com/feeds/posts/default) | 国内社区与独立博客 · cn | blocked / none | 探测失败 无法连接订阅地址 | 待验 |
+| 75 | [月光博客](https://www.williamlong.info/rss.xml) | 国内社区与独立博客 · cn | link / none | 10 / 10 | 待验 |
+| 74 | [Hugging Face](https://huggingface.co/blog/feed.xml) | AI 开源与独立开发 · overseas | blocked / none | 探测失败 无法连接订阅地址 | 待验 |
+| 74 | [GitHub Blog](https://github.blog/feed/) | AI 开源与独立开发 · overseas | link / none | 无法连接订阅地址 | 待验 |
+| 74 | [Simon Willison](https://simonwillison.net/atom/everything/) | AI 开源与独立开发 · overseas | link / none | 30 / 30 | 待验 |
+| 74 | [Django](https://www.djangoproject.com/rss/weblog/) | AI 开源与独立开发 · overseas | link / none | 10 / 10 | 待验 |
+| 74 | [Kubernetes](https://kubernetes.io/feed.xml) | AI 开源与独立开发 · overseas | link / none | 50 / 50 | 待验 |
+| 74 | [Ollama](https://ollama.com/blog/rss.xml) | AI 开源与独立开发 · overseas | link / none | 64 / 64 | 待验 |
+| 74 | [Docker](https://www.docker.com/blog/feed/) | AI 开源与独立开发 · overseas | link / none | 10 / 10 | 待验 |
+| 75 | [Dezeen](https://www.dezeen.com/feed/) | 设计建筑摄影艺术 · overseas | link / none | 50 / 50 | 待验 |
+| 74 | [Colossal](https://www.thisiscolossal.com/feed/) | 设计建筑摄影艺术 · overseas | link / none | 10 / 10 | 待验 |
+| 75 | [PetaPixel](https://petapixel.com/feed/) | 设计建筑摄影艺术 · overseas | link / none | 20 / 20 | 待验 |
+| 75 | [Design Milk](https://design-milk.com/feed/) | 设计建筑摄影艺术 · overseas | link / none | 12 / 12 | 待验 |
+| 75 | [ArchDaily](https://www.archdaily.com/feed/rss/) | 设计建筑摄影艺术 · overseas | link / none | 24 / 24 | 待验 |
+| 75 | [Longreads](https://longreads.com/feed/) | 科学人文见闻 · overseas | blocked / none | 探测失败 403 | 待验 |
+| 75 | [Smithsonian](https://www.smithsonianmag.com/rss/latest_articles/) | 科学人文见闻 · overseas | link / none | 10 / 10 | 待验 |
+| 75 | [ScienceDaily](https://www.sciencedaily.com/rss/all.xml) | 科学人文见闻 · overseas | link / none | 60 / 60 | 待验 |
+| 75 | [The Marginalian](https://www.themarginalian.org/feed/) | 科学人文见闻 · overseas | link / none | 20 / 20 | 待验 |
+| 75 | [Public Domain Review](https://publicdomainreview.org/rss.xml) | 科学人文见闻 · overseas | link / none | 100 / 100 | 待验 |
+| 75 | [Smitten Kitchen](https://smittenkitchen.com/feed/) | 生活爱好 · overseas | blocked / none | 探测失败 403 | 待验 |
+| 75 | [A Cup of Jo](https://cupofjo.com/feed/) | 生活爱好 · overseas | link / none | 6 / 6 | 待验 |
+| 75 | [Bikepacking](https://bikepacking.com/feed/) | 生活爱好 · overseas | link / none | 61 / 61 | 待验 |
+| 75 | [The Trek](https://thetrek.co/feed/) | 生活爱好 · overseas | link / none | 10 / 10 | 待验 |
+| 74 | [Swift Forums](https://forums.swift.org/latest.rss) | 海外社区 · overseas | link / none | 30 / 30 | 待验 |
+| 75 | [廖雪峰](https://liaoxuefeng.com/feed.xml) | 国内社区与独立博客 · cn | blocked / none | 探测失败 订阅 XML 格式无效 | 待验 |
+| 75 | [芒果小站](https://mangolovecarrot.com/feed/) | 国内社区与独立博客 · cn | blocked / none | 探测失败 订阅地址没有解析到公网 | 待验 |
+| 75 | [张洪 Heo](https://blog.zhheo.com/atom.xml) | 国内社区与独立博客 · cn | link / none | 20 / 20 | 待验 |
+| 75 | [徐宥](https://blog.youxu.info/feed/) | 国内社区与独立博客 · cn | blocked / none | 探测失败 404 | 待验 |
+| 75 | [奇舞周刊](https://weekly.75.team/rss) | 国内社区与独立博客 · cn | blocked / none | 探测失败 订阅地址没有解析到公网 | 待验 |
+| 75 | [云风](https://blog.codingnow.com/atom.xml) | 国内社区与独立博客 · cn | link / none | 15 / 15 | 待验 |
+| 75 | [Phodal](https://www.phodal.com/blog/feeds/rss/) | 国内社区与独立博客 · cn | link / none | 20 / 20 | 待验 |
+| 75 | [博主 DIYgod](https://diygod.cc/feed) | 国内社区与独立博客 · cn | link / none | 5 / 5 | 待验 |
+
 ## M5 · 2026-12-26 09:23 真机实测
 
 Z2S 导入新增 21、已有 3，已全部启用。iPhone 17 Pro 0.5.0 (9) 通过真实账号逐项核对 URL 摘要，24 个样本均有标题、非占位正文和原文或讨论地址，失败计数均为 0。最近成功时间来自真机读取的 NAS 历史状态，早于本次启动，不能充当本版双轮证明。以下样例见[Mac 双轮报告](../evidence/m5-catalog.txt)，与[真机脱敏记录](../evidence/m5-device-b9.txt)分开保存。游研社与 Raspberry Pi News 原站抽查受限。

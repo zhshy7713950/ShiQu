@@ -291,8 +291,11 @@ def create_app(
     @routes.get("/v1/sources/{source_id}/icon")
     def source_icon(source_id: int):
         with database(directory) as db:
-            row = db.execute("SELECT url FROM sources WHERE id=?", (source_id,)).fetchone()
+            row = db.execute("SELECT url,canonical_url,link_only FROM sources WHERE id=?", (source_id,)).fetchone()
         if not row:
+            raise HTTPException(404, "暂无来源图标")
+        listing = scheduler.catalog.get(row["canonical_url"])
+        if row["link_only"] or (listing and (not listing.admitted or listing.display == "link")):
             raise HTTPException(404, "暂无来源图标")
         origin = source.source_site_origin(row["url"])
         if not origin:
@@ -352,6 +355,11 @@ def create_app(
 
     @routes.get("/v1/posts/{post_id}/media/{slot}")
     def media(post_id: int, slot: str):
+        with database(directory) as db:
+            keys = db.execute("""SELECT s.canonical_url FROM entries e JOIN sources s
+                ON s.id=e.source_id WHERE e.post=?""", (post_id,))
+            if any(not scheduler.catalog[k[0]].admitted for k in keys if k[0] in scheduler.catalog):
+                raise HTTPException(404, "来源已停用")
         target = source.media_url_for_slot(directory, post_id, slot)
         if not target:
             raise HTTPException(404, "找不到图片")

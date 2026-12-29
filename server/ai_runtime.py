@@ -1205,20 +1205,10 @@ class AIJobWorker:
         # Score handles authorization itself so denied sources can still use local rules.
         if post_id is not None and task_type != "score":
             with database(self.directory) as db:
-                src_row = db.execute(
-                    """SELECT s.allow_ai FROM entries e
-                    JOIN sources s ON s.id = e.source_id
-                    WHERE e.post = ? ORDER BY s.allow_ai ASC LIMIT 1""",
-                    (post_id,),
-                ).fetchone()
-                if src_row is None:
-                    prow = db.execute("SELECT source FROM posts WHERE id=?", (post_id,)).fetchone()
-                    if prow and prow["source"]:
-                        src_row = db.execute(
-                            "SELECT allow_ai FROM sources WHERE name = ? LIMIT 1",
-                            (prow["source"],),
-                        ).fetchone()
-                if src_row is not None and not bool(src_row["allow_ai"]):
+                from . import ai_reading
+
+                post = db.execute("SELECT id,source FROM posts WHERE id=?", (post_id,)).fetchone()
+                if post and not ai_reading._check_source_allow_ai(db, post):
                     with database(self.directory) as db2:
                         db2.execute(
                             """UPDATE ai_jobs SET status='failed', safe_to_retry=0,

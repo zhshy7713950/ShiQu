@@ -144,6 +144,21 @@ struct DiscoverView: View {
             in: RoundedRectangle(cornerRadius: 20)
           )
 
+          NavigationLink {
+            SourceSquare(reader: reader)
+          } label: {
+            HStack {
+              Label("信息源广场", systemImage: "square.grid.2x2.fill").font(.headline)
+              Spacer()
+              Image(systemName: "chevron.right").foregroundStyle(.secondary)
+            }
+            .padding(16)
+            .background(Color(uiColor: .secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 20))
+          }
+          .buttonStyle(.plain)
+          .accessibilityIdentifier("source-square")
+
           VStack(alignment: .leading, spacing: 10) {
             HStack {
               Text("大家在聊").font(.headline)

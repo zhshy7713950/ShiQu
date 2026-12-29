@@ -1,0 +1,16 @@
+test_census_excludes_mirrors_and_incomplete_evidence (server.test_m15.Square.test_census_excludes_mirrors_and_incomplete_evidence) ... ok
+test_concurrent_previews_share_host_and_two_slots (server.test_m15.Square.test_concurrent_previews_share_host_and_two_slots) ... ok
+test_manual_and_import_default_to_no_model (server.test_m15.Square.test_manual_and_import_default_to_no_model) ... ok
+test_pause_cancel_preserve_article_and_restrict_model (server.test_m15.Square.test_pause_cancel_preserve_article_and_restrict_model) ... ok
+test_preview_does_not_subscribe (server.test_m15.Square.test_preview_does_not_subscribe) ... ok
+test_repeat_topic_and_custom (server.test_m15.Square.test_repeat_topic_and_custom) ... ok
+test_restricted_and_malformed_items_do_not_abort_batch (server.test_m15.Square.test_restricted_and_malformed_items_do_not_abort_batch) ... ok
+test_revoke_and_broken_update (server.test_m15.Square.test_revoke_and_broken_update) ... WARNING:root:目录更新失败，沿用上版
+test_subscription_only (server.test_m15.Square.test_subscription_only) ... ok
+test_two_round_metrics_and_discussion (server.test_m15.Square.test_two_round_metrics_and_discussion) ... ok
+Ran 166 tests in 62.524s
+OK
+Test Case '-[ShiquUITests.ReadingTests testV66]' passed (26.614 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV72]' passed (26.673 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV73]' passed (18.170 seconds).
+IPA_OK path=.build/ipa/Shiqu-1.1.0-b33-unsigned.ipa bundle=local.shiyue.Shiqu version=1.1.0 build=33 archs=arm64 mode=unsigned

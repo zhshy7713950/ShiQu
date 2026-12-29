@@ -1,0 +1,44 @@
+{"name": "Home Assistant", "url": "https://community.home-assistant.io/latest.rss", "category": "海外社区", "status": 200, "items": 30, "links": 30, "unique": 30, "ms": 1697}
+{"name": "Discourse Meta", "url": "https://meta.discourse.org/latest.rss", "category": "海外社区", "status": 200, "items": 30, "links": 30, "unique": 30, "ms": 1972}
+{"name": "Python Discuss", "url": "https://discuss.python.org/latest.rss", "category": "海外社区", "status": 200, "items": 30, "links": 30, "unique": 30, "ms": 1731}
+{"name": "Rust Users", "url": "https://users.rust-lang.org/latest.rss", "category": "海外社区", "status": 200, "items": 30, "links": 30, "unique": 30, "ms": 1882}
+{"name": "Julia Discourse", "url": "https://discourse.julialang.org/latest.rss", "category": "海外社区", "status": 200, "items": 30, "links": 30, "unique": 30, "ms": 1812}
+{"name": "NixOS", "url": "https://discourse.nixos.org/latest.rss", "category": "海外社区", "status": 200, "items": 30, "links": 30, "unique": 30, "ms": 2872}
+{"name": "Fedora Discussion", "url": "https://discussion.fedoraproject.org/latest.rss", "category": "海外社区", "status": 200, "items": 30, "links": 30, "unique": 30, "ms": 2246}
+{"name": "Ziggit", "url": "https://ziggit.dev/latest.rss", "category": "海外社区", "status": 503, "ms": 2519}
+{"name": "酷壳", "url": "https://coolshell.cn/feed", "category": "国内社区与独立博客", "error": "The read operation timed out", "ms": 12334}
+{"name": "张鑫旭", "url": "https://www.zhangxinxu.com/wordpress/feed/", "category": "国内社区与独立博客", "status": 200, "items": 5, "links": 5, "unique": 5, "ms": 1495}
+{"name": "L站", "url": "https://linux.do/latest.rss", "category": "国内社区与独立博客", "status": 403, "ms": 953}
+{"name": "王垠", "url": "https://www.yinwang.org/atom.xml", "category": "国内社区与独立博客", "status": 200, "items": 126, "links": 126, "unique": 126, "ms": 4630}
+{"name": "编程随想", "url": "https://program-think.blogspot.com/feeds/posts/default", "category": "国内社区与独立博客", "error": "无法连接订阅地址", "ms": 11031}
+{"name": "月光博客", "url": "https://www.williamlong.info/rss.xml", "category": "国内社区与独立博客", "status": 200, "items": 10, "links": 10, "unique": 10, "ms": 2555}
+{"name": "Hugging Face", "url": "https://huggingface.co/blog/feed.xml", "category": "AI 开源与独立开发", "error": "无法连接订阅地址", "ms": 10396}
+{"name": "GitHub Blog", "url": "https://github.blog/feed/", "category": "AI 开源与独立开发", "status": 200, "items": 10, "links": 10, "unique": 10, "ms": 2433}
+{"name": "Simon Willison", "url": "https://simonwillison.net/atom/everything/", "category": "AI 开源与独立开发", "status": 200, "items": 30, "links": 30, "unique": 30, "ms": 669}
+{"name": "Django", "url": "https://www.djangoproject.com/rss/weblog/", "category": "AI 开源与独立开发", "status": 200, "items": 10, "links": 10, "unique": 10, "ms": 1355}
+{"name": "Kubernetes", "url": "https://kubernetes.io/feed.xml", "category": "AI 开源与独立开发", "status": 200, "items": 50, "links": 50, "unique": 50, "ms": 1205}
+{"name": "Ollama", "url": "https://ollama.com/blog/rss.xml", "category": "AI 开源与独立开发", "status": 200, "items": 64, "links": 64, "unique": 64, "ms": 1785}
+{"name": "Docker", "url": "https://www.docker.com/blog/feed/", "category": "AI 开源与独立开发", "status": 200, "items": 10, "links": 10, "unique": 10, "ms": 2641}
+{"name": "Dezeen", "url": "https://www.dezeen.com/feed/", "category": "设计建筑摄影艺术", "status": 200, "items": 50, "links": 50, "unique": 50, "ms": 1197}
+{"name": "Colossal", "url": "https://www.thisiscolossal.com/feed/", "category": "设计建筑摄影艺术", "status": 200, "items": 10, "links": 10, "unique": 10, "ms": 1167}
+{"name": "PetaPixel", "url": "https://petapixel.com/feed/", "category": "设计建筑摄影艺术", "status": 200, "items": 20, "links": 20, "unique": 20, "ms": 1469}
+{"name": "Design Milk", "url": "https://design-milk.com/feed/", "category": "设计建筑摄影艺术", "status": 200, "items": 12, "links": 12, "unique": 12, "ms": 1497}
+{"name": "ArchDaily", "url": "https://www.archdaily.com/feed/rss/", "category": "设计建筑摄影艺术", "status": 200, "items": 24, "links": 24, "unique": 24, "ms": 1738}
+{"name": "Longreads", "url": "https://longreads.com/feed/", "category": "科学人文见闻", "status": 403, "ms": 1055}
+{"name": "Smithsonian", "url": "https://www.smithsonianmag.com/rss/latest_articles/", "category": "科学人文见闻", "status": 200, "items": 10, "links": 10, "unique": 10, "ms": 1527}
+{"name": "ScienceDaily", "url": "https://www.sciencedaily.com/rss/all.xml", "category": "科学人文见闻", "status": 200, "items": 60, "links": 60, "unique": 60, "ms": 1410}
+{"name": "The Marginalian", "url": "https://www.themarginalian.org/feed/", "category": "科学人文见闻", "status": 200, "items": 20, "links": 20, "unique": 20, "ms": 1393}
+{"name": "Public Domain Review", "url": "https://publicdomainreview.org/rss.xml", "category": "科学人文见闻", "status": 200, "items": 100, "links": 100, "unique": 100, "ms": 1184}
+{"name": "Smitten Kitchen", "url": "https://smittenkitchen.com/feed/", "category": "生活爱好", "status": 403, "ms": 665}
+{"name": "A Cup of Jo", "url": "https://cupofjo.com/feed/", "category": "生活爱好", "status": 200, "items": 6, "links": 6, "unique": 6, "ms": 1275}
+{"name": "Bikepacking", "url": "https://bikepacking.com/feed/", "category": "生活爱好", "status": 200, "items": 61, "links": 61, "unique": 61, "ms": 1749}
+{"name": "The Trek", "url": "https://thetrek.co/feed/", "category": "生活爱好", "status": 200, "items": 10, "links": 10, "unique": 10, "ms": 2345}
+{"name": "Swift Forums", "url": "https://forums.swift.org/latest.rss", "category": "海外社区", "status": 200, "items": 30, "links": 30, "unique": 30, "ms": 1791}
+{"name": "廖雪峰", "url": "https://liaoxuefeng.com/feed.xml", "category": "国内社区与独立博客", "status": 200, "error": "订阅 XML 格式无效", "ms": 406}
+{"name": "芒果小站", "url": "https://mangolovecarrot.com/feed/", "category": "国内社区与独立博客", "error": "订阅地址没有解析到公网", "ms": 860}
+{"name": "张洪 Heo", "url": "https://blog.zhheo.com/atom.xml", "category": "国内社区与独立博客", "status": 200, "items": 20, "links": 20, "unique": 20, "ms": 3594}
+{"name": "徐宥", "url": "https://blog.youxu.info/feed/", "category": "国内社区与独立博客", "status": 404, "ms": 2190}
+{"name": "奇舞周刊", "url": "https://weekly.75.team/rss", "category": "国内社区与独立博客", "error": "订阅地址没有解析到公网", "ms": 782}
+{"name": "云风", "url": "https://blog.codingnow.com/atom.xml", "category": "国内社区与独立博客", "status": 200, "items": 15, "links": 15, "unique": 15, "ms": 1507}
+{"name": "Phodal", "url": "https://www.phodal.com/blog/feeds/rss/", "category": "国内社区与独立博客", "status": 200, "items": 20, "links": 20, "unique": 20, "ms": 2016}
+{"name": "博主 DIYgod", "url": "https://diygod.cc/feed", "category": "国内社区与独立博客", "status": 200, "items": 5, "links": 5, "unique": 5, "ms": 1353}

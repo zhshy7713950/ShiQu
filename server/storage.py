@@ -129,6 +129,8 @@ def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_s
             )
 
         _ensure_column(db, "sources", "subscribed_at", "INTEGER")
+        _ensure_column(db, "sources", "rounds", "TEXT NOT NULL DEFAULT '[]'")
+        _ensure_column(db, "sources", "link_only", "INTEGER NOT NULL DEFAULT 0")
         # Legacy subscriptions have no creation time. Freeze the earliest known
         # collection once so later retention cannot make an old feed look new.
         db.execute("""UPDATE sources SET subscribed_at = coalesce((

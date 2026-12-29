@@ -157,8 +157,8 @@ def needs_auto_title_translate(title: str, excerpt: str) -> bool:
 def _check_source_allow_ai(db, post_row) -> bool:
     post_id = int(post_row["id"])
     src_row = db.execute(
-        """SELECT s.allow_ai FROM entries e
-        JOIN sources s ON s.id = e.source_id
+        """SELECT coalesce(s.allow_ai, 0) AS allow_ai FROM entries e
+        LEFT JOIN sources s ON s.id = e.source_id
         WHERE e.post = ? ORDER BY s.allow_ai ASC LIMIT 1""",
         (post_id,),
     ).fetchone()

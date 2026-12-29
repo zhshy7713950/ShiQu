@@ -9,7 +9,7 @@ import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from html import unescape
-from time import time
+from time import perf_counter, time
 from urllib.parse import urljoin, urlsplit
 
 from fastapi import HTTPException
@@ -27,6 +27,7 @@ from .extract import (
 )
 from .net import FetchError, FetchResponse, safe_fetch, validate_public_url
 from .storage import database
+from . import square
 
 FEED = "https://www.nasa.gov/news-release/feed/"
 MAX_INTERVAL = 86400
@@ -369,9 +370,11 @@ def _recompute_post_discussion_signals(db, post_id: int):
 class Scheduler:
     def __init__(self, directory, fetch=None, now=time, max_workers: int = 2):
         self.directory = directory
+        self.catalog = square.install(directory) if directory is not None else {}
         self.fetch = _adapt_fetch(fetch)
         self.now = now
-        self.max_workers = max_workers
+        self.max_workers = min(2, max_workers)
+        self._slots = threading.BoundedSemaphore(self.max_workers)
         self._lock = threading.Lock()
         self._in_flight: set[int] = set()
         self._host_locks: dict[str, threading.Lock] = {}
@@ -384,6 +387,10 @@ class Scheduler:
                 lock = threading.Lock()
                 self._host_locks[host] = lock
             return lock
+
+    def preview_feed(self, url):
+        with self._host_lock(url), self._slots:
+            return self.fetch(url, headers={})
 
     def _claim(self, source_id: int) -> bool:
         with self._lock:
@@ -459,7 +466,7 @@ class Scheduler:
             failures = int(row["failures"]) + 1
             delay = _backoff_seconds(failures, interval_sec, retry_after)
             db.execute(
-                """UPDATE sources SET failures=?, last_attempt=?, last_error=?, next_due=?
+                """UPDATE sources SET rounds='[]', failures=?, last_attempt=?, last_error=?, next_due=?
                 WHERE id=?""",
                 (failures, ts, error_msg[:200], ts + delay, source_id),
             )
@@ -469,18 +476,33 @@ class Scheduler:
         source_id: int,
         interval_sec: int,
         added: int,
+        *,
+        stamp: int,
+        start: float,
+        items: list | None = None,
         etag: str = "",
         last_modified: str = "",
     ):
         ts = int(self.now())
         with database(self.directory) as db:
+            previous = json.loads(db.execute("SELECT rounds FROM sources WHERE id=?", (source_id,)).fetchone()[0])
+            sample = None
+            if items:
+                item = next((i for i in items if i["title"] and i["link"]), None)
+                if item:
+                    hit = db.execute("SELECT post FROM entries WHERE source_id=? AND guid=?",
+                                     (source_id, item["guid"])).fetchone()
+                    sample = hit[0] if hit else None
+            record = dict(ts=stamp, ms=round(1000 * (perf_counter() - start)), sample=sample,
+                          status=200 if items else 304, received=len(items or []), added=added)
             db.execute(
-                """UPDATE sources SET failures=0, last_success=?, last_attempt=?,
+                """UPDATE sources SET rounds=?, failures=0, last_success=?, last_attempt=?,
                 last_error='', last_added=?, next_due=?,
                 etag=CASE WHEN ?!='' THEN ? ELSE etag END,
                 last_modified=CASE WHEN ?!='' THEN ? ELSE last_modified END
                 WHERE id=?""",
                 (
+                    json.dumps(previous[-1:] + [record]),
                     ts,
                     ts,
                     added,
@@ -729,7 +751,8 @@ class Scheduler:
                     "SELECT 1 FROM entries WHERE source_id=? AND post IS NOT NULL LIMIT 1",
                     (source_id,),
                 ).fetchone()
-            with self._host_lock(row["url"]):
+            with self._host_lock(row["url"]), self._slots:
+                stamp, start = int(self.now()), perf_counter()
                 req_headers = {}
                 if populated and row["etag"]:
                     req_headers["If-None-Match"] = row["etag"]
@@ -760,11 +783,11 @@ class Scheduler:
                         raise HTTPException(502, msg)
                     return {"added": 0, "error": msg}
 
-                if resp.status == 304:
-                    self._record_success(source_id, row["interval_sec"], 0)
+                if resp.status == 304 and req_headers:
+                    self._record_success(source_id, row["interval_sec"], 0, stamp=stamp, start=start)
                     with database(self.directory) as db:
                         updated = db.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
-                    return {"added": 0, "source": _source_dict(updated)}
+                    return {"added": 0, "received": 0, "unchanged": True, "source": _source_dict(updated)}
 
                 if resp.status == 429:
                     msg = f"{row['name']} 触发限流 (HTTP 429)"
@@ -796,17 +819,24 @@ class Scheduler:
                         raise HTTPException(502, msg)
                     return {"added": 0, "error": msg}
 
+                entry = self.catalog.get(row["canonical_url"])
+                if row["link_only"] or (entry and entry.display == "link"):
+                    for item in items:
+                        item.update(summary_html="", full_html="", is_full=False, cover=None, author=row["name"])
+                        if entry and entry.category == "海外社区":
+                            item["discussion_url"] = item["link"]
                 added = self._store_items(row, items)
                 self._record_success(
                     source_id,
                     row["interval_sec"],
                     added,
+                    stamp=stamp, start=start, items=items,
                     etag=resp.headers.get("etag", ""),
                     last_modified=resp.headers.get("last-modified", ""),
                 )
                 with database(self.directory) as db:
                     updated = db.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
-                return {"added": added, "source": _source_dict(updated)}
+                return {"added": added, "received": len(items), "source": _source_dict(updated)}
         finally:
             if claimed:
                 self._release(source_id)
@@ -834,7 +864,7 @@ class SourceCreate(BaseModel):
     topic: str = Field(default="未分类", min_length=1, max_length=32)
     interval_sec: int = Field(default=7200, ge=MIN_INTERVAL, le=MAX_INTERVAL)
     allow_extract: bool = False
-    allow_ai: bool = True
+    allow_ai: bool = False
     comment_policy: str | None = Field(default=None, max_length=32)
     comment_policy_note: str | None = Field(default=None, max_length=300)
 
@@ -855,8 +885,10 @@ class SourceCatalogImport(BaseModel):
     sources: list[SourceCreate] = Field(min_length=1, max_length=100)
 
 
-def import_catalog(directory, entries: list[dict], now=time) -> dict:
+def import_catalog(directory, entries: list[dict], now=time, *, catalog=None) -> dict:
     """Validate an entire source catalog before inserting missing entries idempotently."""
+    if catalog is None:
+        catalog = square.install(directory)
     validated: list[tuple[str, str, str, str, int, int]] = []
     for raw in entries:
         item = raw if isinstance(raw, SourceCreate) else SourceCreate.model_validate(raw)
@@ -871,7 +903,8 @@ def import_catalog(directory, entries: list[dict], now=time) -> dict:
         topic = item.topic.strip() or "未分类"
         if not name:
             raise HTTPException(400, "请输入来源名称")
-        validated.append((name, url, canonical, topic, item.interval_sec, int(item.allow_extract)))
+        listing = square.require_access(catalog, canonical)
+        validated.append((name, listing.url if listing else url, canonical, topic, item.interval_sec, int(item.allow_extract)))
 
     ts = int(now())
     added = 0
@@ -886,9 +919,9 @@ def import_catalog(directory, entries: list[dict], now=time) -> dict:
                 skipped += 1
                 continue
             db.execute(
-                """INSERT INTO sources(name, url, canonical_url, topic, interval_sec, allow_extract, enabled, next_due, subscribed_at)
-                VALUES(?,?,?,?,?,?,1,?,?)""",
-                (name, url, canonical, topic, interval_sec, allow_extract, ts, ts),
+                """INSERT INTO sources(name, url, canonical_url, topic, interval_sec, allow_extract, allow_ai, enabled, next_due, subscribed_at)
+                VALUES(?,?,?,?,?,?,?,1,?,?)""",
+                (name, url, canonical, topic, interval_sec, 0 if canonical in catalog else allow_extract, 0, ts, ts),
             )
             added += 1
         total = db.execute("SELECT count(*) FROM sources").fetchone()[0]
@@ -897,6 +930,7 @@ def import_catalog(directory, entries: list[dict], now=time) -> dict:
 
 def register(routes, directory, fetch, now) -> Scheduler:
     scheduler = Scheduler(directory, fetch=fetch, now=now)
+    square.register(routes, scheduler, _source_dict)
 
     @routes.get("/v1/status")
     def status():
@@ -930,7 +964,7 @@ def register(routes, directory, fetch, now) -> Scheduler:
 
     @routes.post("/v1/sources/import")
     def import_sources_route(payload: SourceCatalogImport):
-        return import_catalog(directory, payload.sources, now=now)
+        return import_catalog(directory, payload.sources, now=now, catalog=scheduler.catalog)
 
     @routes.post("/v1/sources")
     def create_source(payload: SourceCreate):
@@ -947,6 +981,15 @@ def register(routes, directory, fetch, now) -> Scheduler:
             raise HTTPException(400, "请输入来源名称")
         from . import ai_comments
 
+        entry = square.require_access(scheduler.catalog, canonical)
+        if entry:
+            url = entry.url
+            payload.allow_ai = payload.allow_extract = False
+            if payload.comment_policy is None:
+                payload.comment_policy = entry.comments
+            elif payload.comment_policy not in ("none", entry.comments):
+                raise HTTPException(403, "超出来源许可")
+            payload.comment_policy_note = entry.basis
         if payload.comment_policy is not None:
             c_policy = payload.comment_policy.strip()
             if c_policy not in ai_comments.VALID_COMMENT_POLICIES:
@@ -955,6 +998,8 @@ def register(routes, directory, fetch, now) -> Scheduler:
         else:
             c_policy, auto_note = ai_comments.default_comment_policy_for_url(url)
             c_note = (payload.comment_policy_note or "").strip() or auto_note
+            if "allow_ai" not in payload.model_fields_set and urlsplit(url).hostname == "hn.algolia.com":
+                payload.allow_ai = c_policy == "read_and_ai"
         with database(directory) as db:
             if db.execute(
                 "SELECT 1 FROM sources WHERE canonical_url=? OR url=?", (canonical, url)
@@ -1011,15 +1056,27 @@ def register(routes, directory, fetch, now) -> Scheduler:
             if payload.comment_policy_note is not None:
                 c_note = payload.comment_policy_note.strip()
             enabled = int(payload.enabled) if payload.enabled is not None else row["enabled"]
+            entry = scheduler.catalog.get(canonical)
+            if row["link_only"] and (allow_ai or allow_extract or c_policy != "none"):
+                raise HTTPException(403, "仅允许标题和链接")
+            if entry:
+                url = entry.url
+                if enabled:
+                    square.require_access(scheduler.catalog, canonical)
+                if allow_extract or allow_ai or c_policy not in ("none", entry.comments):
+                    raise HTTPException(403, "超出来源许可")
             failures = row["failures"]
             next_due = row["next_due"]
             if enabled and not row["enabled"]:
                 failures = 0
                 next_due = int(now())
             if row["url"] != url:
+                # Consent for an old endpoint cannot follow an edit to a new publisher.
+                allow_ai = allow_extract = 0
+                c_policy, c_note = "none", "地址已更改，需重新核验权限"
                 failures = 0
                 next_due = int(now())
-                db.execute("""UPDATE sources SET etag='', last_modified='', last_added=0,
+                db.execute("""UPDATE sources SET rounds='[]', etag='', last_modified='', last_added=0,
                            last_error='', last_attempt=NULL, last_success=NULL WHERE id=?""", (source_id,))
                 # Keep the original article and discussion, but do not let its GUID
                 # or sample become evidence for a different endpoint.
@@ -1070,7 +1127,7 @@ def register(routes, directory, fetch, now) -> Scheduler:
 
     @routes.delete("/v1/sources/{source_id}")
     def delete_source(source_id: int):
-        with database(directory) as db:
+        with scheduler.editing(source_id), database(directory) as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute("SELECT id FROM sources WHERE id=?", (source_id,)).fetchone()
             if not row:

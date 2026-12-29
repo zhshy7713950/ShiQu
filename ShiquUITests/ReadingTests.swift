@@ -57,6 +57,50 @@ final class ReadingTests: XCTestCase {
     }
   }
 
+  func testV72() {
+    openReader()
+    app.tabBars.buttons["发现"].tap()
+    let entry = app.buttons["source-square"]
+    XCTAssertTrue(entry.waitForExistence(timeout: 5))
+    if !entry.isHittable { app.swipeUp() }
+    entry.tap()
+    app.buttons["语言"].tap()
+    app.buttons["英文"].tap()
+    app.buttons["分类"].tap()
+    app.buttons["海外社区"].tap()
+    let search = app.textFields["搜索来源名称"]
+    search.tap()
+    search.typeText("Home")
+    app.buttons["preview-Home Assistant"].tap()
+    XCTAssertTrue(app.staticTexts["暂无采集记录"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.descendants(matching: .any)["Open source"].waitForExistence(timeout: 6))
+    capture("V72")
+    app.navigationBars.buttons.firstMatch.tap()
+    XCTAssertTrue(app.buttons["preview-Home Assistant"].label.contains("未订阅"))
+  }
+
+  func testV73() {
+    openReader()
+    app.tabBars.buttons["发现"].tap()
+    let entry = app.buttons["source-square"]
+    XCTAssertTrue(entry.waitForExistence(timeout: 5))
+    if !entry.isHittable { app.swipeUp() }
+    entry.tap()
+    let search = app.textFields["搜索来源名称"]
+    search.tap()
+    search.typeText("Home")
+    app.buttons["preview-Home Assistant"].tap()
+    let add = app.buttons["订阅此来源"]
+    add.tap()
+    XCTAssertTrue(app.staticTexts["Home Assistant · 新增成功"].waitForExistence(timeout: 6))
+    capture("V73")
+    app.navigationBars.buttons.firstMatch.tap()
+    let subscribed = app.buttons["preview-Home Assistant"]
+    let updated = NSPredicate(format: "label CONTAINS %@", "已订阅")
+    expectation(for: updated, evaluatedWith: subscribed)
+    waitForExpectations(timeout: 6)
+  }
+
   func testV66() {
     fixture("m14")
     openReader()

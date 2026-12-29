@@ -43,6 +43,10 @@ def fixture(directory):
     icon_png = _wide_png(32, 32)
 
     def fetch(url, headers=None):
+        if url == "https://community.home-assistant.io/latest.rss":
+            return FetchResponse(200, url, {}, b"""<rss version="2.0"><channel><title>Sample</title>
+                <item><title>Open source</title><link>https://example.org/story</link></item>
+                </channel></rss>""")
         if broken:
             return FetchResponse(200, url, {}, b"<html/>")
         if url == "https://mock-feed.example/":

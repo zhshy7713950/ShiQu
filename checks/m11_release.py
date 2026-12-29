@@ -9,7 +9,7 @@ from server.app import VERSION
 
 
 def members():
-    files = [*Path('server').glob('*.py'), Path('checks/__init__.py'), Path('checks/verify_restore.py')]
+    files = [Path('server/square.json'), *Path('server').glob('*.py'), Path('checks/__init__.py'), Path('checks/verify_restore.py')]
     return {**{str(p):p for p in files if not p.name.startswith('.')},
             'requirements.txt':Path('server/requirements.txt'),
             'm5-catalog.json':Path('catalog/sources.json')}

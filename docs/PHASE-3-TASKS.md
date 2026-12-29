@@ -2,7 +2,7 @@
 
 [定稿规格](PHASE-3.md) · [视觉基线](../prototype/tour-v5.png) · [集中验收](PHASE-3-ACCEPTANCE.md) · [首卡](../.scratch/phase-3/issues/54-upgrade.md)
 
-**设计已签收，开发自测 17/48，集中验收 0/9。** 只交付 iPhone 与 Z2S。C6 已取消，简报无通知。卡号承接二期 53，验收项同号。状态以本表为准。
+**设计已签收，开发自测 19/48，集中验收 0/9。** 只交付 iPhone 与 Z2S。C6 已取消，简报无通知。卡号承接二期 53，验收项同号。状态以本表为准。
 
 ## 发布计划
 
@@ -120,15 +120,15 @@
 
 ## M15 信息源广场与扩源
 
-[集中验收](PHASE-3-ACCEPTANCE.md#m15) · 前置 M14 签收
+[集中验收](PHASE-3-ACCEPTANCE.md#m15) · 前置 M14 签收 · [本地候选与待验项](M15.md)
 
 | 状态 | 开发卡 | 直接依赖 | 估算 | 验收 |
 | --- | --- | --- | ---: | --- |
-| 待开发 | [71 登记首批可用来源与许可](../.scratch/phase-3/issues/71-rights.md) | 70 | 1.5 人日 | [V71](PHASE-3-ACCEPTANCE.md#v71) |
-| 待开发 | [72 浏览、搜索和预览广场](../.scratch/phase-3/issues/72-square.md) | 71 | 1.5 人日 | [V72](PHASE-3-ACCEPTANCE.md#v72) |
-| 待开发 | [73 专题订阅与自定义 RSS 去重](../.scratch/phase-3/issues/73-subscribe.md) | 72 | 2 人日 | [V73](PHASE-3-ACCEPTANCE.md#v73) |
-| 待开发 | [74 实测海外社区和技术源](../.scratch/phase-3/issues/74-pilot.md) | 73 | 2 人日 | [V74](PHASE-3-ACCEPTANCE.md#v74) |
-| 待开发 | [75 补足人文生活来源并复核规模](../.scratch/phase-3/issues/75-expand.md) | 74 | 3 人日 | [V75](PHASE-3-ACCEPTANCE.md#v75) |
+| 待实测 | [71 登记首批可用来源与许可](../.scratch/phase-3/issues/71-rights.md) | 70 | 1.5 人日 | [V71](PHASE-3-ACCEPTANCE.md#v71) |
+| 自测通过 | [72 浏览、搜索和预览广场](../.scratch/phase-3/issues/72-square.md) | 71 | 1.5 人日 | [V72](PHASE-3-ACCEPTANCE.md#v72) |
+| 自测通过 | [73 专题订阅与自定义 RSS 去重](../.scratch/phase-3/issues/73-subscribe.md) | 72 | 2 人日 | [V73](PHASE-3-ACCEPTANCE.md#v73) |
+| 待实测 | [74 实测海外社区和技术源](../.scratch/phase-3/issues/74-pilot.md) | 73 | 2 人日 | [V74](PHASE-3-ACCEPTANCE.md#v74) |
+| 待实测 | [75 补足人文生活来源并复核规模](../.scratch/phase-3/issues/75-expand.md) | 74 | 3 人日 | [V75](PHASE-3-ACCEPTANCE.md#v75) |
 
 <a id="m16"></a>
 
