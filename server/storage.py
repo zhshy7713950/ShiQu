@@ -32,6 +32,12 @@ def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_s
         db.execute(
             "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
         )
+        db.execute("""CREATE TABLE IF NOT EXISTS briefs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT UNIQUE NOT NULL, created INTEGER NOT NULL)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS brief_items (
+            issue INTEGER REFERENCES briefs(id) ON DELETE CASCADE, position INTEGER,
+            section TEXT NOT NULL, post_id INTEGER REFERENCES posts(id) ON DELETE SET NULL,
+            PRIMARY KEY(issue,position), UNIQUE(post_id))""")
         db.execute("""CREATE TABLE IF NOT EXISTS account (
             id INTEGER PRIMARY KEY CHECK(id=1), name TEXT, salt BLOB, verifier BLOB)""")
         db.execute("""CREATE TABLE IF NOT EXISTS sessions (

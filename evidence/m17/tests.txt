@@ -1,0 +1,34 @@
+.venv/bin/python -m unittest discover -s server -p 'test_*.py'
+Ran 182 tests in 72.128s
+OK
+空目录解包 checks.m11_release.members 清单后运行 python -m unittest server.test_m17 -v
+test_archive (server.test_m17.Briefs.test_archive) ... ok
+test_count_and_sections (server.test_m17.Briefs.test_count_and_sections) ... ok
+test_disable_and_reenable (server.test_m17.Briefs.test_disable_and_reenable) ... ok
+test_filters_and_live_state (server.test_m17.Briefs.test_filters_and_live_state) ... ok
+test_insufficient (server.test_m17.Briefs.test_insufficient) ... ok
+test_local (server.test_m17.Briefs.test_local) ... ok
+test_no_sections_and_limits (server.test_m17.Briefs.test_no_sections_and_limits) ... ok
+test_overlapping_roles (server.test_m17.Briefs.test_overlapping_roles) ... ok
+test_public_summary_faults_never_trigger_private_retries (server.test_m17.Briefs.test_public_summary_faults_never_trigger_private_retries) ... ok
+test_redaction (server.test_m17.Briefs.test_redaction) ... ok
+test_restart_publishes_without_opening_today (server.test_m17.Briefs.test_restart_publishes_without_opening_today) ... ok
+test_schedule (server.test_m17.Briefs.test_schedule) ... ok
+test_sections (server.test_m17.Briefs.test_sections) ... ok
+test_summary_cache_and_revocation (server.test_m17.Briefs.test_summary_cache_and_revocation) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 5.864s
+
+OK
+bash checks/ui.sh <UDID> -only-testing:ShiquUITests/ReadingTests/<testName>（分组运行，列各项末次结果）
+Test Case '-[ShiquUITests.ReadingTests testV72]' passed (26.504 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV73]' passed (18.039 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV76]' passed (28.099 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV77]' passed (25.756 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV78]' passed (29.549 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM10DailyEditionAndFallback]' passed (74.333 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV83]' passed (25.794 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV84]' passed (22.893 seconds).
+bash checks/package_ipa.sh 35 1.2.0
+IPA_OK path=.build/ipa/Shiqu-1.2.0-b35-unsigned.ipa bundle=local.shiyue.Shiqu version=1.2.0 build=35 archs=arm64 mode=unsigned

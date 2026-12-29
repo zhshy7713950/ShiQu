@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 
 from . import VERSION, ai, ai_edition, ai_runtime, discovery, interests, library, maintenance, reading, recommendations, source
-from . import watches
+from . import briefs, watches
 from .auth import protected_routes
 from .net import FetchError
 from .storage import database, migrate
@@ -58,7 +58,7 @@ def create_app(
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):
         task = None
-        ai_task = None
+        ai_task = brief_task = None
         if background:
             wake_event = asyncio.Event()
             event_loop = asyncio.get_running_loop()
@@ -106,13 +106,22 @@ def create_app(
                     with contextlib.suppress(asyncio.TimeoutError):
                         await asyncio.wait_for(wake_event.wait(), timeout=ai_poll_interval)
 
+            async def brief_loop():
+                while True:
+                    try:
+                        await asyncio.to_thread(briefs.tick, directory, int(now()))
+                    except Exception as error:
+                        print("Brief tick failed", type(error).__name__, flush=True)
+                    await asyncio.sleep(min(15, poll_interval))
+
+            brief_task = asyncio.create_task(brief_loop())
             task = asyncio.create_task(loop())
             ai_task = asyncio.create_task(ai_loop())
         try:
             yield
         finally:
             app.state.ai_worker.set_wake_callback(None)
-            for t in (task, ai_task):
+            for t in (task, ai_task, brief_task):
                 if t is not None:
                     t.cancel()
                     with contextlib.suppress(asyncio.CancelledError):
@@ -268,6 +277,7 @@ def create_app(
 
     interests.register(routes, directory, now)
     discovery.register(routes, directory, now)
+    briefs.register(routes, directory, now)
     watches.register(routes, directory)
     recommendations.register(routes, directory, now)
     reading.register(routes, directory, now)

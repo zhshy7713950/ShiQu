@@ -261,6 +261,8 @@ def fixture(directory):
         m8_fail_segment["match"] = ""
         m8_segment_delay["ms"] = 0
         with database(directory) as db:
+            db.execute("DELETE FROM briefs")
+            db.execute("DELETE FROM meta WHERE key='brief_settings'")
             db.execute("DELETE FROM watches")
             db.execute("DELETE FROM daily_edition_items")
             db.execute("DELETE FROM daily_editions")
@@ -356,6 +358,18 @@ def fixture(directory):
             beijing_date_key(now_ts - 86400),
             beijing_date_key(now_ts - 2 * 86400),
         )
+
+    @app.post("/fixture/m17")
+    def seed_brief():
+        ts, _, yesterday, _ = _m10_keys()
+        with database(directory) as db:
+            db.execute("DELETE FROM briefs")
+            db.execute("INSERT OR REPLACE INTO meta VALUES('brief_settings',?)", ('{"hour":0}',))
+            db.execute("UPDATE posts SET source='NASA',collected=? WHERE id<=25", (ts,))
+            issue = db.execute("INSERT INTO briefs(day,created) VALUES(?,?)", (yesterday, ts-86400)).lastrowid
+            db.execute("INSERT INTO brief_items VALUES(?,1,'意外发现',1)", (issue,))
+            db.execute("""INSERT INTO entries(source,guid,post,source_id)
+                SELECT 'NASA',id,id,(SELECT id FROM sources WHERE name='NASA') FROM posts WHERE id<=25""")
 
     @app.post("/fixture/m10-seed")
     def seed_m10():

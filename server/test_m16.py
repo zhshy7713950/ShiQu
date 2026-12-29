@@ -9,7 +9,7 @@ from server.net import FetchResponse
 from server.test_m6 import PASSWORD, _login
 
 
-class Watches(TestCase):
+class SubscriptionFixture(TestCase):
     def setUp(self):
         self.root = self.enterContext(TemporaryDirectory())
         initialize(self.root, "tester", PASSWORD)
@@ -52,6 +52,8 @@ class Watches(TestCase):
         response.raise_for_status()
         return "/v1/watches/" + str(response.json()["id"])
 
+
+class Watches(SubscriptionFixture):
     def test_terms(self):
         path = self.create()
         for word, aliases in [(" ", []), ("x", [" "]), ("One", ["ＯＮＥ"]), ("Two", ["A", "a"])]:

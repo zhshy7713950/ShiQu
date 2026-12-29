@@ -63,8 +63,8 @@ struct Account: View {
   @Environment(\.colorScheme) private var scheme
 
   private var versionText: String {
-    let ver = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.0"
-    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "16"
+    let ver = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.0"
+    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "35"
     return "拾趣 \(ver) (\(build))"
   }
 

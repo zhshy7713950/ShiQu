@@ -442,7 +442,7 @@ def storage_usage(directory, media_max_bytes=None):
         'posts': ('posts', 'entries'), 'results': ('ai_results', 'post_scores'),
         'comments': ('post_comments', 'post_comment_sync'), 'jobs': ('ai_jobs',),
         'ledger': ('ai_ledger',), 'feedback': ('ai_feedback',),
-        'editions': ('daily_editions', 'daily_edition_items'),
+        'editions': ('daily_editions', 'daily_edition_items', 'briefs', 'brief_items'),
     }
     with database(directory) as db:
         db.execute('BEGIN')
@@ -455,6 +455,8 @@ def storage_usage(directory, media_max_bytes=None):
                 count, payload = db.execute(f'SELECT count(*),sum({expr}) FROM {table}').fetchone()
                 if table == tables[0]:
                     report[group] = {'count': count}
+                elif table == 'briefs':
+                    report[group]['count'] += count
                 size += payload or 0
             report[group]['bytes'] = size
         report['media'] = dict(db.execute("""SELECT count(*) AS count,
@@ -480,9 +482,11 @@ def clear_ai_cache(directory):
 
 
 def _expire_ai(db, ts):
-    from .ai_edition import beijing_date_key
+    from . import briefs
+    from .ai_edition import _beijing_dt, beijing_date_key
 
     cutoff = ts - 30 * 86400
+    db.execute("DELETE FROM briefs WHERE day < ?", (briefs.first_day(_beijing_dt(ts)),))
     db.execute("DELETE FROM daily_editions WHERE date_key < ?", (beijing_date_key(ts-29*86400),))
     db.execute("""DELETE FROM ai_jobs WHERE
         ((status='succeeded' AND updated_at < ?) OR

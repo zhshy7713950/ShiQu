@@ -642,7 +642,10 @@ struct Home: View {
     feed.offlineReason = nil
     showingCache = false
     consecutiveOfflineFailures = 0
-    guard nextMode != "edition" else { return }
+    guard nextMode != "edition" else {
+      editionRefreshToken += 1
+      return
+    }
     if nextMode != "recommend" { restoreCachedMode(nextMode) }
     // Re-rank on entry even when interests changed without new posts.
     let action: Load = (nextMode == "recommend" || feed.snapshot == nil) ? .accept : .refresh

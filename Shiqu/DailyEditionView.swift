@@ -28,6 +28,7 @@ struct DailyEditionSummary: Codable, Identifiable, Equatable {
 }
 
 struct DailyEditionItem: Codable, Identifiable, Equatable {
+  let section: String?
   let position: Int
   let post_id: Int?
   let original_post_id: Int
@@ -74,6 +75,7 @@ struct DailyEditionDetail: Codable, Equatable {
   let rule_version: String?
   let provider_name: String?
   let model_id: String?
+  let intro: String?
   let items: [DailyEditionItem]
 
   enum CodingKeys: String, CodingKey {
@@ -81,13 +83,14 @@ struct DailyEditionDetail: Codable, Equatable {
     case date_key, date_label, weekday_label, status, generation_mode
     case fallback_note, empty_reason, window_hours, backfilled
     case item_count, read_count, total_minutes, lead_title, published_at
-    case rule_version, provider_name, model_id, items
+    case rule_version, provider_name, model_id, items, intro
   }
 }
 
 struct TodayEditionResponse: Codable {
   let date_key: String
   let beijing_time: String?
+  let settings: BriefSettings?
   let today_published: Bool
   let pending_status: String?
   let pending_message: String?
@@ -116,9 +119,116 @@ private struct BookmarkRibbonShape: Shape {
   }
 }
 
+struct BriefSettings: Codable {
+  var enabled: Bool
+  var hour, minute, count: Int
+  var sections: [String]
+
+  var time: String { String(format: "%02d:%02d", hour, minute) }
+}
+
+private struct BriefOptions: View {
+  let reader: Reader
+  @State var draft: BriefSettings
+  let saved: () -> Void
+  @AppStorage("brief.default") private var entry = "last"
+  @Environment(\.dismiss) private var dismiss
+  @State private var saving = false
+  @State private var failure: String?
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        Picker("默认入口", selection: $entry) {
+          Text("上次选择").tag("last")
+          Text("每日精选").tag("daily")
+          Text("我的简报").tag("brief")
+        }
+        Section {
+          Toggle("生成私人简报", isOn: $draft.enabled)
+          DatePicker("北京时间", selection: Binding(
+            get: { Calendar.current.date(from: DateComponents(hour: draft.hour, minute: draft.minute)) ?? Date() },
+            set: {
+              draft.hour = Calendar.current.component(.hour, from: $0)
+              draft.minute = Calendar.current.component(.minute, from: $0)
+            }), displayedComponents: .hourAndMinute)
+          Stepper("每期最多 \(draft.count) 篇", value: $draft.count, in: 3...15)
+        } footer: {
+          Text("已发布的刊期保持原顺序。关闭生成后仍可回看往期。")
+        }
+        Section("栏目") {
+          ForEach(["今日重点", "关注动态", "社区热议", "深度阅读", "意外发现"], id: \.self) { name in
+            Toggle(name, isOn: Binding(
+              get: { draft.sections.contains(name) },
+              set: { on in
+                draft.sections.removeAll { $0 == name }
+                if on { draft.sections.append(name) }
+              }))
+          }
+        }
+        if let failure { Text(failure).foregroundStyle(.red) }
+      }
+      .navigationTitle("栏目设置")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        Button("完成") {
+          saving = true
+          Task {
+            do {
+              let _: BriefSettings = try await reader.load(
+                "/v1/briefs/settings", method: "PUT", body: JSONEncoder().encode(draft))
+              saved()
+              dismiss()
+            } catch {
+              failure = Session.describeNetworkError(error)
+              saving = false
+            }
+          }
+        }.disabled(saving)
+      }
+    }
+  }
+}
+
 struct DailyEditionView: View {
   let reader: Reader
   @ObservedObject var store: LibraryStore
+  var scrollToTopToken: Int
+  var refreshToken: Int
+  var onSwitchMode: (String) -> Void
+
+  @AppStorage("brief.last") private var last = false
+  @AppStorage("brief.default") private var entry = "last"
+  @State private var selection: Bool?
+
+  var body: some View {
+    let personal = selection ?? (entry == "last" ? last : entry == "brief")
+    Magazine(reader: reader, store: store, publication: personal ? .brief : .daily, switchIssue: {
+      last = !personal
+      selection = !personal
+    }, scrollToTopToken: scrollToTopToken, refreshToken: refreshToken, onSwitchMode: onSwitchMode)
+    .id(personal)
+    .onAppear { selection = personal }
+  }
+}
+
+private enum Publication {
+  case daily, brief
+
+  var root: String { self == .brief ? "/v1/briefs" : "/v1/editions" }
+  var today: String { root + (self == .brief ? "/today" : "/today?auto_tick=true") }
+  var archive: String { self == .brief ? root : root + "?days=30" }
+  var allowsCache: Bool { self == .daily }
+}
+
+private struct Magazine: View {
+  let reader: Reader
+  @ObservedObject var store: LibraryStore
+  let publication: Publication
+  private var personal: Bool { publication == .brief }
+  let switchIssue: () -> Void
+  @Environment(\.scenePhase) private var scenePhase
+  @State private var showSettings = false
   var scrollToTopToken: Int = 0
   var refreshToken: Int = 0
   var onSwitchMode: (String) -> Void = { _ in }
@@ -232,7 +342,8 @@ struct DailyEditionView: View {
   }
 
   private func metaLine(for item: DailyEditionItem) -> String {
-    var parts: [String] = [item.source]
+    if personal && !item.article_available { return "往期简报" }
+    var parts = [item.section, item.source].compactMap { $0 }
     if isTranslated(item) { parts.append("译") }
     parts.append("\(max(1, item.estimated_minutes)) 分钟")
     if isRead(item) { parts.append("已读") }
@@ -243,10 +354,14 @@ struct DailyEditionView: View {
   private func loadToday(forceNetwork: Bool = false) async {
     requestSeq += 1
     let seq = requestSeq
+    if personal {
+      activeEdition = nil
+      todayPayload = nil
+    }
     selectedDateKey = nil
     selectedSummary = nil
     errorMessage = nil
-    if !forceNetwork && activeEdition == nil {
+    if publication.allowsCache && !forceNetwork && activeEdition == nil {
       if let cached = FeedCache.loadEdition(
         dateKey: "today", server: reader.base.absoluteString, token: reader.token)
       {
@@ -257,7 +372,7 @@ struct DailyEditionView: View {
     }
     loading = true
     do {
-      let resp: TodayEditionResponse = try await reader.load("/v1/editions/today?auto_tick=true")
+      let resp: TodayEditionResponse = try await reader.load(publication.today)
       guard requestSeq == seq && selectedDateKey == nil else { return }
       todayPayload = resp
       activeEdition = resp.edition
@@ -267,6 +382,7 @@ struct DailyEditionView: View {
       failedImages = []
       if let ed = resp.edition {
         store.ingestEditionItems(ed.items)
+        guard publication.allowsCache else { return }
         FeedCache.saveEdition(
           ed, dateKey: "today", server: reader.base.absoluteString, token: reader.token)
         FeedCache.saveEdition(
@@ -292,7 +408,7 @@ struct DailyEditionView: View {
     failedImages = []
     // Never retain or fall back to today's edition when switching to an archive date.
     activeEdition = nil
-    if let cached = FeedCache.loadEdition(
+    if publication.allowsCache, let cached = FeedCache.loadEdition(
       dateKey: dateKey, server: reader.base.absoluteString, token: reader.token),
       cached.date_key == dateKey
     {
@@ -307,7 +423,7 @@ struct DailyEditionView: View {
   private func fetchArchiveDate(_ dateKey: String, seq: Int) async {
     loading = true
     do {
-      let detail: DailyEditionDetail = try await reader.load("/v1/editions/\(dateKey)")
+      let detail: DailyEditionDetail = try await reader.load(publication.root + "/" + dateKey)
       guard requestSeq == seq && selectedDateKey == dateKey else { return }
       activeEdition = detail
       showingCache = false
@@ -315,6 +431,7 @@ struct DailyEditionView: View {
       loading = false
       failedImages = []
       store.ingestEditionItems(detail.items)
+      guard publication.allowsCache else { return }
       FeedCache.saveEdition(
         detail, dateKey: dateKey, server: reader.base.absoluteString, token: reader.token)
     } catch {
@@ -322,7 +439,7 @@ struct DailyEditionView: View {
       loading = false
       errorMessage = Session.describeNetworkError(error)
       // Only keep cached content if it genuinely belongs to this exact requested date_key.
-      if activeEdition?.date_key != dateKey {
+      if personal || activeEdition?.date_key != dateKey {
         activeEdition = nil
       } else {
         showingCache = true
@@ -336,6 +453,7 @@ struct DailyEditionView: View {
       requestSeq += 1
       let seq = requestSeq
       errorMessage = nil
+      if personal { activeEdition = nil }
       await fetchArchiveDate(dateKey, seq: seq)
     } else {
       await loadToday(forceNetwork: forceNetwork)
@@ -349,6 +467,20 @@ struct DailyEditionView: View {
           Color.clear.frame(height: 0).id("edition-top")
 
           editionHeaderView
+          if personal, isViewingToday, let settings = todayPayload?.settings {
+            HStack {
+              Text("北京时间 " + settings.time).font(.caption).foregroundStyle(.secondary)
+              Spacer()
+              Button("栏目设置", systemImage: "slider.horizontal.3") { showSettings = true }
+                .font(.subheadline)
+            }
+            .padding(.horizontal, 20)
+            .sheet(isPresented: $showSettings) {
+              BriefOptions(reader: reader, draft: settings) {
+                Task { await loadToday(forceNetwork: true) }
+              }
+            }
+          }
 
           if showingCache, let err = errorMessage, activeEdition != nil {
             cacheNoticeBanner(err)
@@ -358,6 +490,10 @@ struct DailyEditionView: View {
             if edition.items.isEmpty {
               emptyEditionCard(edition)
             } else {
+              if let intro = edition.intro, !intro.isEmpty {
+                Text(intro).font(.subheadline).lineSpacing(4)
+                  .padding(.horizontal, 20).accessibilityIdentifier("brief-intro")
+              }
               if let lead = edition.items.first {
                 leadCard(lead)
               }
@@ -365,10 +501,28 @@ struct DailyEditionView: View {
               if !rest.isEmpty {
                 compactListCard(rest)
               }
+              if personal {
+                let live = edition.items.filter(\.article_available)
+                if !live.isEmpty {
+                  let missing = live.filter { !isSaved($0) }
+                  Button {
+                    for item in missing {
+                      if let id = item.post_id { store.setSaved(id, value: true) }
+                    }
+                  } label: {
+                    Text(missing.isEmpty ? "本期已收藏" : "收藏本期 \(live.count) 篇")
+                      .bold().frame(maxWidth: .infinity, minHeight: 44)
+                  }
+                  .foregroundStyle(.black)
+                  .background(Theme.brandYellow, in: Capsule())
+                  .padding(.horizontal, 20)
+                  .accessibilityIdentifier("brief-save")
+                }
+              }
             }
           } else if let dateKey = selectedDateKey {
             if loading {
-              ProgressView("正在加载往期精选…")
+              ProgressView("正在加载往期…")
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 48)
             } else {
@@ -379,7 +533,7 @@ struct DailyEditionView: View {
           } else if let err = errorMessage {
             todayErrorCard(err)
           } else {
-            ProgressView("正在加载今日精选…")
+            ProgressView("正在加载今日刊…")
               .frame(maxWidth: .infinity)
               .padding(.vertical, 48)
           }
@@ -397,9 +551,15 @@ struct DailyEditionView: View {
       }
     }
     .task {
-      guard !hasLoadedInitial else { return }
+      guard !hasLoadedInitial else {
+        if personal { await reloadCurrent() }
+        return
+      }
       hasLoadedInitial = true
       await loadToday(forceNetwork: false)
+    }
+    .onChange(of: scenePhase) { _, phase in
+      if personal && phase == .active { Task { await reloadCurrent() } }
     }
     .onChange(of: refreshToken) { _, _ in
       Task { await reloadCurrent(forceNetwork: true) }
@@ -407,11 +567,11 @@ struct DailyEditionView: View {
     .sheet(isPresented: $showingArchive) {
       NavigationStack {
         EditionArchiveView(
-          reader: reader,
+          reader: reader, publication: publication,
           selectedDateKey: selectedDateKey,
           onSelect: { summary in
             showingArchive = false
-            if let todayKey = todayPayload?.date_key, summary.date_key == todayKey {
+            if let todayKey = todayPayload?.date_key, summary.date_key == todayKey, todayPayload?.settings?.enabled != false {
               Task { await loadToday(forceNetwork: true) }
             } else {
               selectArchiveDate(summary.date_key, summary: summary)
@@ -471,6 +631,10 @@ struct DailyEditionView: View {
 
       Spacer(minLength: 8)
 
+      Button(personal ? "每日精选" : "我的简报", action: switchIssue)
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(Theme.accentText(scheme))
+        .frame(minHeight: 44)
       if isViewingToday {
         Button {
           showingArchive = true
@@ -505,6 +669,10 @@ struct DailyEditionView: View {
   }
 
   private var headerTitle: String {
+    if personal {
+      let name = selectedDateKey.map { _ in (activeEdition?.date_label ?? selectedDateKey ?? "") + "简报" } ?? "我的简报"
+      return name + (activeEdition.map { " · \($0.item_count) 篇" } ?? "")
+    }
     if let edition = activeEdition {
       if isViewingToday {
         return "今日精选 · \(edition.items.count) 篇"
@@ -883,7 +1051,7 @@ struct DailyEditionView: View {
   }
 
   private var expiredBadge: some View {
-    Text("原文已清理")
+    Text(personal ? "不可用" : "原文已清理")
       .font(.caption2.weight(.semibold))
       .foregroundStyle(Theme.statusWarning)
       .padding(.horizontal, 7)
@@ -926,7 +1094,7 @@ struct DailyEditionView: View {
           Image(systemName: "clock")
             .font(.title3)
             .foregroundStyle(Theme.accentText(scheme))
-          Text("今日精选筹备中")
+          Text(personal ? (payload.settings?.enabled == false ? "私人简报已关闭" : "今日简报筹备中") : "今日精选筹备中")
             .font(.system(.headline, design: .serif, weight: .bold))
         }
 
@@ -968,7 +1136,7 @@ struct DailyEditionView: View {
   private func emptyEditionCard(_ edition: DailyEditionDetail) -> some View {
     ShiquCard(padding: 20) {
       VStack(alignment: .leading, spacing: 12) {
-        Text(isViewingToday ? "今日暂无符合精选标准的文章" : "本期暂无符合精选标准的文章")
+        Text(personal ? "本期没有合适的未读文章" : isViewingToday ? "今日暂无符合精选标准的文章" : "本期暂无符合精选标准的文章")
           .font(.system(.headline, design: .serif, weight: .bold))
         let reason = (edition.empty_reason?.isEmpty == false)
           ? edition.empty_reason!
@@ -989,7 +1157,7 @@ struct DailyEditionView: View {
             .buttonStyle(.bordered)
             .accessibilityIdentifier("edition-jump-latest")
           if isViewingToday {
-            Button("往期精选") { showingArchive = true }
+            Button(personal ? "往期简报" : "往期精选") { showingArchive = true }
               .buttonStyle(.bordered)
               .accessibilityIdentifier("edition-empty-archive")
           }
@@ -1008,10 +1176,10 @@ struct DailyEditionView: View {
         HStack(spacing: 8) {
           Image(systemName: "wifi.exclamationmark")
             .foregroundStyle(Theme.statusWarning)
-          Text("无法加载 \(selectedSummary?.date_label ?? dateKey) 的精选")
+          Text("无法加载 \(selectedSummary?.date_label ?? dateKey) 的刊期")
             .font(.headline)
         }
-        Text(errorMessage ?? "当前网络不稳定，暂无法读取该期往期精选。为避免混淆，不会自动替换为今日精选。")
+        Text(errorMessage ?? "当前网络不稳定，暂无法读取该期内容。请稍后重试。")
           .font(.subheadline)
           .foregroundStyle(.secondary)
           .lineSpacing(3)
@@ -1042,7 +1210,7 @@ struct DailyEditionView: View {
   private func todayErrorCard(_ message: String) -> some View {
     ShiquCard(padding: 20) {
       VStack(alignment: .leading, spacing: 12) {
-        Text("今日精选加载失败")
+        Text(personal ? "简报加载失败" : "今日精选加载失败")
           .font(.headline)
         Text(message)
           .font(.subheadline)
@@ -1091,8 +1259,10 @@ struct DailyEditionView: View {
   }
 }
 
-struct EditionArchiveView: View {
+private struct EditionArchiveView: View {
   let reader: Reader
+  let publication: Publication
+  private var personal: Bool { publication == .brief }
   let selectedDateKey: String?
   let onSelect: (DailyEditionSummary) -> Void
 
@@ -1109,7 +1279,7 @@ struct EditionArchiveView: View {
   private func loadArchive() async {
     loading = true
     errorMessage = nil
-    if editions.isEmpty,
+    if publication.allowsCache, editions.isEmpty,
        let cached = FeedCache.loadEditionArchive(
          server: reader.base.absoluteString, token: reader.token)
     {
@@ -1118,12 +1288,13 @@ struct EditionArchiveView: View {
       showingCache = true
     }
     do {
-      let resp: EditionArchiveResponse = try await reader.load("/v1/editions?days=30")
+      let resp: EditionArchiveResponse = try await reader.load(publication.archive)
       editions = resp.editions
       todayDateKey = resp.today_date_key
       showingCache = false
       errorMessage = nil
       loading = false
+      guard publication.allowsCache else { return }
       FeedCache.saveEditionArchive(
         resp, server: reader.base.absoluteString, token: reader.token)
     } catch {
@@ -1149,7 +1320,7 @@ struct EditionArchiveView: View {
       if editions.isEmpty && !loading {
         Section {
           VStack(alignment: .leading, spacing: 8) {
-            Text(errorMessage ?? "最近 30 天还没有已发布的精选")
+            Text(errorMessage ?? (personal ? "最近 90 天还没有已发布的简报" : "最近 30 天还没有已发布的精选"))
               .font(.subheadline)
               .foregroundStyle(.secondary)
             if errorMessage != nil {
@@ -1161,7 +1332,7 @@ struct EditionArchiveView: View {
           .padding(.vertical, 8)
         }
       } else {
-        Section("最近 30 天精选") {
+        Section(personal ? "最近 90 天简报" : "最近 30 天精选") {
           ForEach(editions) { summary in
             let isTodayRow = summary.date_key == todayDateKey
             let isCurrent = selectedDateKey == summary.date_key
@@ -1224,10 +1395,10 @@ struct EditionArchiveView: View {
     }
     .overlay {
       if loading && editions.isEmpty {
-        ProgressView("加载往期精选…")
+        ProgressView("加载往期…")
       }
     }
-    .navigationTitle("往期精选")
+    .navigationTitle(personal ? "往期简报" : "往期精选")
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       ToolbarItem(placement: .cancellationAction) {

@@ -147,15 +147,15 @@
 
 ## M17 私人简报与双刊
 
-[集中验收](PHASE-3-ACCEPTANCE.md#m17) · 前置 M16 签收
+[集中验收](PHASE-3-ACCEPTANCE.md#m17) · 前置 M16 签收 · [隔离候选与待验项](M17.md)
 
 | 状态 | 开发卡 | 直接依赖 | 估算 | 验收 |
 | --- | --- | --- | ---: | --- |
-| 待开发 | [80 按个人时间生成一期](../.scratch/phase-3/issues/80-schedule.md) | 79 | 1.5 人日 | [V80](PHASE-3-ACCEPTANCE.md#v80) |
-| 待开发 | [81 按五个栏目编排未读文章](../.scratch/phase-3/issues/81-select.md) | 80 | 2 人日 | [V81](PHASE-3-ACCEPTANCE.md#v81) |
-| 待开发 | [82 生成中文导语和本地理由](../.scratch/phase-3/issues/82-intro.md) | 81 | 1.5 人日 | [V82](PHASE-3-ACCEPTANCE.md#v82) |
-| 待开发 | [83 在杂志刊头切换双刊](../.scratch/phase-3/issues/83-dual.md) | 81 | 2 人日 | [V83](PHASE-3-ACCEPTANCE.md#v83) |
-| 待开发 | [84 回看往期、整期收藏与发布 1.2](../.scratch/phase-3/issues/84-issues.md) | 82、83 | 2 人日 | [V84](PHASE-3-ACCEPTANCE.md#v84) |
+| 自测通过 | [80 按个人时间生成一期](../.scratch/phase-3/issues/80-schedule.md) | 79 | 1.5 人日 | [V80](PHASE-3-ACCEPTANCE.md#v80) |
+| 自测通过 | [81 按五个栏目编排未读文章](../.scratch/phase-3/issues/81-select.md) | 80 | 2 人日 | [V81](PHASE-3-ACCEPTANCE.md#v81) |
+| 自测通过 | [82 生成中文导语和本地理由](../.scratch/phase-3/issues/82-intro.md) | 81 | 1.5 人日 | [V82](PHASE-3-ACCEPTANCE.md#v82) |
+| 待实测 | [83 在杂志刊头切换双刊](../.scratch/phase-3/issues/83-dual.md) | 81 | 2 人日 | [V83](PHASE-3-ACCEPTANCE.md#v83) |
+| 待实测 | [84 回看往期、整期收藏与发布 1.2](../.scratch/phase-3/issues/84-issues.md) | 82、83 | 2 人日 | [V84](PHASE-3-ACCEPTANCE.md#v84) |
 
 <a id="m18"></a>
 

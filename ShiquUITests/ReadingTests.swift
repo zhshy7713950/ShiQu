@@ -74,6 +74,61 @@ final class ReadingTests: XCTestCase {
     XCTAssertTrue(app.buttons["watch-Scheduled"].waitForExistence(timeout: 5))
   }
 
+  func testV83() {
+    fixture("m10-seed")
+    fixture("m17")
+    app.launchArguments += ["-shiqu.start", "edition", "-brief.default", "daily"]
+    openReader(selectLatest: false)
+    XCTAssertTrue(app.staticTexts["edition-ribbon-01"].waitForExistence(timeout: 8))
+    capture("V83-A")
+    app.buttons["我的简报"].tap()
+    XCTAssertTrue(app.staticTexts["brief-intro"].waitForExistence(timeout: 5))
+    capture("V83-B")
+    app.buttons["栏目设置"].tap()
+    app.switches["社区热议"].tap()
+    app.buttons["完成"].tap()
+    XCTAssertTrue(app.staticTexts["brief-intro"].waitForExistence(timeout: 5))
+    app.terminate()
+    app.launchArguments = ["-shiqu.start", "edition", "-brief.default", "last"]
+    openReader(selectLatest: false)
+    XCTAssertTrue(app.staticTexts["brief-intro"].waitForExistence(timeout: 6))
+    app.buttons["每日精选"].tap()
+    XCTAssertTrue(app.staticTexts["edition-ribbon-01"].waitForExistence(timeout: 5))
+  }
+
+  func testV84() {
+    fixture("m17")
+    app.launchArguments += ["-shiqu.start", "edition", "-brief.default", "brief"]
+    openReader(selectLatest: false)
+    let item = app.buttons["edition-item-1"]
+    XCTAssertTrue(item.waitForExistence(timeout: 6))
+    item.tap()
+    XCTAssertTrue(app.staticTexts["body"].waitForExistence(timeout: 6))
+    app.buttons["返回"].tap()
+    let progress = app.staticTexts["edition-progress"]
+    XCTAssertTrue(progress.waitForExistence(timeout: 6))
+    XCTAssertTrue(progress.label.contains("已读 1/"))
+    let save = app.buttons["brief-save"]
+    for _ in 0..<4 where !save.isHittable { app.swipeUp() }
+    save.tap()
+    save.tap()
+    XCTAssertTrue(save.label.contains("已收藏"))
+    capture("V84-save")
+    app.swipeDown()
+    app.swipeDown()
+    app.buttons["edition-archive-button"].tap()
+    XCTAssertTrue(app.navigationBars["往期简报"].waitForExistence(timeout: 5))
+    let yesterday = app.buttons["edition-archive-row-\(beijingDateKey(offsetDays: -1))"]
+    XCTAssertTrue(yesterday.waitForExistence(timeout: 6))
+    capture("V84-archive")
+    yesterday.tap()
+    XCTAssertTrue(app.buttons["edition-back-today"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.staticTexts["edition-progress"].label.contains("已读 0/1"))
+    app.buttons["edition-back-today"].tap()
+    XCTAssertTrue(app.staticTexts["brief-intro"].waitForExistence(timeout: 6))
+    XCTAssertTrue(app.staticTexts["edition-progress"].label.contains("已读 1/"))
+  }
+
   func testV76() {
     addWatch()
     app.navigationBars.buttons.firstMatch.tap()
@@ -1834,6 +1889,7 @@ final class ReadingTests: XCTestCase {
   }
 
   func testM10DailyEditionAndFallback() {
+    app.launchArguments += ["-shiqu.start", "edition", "-brief.default", "daily"]
     fixture("m10-seed")
     openReader(selectLatest: false)
 
