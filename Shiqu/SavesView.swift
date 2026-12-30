@@ -177,7 +177,10 @@ struct SavesView: View {
 
           VStack(alignment: .leading, spacing: 0) {
             HStack {
-              Text(selectedFolderName).font(.headline)
+              Text(selectedFolderName).font(.headline).lineLimit(1)
+              ExportMenu(reader: reader, title: managing ? "导出选中" : (selectedFolderID == nil ? "导出全部" : "导出文件夹"),
+                ids: managing ? Array(selected) : nil, folder: managing ? nil : selectedFolderID)
+                .font(.footnote).disabled(managing && selected.isEmpty)
               Text("\(items.count)").font(.caption).foregroundStyle(.secondary)
                 .accessibilityIdentifier("saves-count")
               Spacer()
@@ -510,6 +513,7 @@ struct SavesView: View {
             .padding(.horizontal, 8).padding(.vertical, 5)
             .background(Theme.brandYellow.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
         }
+        ExportMenu(reader: reader, title: "导出", ids: [post.id])
         Button("标签与备注") { editor = post }.accessibilityIdentifier("organize-\(post.id)")
         Text((post.tags ?? []).joined(separator: " · ")).foregroundStyle(.secondary)
       }.font(.footnote)

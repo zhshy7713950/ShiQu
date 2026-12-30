@@ -31,7 +31,7 @@ class Listing(BaseModel, extra="forbid"):
     model: Literal[False]
     archive: bool
     attachments: bool = False
-    export: Literal[False]
+    export: bool = Field(strict=True)
 
     @property
     def admitted(self):

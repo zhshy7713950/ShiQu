@@ -177,15 +177,15 @@
 
 ## M19 数据导出、备份与恢复
 
-[集中验收](PHASE-3-ACCEPTANCE.md#m19) · 前置 M18 签收
+[集中验收](PHASE-3-ACCEPTANCE.md#m19) · 前置 M18 签收 · [隔离候选与审查](M19.md)
 
 | 状态 | 开发卡 | 直接依赖 | 估算 | 验收 |
 | --- | --- | --- | ---: | --- |
-| 待开发 | [92 导出 Markdown 与完整 ZIP](../.scratch/phase-3/issues/92-portable.md) | 91 | 2 人日 | [V92](PHASE-3-ACCEPTANCE.md#v92) |
-| 待开发 | [93 导出 HTML、JSON、CSV 与 PDF](../.scratch/phase-3/issues/93-formats.md) | 92 | 2 人日 | [V93](PHASE-3-ACCEPTANCE.md#v93) |
-| 待开发 | [94 一致备份数据库与归档文件](../.scratch/phase-3/issues/94-backup.md) | 91 | 3 人日 | [V94](PHASE-3-ACCEPTANCE.md#v94) |
-| 待开发 | [95 隔离恢复、旧包兼容与拒绝覆盖](../.scratch/phase-3/issues/95-restore.md) | 94、92 | 3 人日 | [V95](PHASE-3-ACCEPTANCE.md#v95) |
-| 待开发 | [96 自动备份轮换与 App 恢复入口](../.scratch/phase-3/issues/96-rotation.md) | 95、93 | 2 人日 | [V96](PHASE-3-ACCEPTANCE.md#v96) |
+| 自测通过 | [92 导出 Markdown 与完整 ZIP](../.scratch/phase-3/issues/92-portable.md) | 91 | 2 人日 | [V92](PHASE-3-ACCEPTANCE.md#v92) |
+| 自测通过 | [93 导出 HTML、JSON、CSV 与 PDF](../.scratch/phase-3/issues/93-formats.md) | 92 | 2 人日 | [V93](PHASE-3-ACCEPTANCE.md#v93) |
+| 自测通过 | [94 一致备份数据库与归档文件](../.scratch/phase-3/issues/94-backup.md) | 91 | 3 人日 | [V94](PHASE-3-ACCEPTANCE.md#v94) |
+| 自测通过 | [95 隔离恢复、旧包兼容与拒绝覆盖](../.scratch/phase-3/issues/95-restore.md) | 94、92 | 3 人日 | [V95](PHASE-3-ACCEPTANCE.md#v95) |
+| 待实测 | [96 自动备份轮换与 App 恢复入口](../.scratch/phase-3/issues/96-rotation.md) | 95、93 | 2 人日 | [V96](PHASE-3-ACCEPTANCE.md#v96) |
 
 <a id="m20"></a>
 

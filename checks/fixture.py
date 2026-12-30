@@ -267,6 +267,7 @@ def fixture(directory):
         nonlocal available
         available=None
         next(x for x in app.state.scheduler.catalog.values() if x.name=="NASA").archive=False
+        next(x for x in app.state.scheduler.catalog.values() if x.name=="NASA").export=False
         broken = fail = scheduled_new = posts_down = offline = archive_fail = False
         fail_state_remaining = fail_topics_remaining = offline_remaining = 0
         m8_fail_segment["match"] = ""
@@ -1085,6 +1086,7 @@ def fixture(directory):
         scheduler=app.state.scheduler
         listing=next(x for x in scheduler.catalog.values() if x.name=="NASA")
         listing.archive=True
+        listing.export=True
         with database(directory) as db:
             sid=db.execute("SELECT id FROM sources WHERE name='NASA'").fetchone()[0]
             for pid in (31,25,24,23):

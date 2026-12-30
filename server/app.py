@@ -46,6 +46,8 @@ def create_app(
     fetch=None,
     *,
     archives=False,
+    backup_dir=None,
+    backup_volume=None,
     background=False,
     poll_interval=15.0,
     ai_poll_interval=1.0,
@@ -73,7 +75,7 @@ def create_app(
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):
         task = None
-        ai_task = brief_task = archive_task = None
+        backup_task = ai_task = brief_task = archive_task = None
         if background:
             wake_event = asyncio.Event()
             event_loop = asyncio.get_running_loop()
@@ -136,6 +138,15 @@ def create_app(
                     except Exception as error:
                         print("Archive cycle failed",type(error).__name__,flush=True)
                     await asyncio.sleep(15)
+            async def backup_loop():
+                while True:
+                    try:
+                        await asyncio.to_thread(manager.execute, "daily")
+                    except Exception as error:
+                        print("Backup failed", type(error).__name__, flush=True)
+                    await asyncio.sleep(1800)
+
+            backup_task = asyncio.create_task(backup_loop())
             if archives:
                 archive_task=asyncio.create_task(archive_loop())
             brief_task = asyncio.create_task(brief_loop())
@@ -145,7 +156,7 @@ def create_app(
             yield
         finally:
             app.state.ai_worker.set_wake_callback(None)
-            for t in (task, ai_task, brief_task, archive_task):
+            for t in (task, ai_task, brief_task, archive_task, backup_task):
                 if t is not None:
                     t.cancel()
                     with contextlib.suppress(asyncio.CancelledError):
@@ -311,6 +322,11 @@ def create_app(
     archive.enforce()
     app.state.archive=archive
     archive.register(routes)
+    from . import portable, backups
+    portable.register(routes, archive)
+    manager = backups.Backups(archive, backup_dir, backup_volume)
+    manager.register(routes)
+    app.state.backups = manager
     ai.register(
         routes,
         directory,

@@ -55,20 +55,29 @@ struct Reader {
   static let network = URLSession(
     configuration: .ephemeral, delegate: NoRedirects(), delegateQueue: nil)
 
-  func data(_ path: String, method: String = "GET", body: Data? = nil) async throws -> Data {
+  func request(_ path: String, method: String, body: Data?) throws -> URLRequest {
     guard let url = URL(string: path, relativeTo: base)?.absoluteURL, url.host == base.host,
       url.port == base.port, url.scheme == base.scheme, path.hasPrefix("/v1/")
     else { throw URLError(.badURL) }
     // A refresh waits for NAS collection. Ordinary reads keep the short deadline.
     let archiveUpdate = method == "POST" && path.hasPrefix("/v1/archives/")
-    let timeout: TimeInterval = path == "/v1/refresh" ? 300 : (path.hasSuffix("/refresh") || archiveUpdate ? 90 : 20)
+    let timeout: TimeInterval = path.hasPrefix("/v1/backups") || path == "/v1/exports" ? 1800 : path == "/v1/refresh" ? 300 : (path.hasSuffix("/refresh") || archiveUpdate ? 90 : 20)
     var request = URLRequest(
       url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
     request.httpMethod = method
     request.httpBody = body
     if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
     if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
-    let (data, response) = try await Self.network.data(for: request)
+    return request
+  }
+
+  func data(_ path: String, method: String = "GET", body: Data? = nil) async throws -> Data {
+    let (data, response) = try await Self.network.data(for: request(path, method: method, body: body))
+    try await validate(response, data: data)
+    return data
+  }
+
+  func validate(_ response: URLResponse, data: Data) async throws {
     let status = (response as? HTTPURLResponse)?.statusCode
     if status == 401 {
       await expired()
@@ -78,7 +87,6 @@ struct Reader {
       if let failure = try? JSONDecoder().decode(ServiceFailure.self, from: data) { throw failure }
       throw URLError(.badServerResponse)
     }
-    return data
   }
 
   func load<T: Decodable>(_ path: String, method: String = "GET", body: Data? = nil) async throws

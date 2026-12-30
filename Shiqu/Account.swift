@@ -229,6 +229,9 @@ struct Account: View {
           Label("存储管理", systemImage: "internaldrive")
         }
         .accessibilityIdentifier("manage-storage")
+        NavigationLink { BackupView(reader: reader) } label: {
+          Label("备份与恢复", systemImage: "externaldrive.badge.timemachine")
+        }.accessibilityIdentifier("manage-backups")
       }
       Section("通用设置") {
         AppIconMenu()

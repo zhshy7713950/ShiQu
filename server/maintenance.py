@@ -285,6 +285,8 @@ def backup_library(source_dir, output_path, now=time, version: str = VERSION) ->
             check = dst_conn.execute("PRAGMA integrity_check").fetchone()[0]
             if check != "ok":
                 raise ValueError(f"数据库完整性校验失败：{check}")
+            if dst_conn.execute("SELECT 1 FROM sqlite_master WHERE name='snapshots'").fetchone() and dst_conn.execute("SELECT 1 FROM snapshots LIMIT 1").fetchone():
+                raise ValueError("旧包无法包含归档，请用 --output 指定新版备份目录")
             counts = _collect_counts(dst_conn)
         finally:
             dst_conn.close()

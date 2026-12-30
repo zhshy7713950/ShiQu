@@ -6,7 +6,7 @@ from pathlib import Path
 
 import uvicorn
 
-from . import maintenance
+from . import maintenance, vault
 from .app import VERSION, create_app
 from .auth import initialize
 from .extract import feed_size_limit
@@ -73,6 +73,8 @@ if options.command == "serve":
         ),
         archives=os.getenv("SHIQU_ARCHIVES")=="1",
         background=True,
+        backup_dir=os.getenv("SHIQU_BACKUP_DIR"),
+        backup_volume=os.getenv("SHIQU_BACKUP_VOLUME"),
         poll_interval=options.poll_interval,
         media_max_bytes=options.media_max_bytes,
     )
@@ -95,18 +97,21 @@ elif options.command == "cleanup":
     print(json.dumps(result, ensure_ascii=False))
 elif options.command == "backup":
     if not options.output:
-        raise SystemExit("请指定 --output <backup.tar.gz>")
+        raise SystemExit("请指定 --output <备份目录>")
     try:
-        result = maintenance.backup_library(directory, options.output, version=VERSION)
-    except ValueError as error:
+        if options.output.endswith(".tar.gz"):
+            result = maintenance.backup_library(directory, options.output, version=VERSION)
+        else:
+            result = vault.backup(directory, options.output)
+    except (OSError, ValueError) as error:
         raise SystemExit(str(error))
     print(json.dumps(result, ensure_ascii=False))
 elif options.command == "restore":
     if not options.backup or not options.target_dir:
-        raise SystemExit("请指定 --backup <backup.tar.gz> --target-dir <空目录>")
+        raise SystemExit("请指定 --backup <清单或旧包或完整ZIP> --target-dir <未创建的新目录>")
     try:
-        result = maintenance.restore_library(options.backup, options.target_dir)
-    except ValueError as error:
+        result = vault.restore(options.backup, options.target_dir, vault.current_catalog(directory))
+    except (OSError, ValueError) as error:
         raise SystemExit(str(error))
     print(json.dumps(result, ensure_ascii=False))
 else:

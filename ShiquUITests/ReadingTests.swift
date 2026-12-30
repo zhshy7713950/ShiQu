@@ -695,6 +695,41 @@ final class ReadingTests: XCTestCase {
     XCTAssertTrue(app.buttons["stat-saved"].label.contains("0"))
   }
 
+  func testM19Export() {
+    fixture("m3")
+    fixture("m18")
+    openReader(selectLatest: false)
+    tapTab("收藏")
+    let menu = app.buttons["导出全部"]
+    XCTAssertTrue(menu.waitForExistence(timeout: 6))
+    menu.tap()
+    capture("M19-Formats")
+    app.buttons["完整 ZIP"].tap()
+    let receiver = app.descendants(matching: .any)["本机测试接收"].firstMatch
+    XCTAssertTrue(receiver.waitForExistence(timeout: 8))
+    receiver.tap()
+  }
+
+  func testM19Backup() {
+    fixture("m3")
+    openReader(selectLatest: false)
+    tapTab("我的")
+    let entry = app.buttons["manage-backups"]
+    if !entry.isHittable { app.swipeUp() }
+    XCTAssertTrue(entry.waitForExistence(timeout: 5))
+    entry.tap()
+    app.buttons["立即备份"].tap()
+    XCTAssertTrue(app.buttons["验证"].firstMatch.waitForExistence(timeout: 10))
+    app.buttons["验证"].firstMatch.tap()
+    XCTAssertTrue(app.staticTexts["验证通过"].waitForExistence(timeout: 10))
+    app.buttons["恢复到新目录"].firstMatch.tap()
+    app.buttons["确认恢复"].tap()
+    XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH '已恢复到'")).firstMatch.waitForExistence(timeout: 10))
+    capture("M19-Backup")
+    tapTab("收藏")
+    XCTAssertTrue(app.buttons["管理"].waitForExistence(timeout: 5))
+  }
+
   func testM18Batch() {
     fixture("m3")
     fixture("m18")
