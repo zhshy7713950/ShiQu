@@ -252,35 +252,8 @@ enum FeedCache {
   @MainActor
   static func clearAll() {
     ImageCache.shared.clearAll()
-    ReadingPositionStore.clearAll()
+    UserDefaults.standard.removeObject(forKey: "shiqu.reading_positions.v1")
     removeDirectory()
-  }
-}
-
-enum ReadingPositionStore {
-  private static let key = "shiqu.reading_positions.v1"
-  private static let maxEntries = 100
-
-  static func save(postID: Int, blockIndex: Int) {
-    guard blockIndex >= 0 else { return }
-    var dict = (UserDefaults.standard.dictionary(forKey: key) as? [String: Int]) ?? [:]
-    dict[String(postID)] = blockIndex
-    if dict.count > maxEntries {
-      let dropKeys = Array(dict.keys.sorted().prefix(dict.count - maxEntries))
-      for k in dropKeys { dict.removeValue(forKey: k) }
-    }
-    UserDefaults.standard.set(dict, forKey: key)
-  }
-
-  static func load(postID: Int) -> Int? {
-    guard let dict = UserDefaults.standard.dictionary(forKey: key) as? [String: Int] else {
-      return nil
-    }
-    return dict[String(postID)]
-  }
-
-  static func clearAll() {
-    UserDefaults.standard.removeObject(forKey: key)
   }
 }
 
@@ -406,6 +379,10 @@ final class ImageCache {
     negativeCacheSeconds: TimeInterval = 0
   ) async -> UIImage? {
     guard path.hasPrefix("/v1/") else { return nil }
+    if path.hasPrefix("/v1/archives/") {
+      guard let bytes = try? await reader.data(path) else { return nil }
+      return UIImage(data: bytes)
+    }
     let key = cacheKey(reader: reader, path: path)
     if let cached = memory.object(forKey: key as NSString) {
       return cached

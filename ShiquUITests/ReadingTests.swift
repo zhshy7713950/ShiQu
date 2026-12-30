@@ -695,6 +695,85 @@ final class ReadingTests: XCTestCase {
     XCTAssertTrue(app.buttons["stat-saved"].label.contains("0"))
   }
 
+  func testM18Batch() {
+    fixture("m3")
+    fixture("m18")
+    openReader(selectLatest: false)
+    tapTab("收藏")
+    XCTAssertTrue(app.buttons["管理"].waitForExistence(timeout: 6))
+    app.buttons["管理"].tap()
+    app.buttons["select-31"].tap()
+    app.buttons["select-25"].tap()
+    let tags = app.textFields["批量标签，用逗号分隔"]
+    tags.tap()
+    tags.typeText("sample")
+    app.buttons["追加标签"].tap()
+    XCTAssertTrue(app.staticTexts["sample"].firstMatch.waitForExistence(timeout: 6))
+    XCTAssertEqual(app.staticTexts.matching(identifier: "sample").count, 2)
+    capture("M18-Batch")
+  }
+
+  func testM18Trash() {
+    fixture("m3")
+    fixture("m18")
+    openReader(selectLatest: false)
+    tapTab("收藏")
+    let remove = app.buttons["unsave-post-31"]
+    XCTAssertTrue(remove.waitForExistence(timeout: 8))
+    remove.tap()
+    sleep(1)
+    app.buttons["筛选收藏"].tap()
+    app.buttons["回收站"].tap()
+    XCTAssertTrue(app.buttons["长期保留"].waitForExistence(timeout: 6))
+    app.buttons["长期保留"].tap()
+    XCTAssertTrue(app.buttons["取消长期保留"].waitForExistence(timeout: 6))
+    capture("M18-Trash")
+    app.buttons["恢复收藏"].tap()
+    XCTAssertTrue(app.staticTexts["回收站为空"].waitForExistence(timeout: 6))
+  }
+
+  func testM18Archive() {
+    fixture("m3")
+    fixture("m18")
+    openReader(selectLatest: false)
+    tapTab("收藏")
+    let partial = app.buttons["部分归档"]
+    XCTAssertTrue(partial.waitForExistence(timeout: 8))
+    capture("M18-States")
+    partial.tap()
+    XCTAssertTrue(app.staticTexts["图片获取失败"].waitForExistence(timeout: 5))
+    fixture("m18-online")
+    app.buttons["重试归档"].tap()
+    XCTAssertTrue(app.buttons["检查更新"].waitForExistence(timeout: 8))
+    capture("M18-Retry")
+    app.buttons["archive-current"].tap()
+    XCTAssertTrue(app.staticTexts["snapshot-title"].waitForExistence(timeout: 6))
+    sleep(1)
+    capture("M18-Snapshot")
+
+  }
+
+  func testM18Organize() {
+    fixture("m3")
+    openReader()
+    XCTAssertTrue(app.buttons["save-31"].waitForExistence(timeout: 6))
+    app.buttons["save-31"].tap()
+    sleep(1)
+    tapTab("收藏")
+    let edit = app.buttons["organize-31"]
+    XCTAssertTrue(edit.waitForExistence(timeout: 6))
+    edit.tap()
+    let tags = app.textFields["tags"]
+    tags.tap()
+    tags.typeText("space, tech")
+    let note = app.textFields["note"]
+    note.tap()
+    note.typeText("read again")
+    app.buttons["save-note"].tap()
+    XCTAssertTrue(app.staticTexts["read again"].waitForExistence(timeout: 6))
+    capture("M18-Organize")
+  }
+
   func testM3FoldersAndSearch() {
     fixture("m3")
     openReader()

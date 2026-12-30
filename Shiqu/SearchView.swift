@@ -6,7 +6,7 @@ enum SearchScope: String {
 
   var title: String { self == .saved ? "搜索收藏" : "搜索全部" }
   var placeholder: String {
-    self == .saved ? "搜索已收藏的标题、正文、来源" : "搜索标题、正文、来源或频道"
+    self == .saved ? "搜索标题、正文、标签或备注" : "搜索标题、正文、来源或频道"
   }
 }
 
@@ -22,29 +22,45 @@ struct SearchView: View {
   @State private var failed = false
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-  private func performSearch(_ text: String) async {
+  @State private var hasMore = false
+  @State private var searchID = UUID()
+
+  private func performSearch(_ text: String, append: Bool = false) async {
+    let request = UUID()
+    searchID = request
+    let offset = append ? results.count : 0
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     inputFocused = false
     submitted = trimmed
     failed = false
     guard !trimmed.isEmpty else {
+      searching = false
       results = []
       return
     }
     searching = true
-    defer { searching = false }
+    defer { if searchID == request { searching = false } }
     let encoded = store.encodeQuery(trimmed)
     do {
+      let page = scope == .saved ? "&limit=31&offset=\(offset)" : ""
       let resp: SearchResponse = try await reader.load(
-        "/v1/search?q=\(encoded)&scope=\(scope.rawValue)")
-      results = resp.items
+        "/v1/search?q=\(encoded)&scope=\(scope.rawValue)" + page)
+      guard request == searchID else { return }
+      hasMore = scope == .saved && resp.items.count > 30
+      let loaded = hasMore ? Array(resp.items.prefix(30)) : resp.items
+      if append {
+        let existing = Set(results.map(\.id))
+        results += loaded.filter { !existing.contains($0.id) }
+      } else { results = loaded }
       store.ingest(resp.items)
     } catch {
-      failed = true
+      if searchID == request { failed = true }
     }
   }
 
   private func clear() {
+    searchID = UUID()
+    searching = false
     query = ""
     submitted = ""
     results = []
@@ -71,6 +87,10 @@ struct SearchView: View {
               Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
             }
             .accessibilityLabel("清空")
+            if hasMore {
+              Button("加载更多") { Task { await performSearch(submitted, append: true) } }
+                .disabled(searching)
+            }
           }
         }
         .padding(.horizontal, 12)
@@ -89,7 +109,7 @@ struct SearchView: View {
 
       ScrollView {
         LazyVStack(spacing: 10) {
-          if searching {
+          if searching && results.isEmpty {
             ProgressView().padding(30)
           } else if failed {
             Button("搜索失败，点此重试") {
@@ -152,7 +172,10 @@ struct SearchView: View {
       }
       .background(Color(uiColor: .systemGroupedBackground))
     }
-    .onAppear { inputFocused = submitted.isEmpty }
+    .onAppear {
+      inputFocused = submitted.isEmpty
+      if scope == .saved && !submitted.isEmpty { Task { await performSearch(submitted) } }
+    }
     .scrollDismissesKeyboard(.interactively)
     .navigationTitle(scope.title)
     .navigationBarTitleDisplayMode(.inline)

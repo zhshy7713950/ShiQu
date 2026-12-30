@@ -622,6 +622,7 @@ def _hydrate_edition_items(db, edition_id: int) -> list[dict]:
                         cluster_by_pid[int(mr["post_id"])] = cmap[cid]
 
     out: list[dict] = []
+    from .library import versions
     for r in item_rows:
         pid = int(r["post_id"]) if r["post_id"] is not None else None
         live_post = live_posts.get(pid) if pid is not None else None
@@ -670,6 +671,7 @@ def _hydrate_edition_items(db, edition_id: int) -> list[dict]:
                 "score_snapshot": r["score_snapshot"],
                 "tier_snapshot": str(r["tier_snapshot"] or ""),
                 "read_at": read_at,
+                **versions(db, out_pid),
                 "saved": saved,
                 "liked": liked,
                 "event_cluster": ev_cluster,

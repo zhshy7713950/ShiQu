@@ -60,7 +60,8 @@ struct Reader {
       url.port == base.port, url.scheme == base.scheme, path.hasPrefix("/v1/")
     else { throw URLError(.badURL) }
     // A refresh waits for NAS collection. Ordinary reads keep the short deadline.
-    let timeout: TimeInterval = path == "/v1/refresh" ? 300 : (path.hasSuffix("/refresh") ? 90 : 20)
+    let archiveUpdate = method == "POST" && path.hasPrefix("/v1/archives/")
+    let timeout: TimeInterval = path == "/v1/refresh" ? 300 : (path.hasSuffix("/refresh") || archiveUpdate ? 90 : 20)
     var request = URLRequest(
       url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
     request.httpMethod = method

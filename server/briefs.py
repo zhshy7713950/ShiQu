@@ -159,6 +159,7 @@ def first_day(local):
 
 
 def detail(db, row, *, summary=False):
+    from .library import versions
     items = []
     muted = recommendations.blocked_targets(db, "block_topic")
     blocked = recommendations.blocked_targets(db, "block_source")
@@ -196,7 +197,7 @@ def detail(db, row, *, summary=False):
                           source=p["source"], topic=p["topic"] or "", link=p["link"],
                           image=daily._present_image(p["id"], p["image"]), is_translated=False,
                           estimated_minutes=minutes, reason=reason, read_at=p["read_at"],
-                          saved=bool(p["saved"]), liked=bool(p["liked"])))
+                          saved=bool(p["saved"]), liked=bool(p["liked"]), **versions(db,p["id"])))
     label, weekday = daily._date_labels(row["day"])
     total = sum(i["estimated_minutes"] for i in items)
     result = dict(id=row["id"], date_key=row["day"], date_label=label, weekday_label=weekday,

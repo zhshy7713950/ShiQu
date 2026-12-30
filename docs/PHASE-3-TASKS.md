@@ -161,17 +161,17 @@
 
 ## M18 收藏资料库、在线同步与归档
 
-[集中验收](PHASE-3-ACCEPTANCE.md#m18) · 前置 M17 签收
+[集中验收](PHASE-3-ACCEPTANCE.md#m18) · 前置 M17 签收 · [隔离候选与审查](M18.md) · [自测证据](../evidence/m18/README.md)
 
 | 状态 | 开发卡 | 直接依赖 | 估算 | 验收 |
 | --- | --- | --- | ---: | --- |
-| 待开发 | [85 合并同账号在线阅读与收藏](../.scratch/phase-3/issues/85-sync.md) | 84 | 2.5 人日 | [V85](PHASE-3-ACCEPTANCE.md#v85) |
-| 待开发 | [86 多标签、备注与批量管理](../.scratch/phase-3/issues/86-organize.md) | 85 | 2 人日 | [V86](PHASE-3-ACCEPTANCE.md#v86) |
-| 待开发 | [87 中英文全文查找收藏](../.scratch/phase-3/issues/87-search.md) | 86 | 2 人日 | [V87](PHASE-3-ACCEPTANCE.md#v87) |
-| 待开发 | [88 收藏生成获准的文章快照](../.scratch/phase-3/issues/88-snapshot.md) | 85、71 | 3 人日 | [V88](PHASE-3-ACCEPTANCE.md#v88) |
-| 待开发 | [89 查看归档状态、容量和重试](../.scratch/phase-3/issues/89-archive-ui.md) | 86、88 | 1.5 人日 | [V89](PHASE-3-ACCEPTANCE.md#v89) |
-| 待开发 | [90 手动更新与历史版本对照](../.scratch/phase-3/issues/90-versions.md) | 88 | 2 人日 | [V90](PHASE-3-ACCEPTANCE.md#v90) |
-| 待开发 | [91 回收站、长期保留和撤权](../.scratch/phase-3/issues/91-trash.md) | 87、89、90 | 2 人日 | [V91](PHASE-3-ACCEPTANCE.md#v91) |
+| 自测通过 | [85 合并同账号在线阅读与收藏](../.scratch/phase-3/issues/85-sync.md) | 84 | 2.5 人日 | [V85](PHASE-3-ACCEPTANCE.md#v85) |
+| 待实测 | [86 多标签、备注与批量管理](../.scratch/phase-3/issues/86-organize.md) | 85 | 2 人日 | [V86](PHASE-3-ACCEPTANCE.md#v86) |
+| 自测通过 | [87 中英文全文查找收藏](../.scratch/phase-3/issues/87-search.md) | 86 | 2 人日 | [V87](PHASE-3-ACCEPTANCE.md#v87) |
+| 自测通过 | [88 收藏生成获准的文章快照](../.scratch/phase-3/issues/88-snapshot.md) | 85、71 | 3 人日 | [V88](PHASE-3-ACCEPTANCE.md#v88) |
+| 自测通过 | [89 查看归档状态、容量和重试](../.scratch/phase-3/issues/89-archive-ui.md) | 86、88 | 1.5 人日 | [V89](PHASE-3-ACCEPTANCE.md#v89) |
+| 自测通过 | [90 手动更新与历史版本对照](../.scratch/phase-3/issues/90-versions.md) | 88 | 2 人日 | [V90](PHASE-3-ACCEPTANCE.md#v90) |
+| 自测通过 | [91 回收站、长期保留和撤权](../.scratch/phase-3/issues/91-trash.md) | 87、89、90 | 2 人日 | [V91](PHASE-3-ACCEPTANCE.md#v91) |
 
 <a id="m19"></a>
 

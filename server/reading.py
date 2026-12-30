@@ -10,6 +10,7 @@ from .storage import database
 
 
 class Visit(BaseModel):
+    generation: int = 0
     shared: bool = False
     post_id: int
     scene: Literal["latest", "hot", "recommend", "edition", "channel", "discover", "explore",
@@ -44,6 +45,10 @@ def register(routes, directory, now):
             return {"recorded": False}
         with database(directory) as db:
             db.execute("BEGIN IMMEDIATE")
+            if active_ms and db.execute("SELECT 1 FROM posts WHERE id=?", (visit.post_id,)).fetchone():
+                db.execute("INSERT OR IGNORE INTO reading_position(post_id) VALUES(?)", (visit.post_id,))
+                db.execute("""UPDATE reading_position SET progress=max(progress,?)
+                    WHERE post_id=? AND generation=?""", (visit.progress,visit.post_id,visit.generation))
             mode = signals.mode(db)
             if mode is None:
                 # Only qualify the existing history marker for an optional future import.

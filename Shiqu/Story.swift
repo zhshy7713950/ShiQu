@@ -177,7 +177,7 @@ struct Cover: View {
   }
 }
 
-private struct BlockImage: View {
+struct BlockImage: View {
   let reader: Reader
   let path: String
   let alt: String
@@ -586,6 +586,7 @@ struct Detail: View {
       let query = exploring ? "?explore=true" : ""
       let loaded: Post = try await reader.load("/v1/posts/\(id)" + query)
       try Task.checkCancellation()
+      visit.generation = loaded.generation ?? 0
       story = loaded
       let resolved = loaded.ai_title ?? store.knownAITitles[id]
       aiTitle = resolved
@@ -905,6 +906,7 @@ struct Detail: View {
               let segMap = translatedByBlock
               let blocks = effectiveBlocks(for: post)
               VStack(alignment: .leading, spacing: 0) {
+            Color.clear.frame(height: 0).id("start")
             if showCover {
               Cover(reader: reader, post: post, height: 350, fit: true) { coverFailed = true }
             } else {
@@ -912,6 +914,21 @@ struct Detail: View {
                 .padding(22)
             }
             VStack(alignment: .leading, spacing: 18) {
+              if !offlineCached, let percent = post.progress, percent > 0 {
+                Button("已读 \(percent)% · 从头重读") {
+                  Task {
+                    do {
+                      let data = try JSONSerialization.data(withJSONObject: [
+                        "generation": visit.generation, "reread": true] as [String: Any])
+                      _ = try await reader.data("/v1/posts/\(id)/state", method: "PUT", body: data)
+                      visit = ReadingVisit(generation: visit.generation + 1)
+                      visit.update(active: readingActive, reader: reader, postID: id, scene: scene)
+                      story?.progress = 0
+                      scrollProxy.scrollTo("start", anchor: .top)
+                    } catch { store.errorMessage = "重读未同步，请联网刷新" }
+                  }
+                }.font(.footnote)
+              }
               if offlineCached {
                 Label("离线显示已缓存正文与 AI 结果", systemImage: "wifi.slash")
                   .font(.caption.bold())
@@ -1142,11 +1159,6 @@ struct Detail: View {
                 ForEach(Array(blocks.enumerated()), id: \.offset) { idx, block in
                   renderBlock(block, index: idx, translated: segMap[idx])
                     .id("block-\(idx)")
-                    .onAppear {
-                      if restoredScroll {
-                        ReadingPositionStore.save(postID: id, blockIndex: idx)
-                      }
-                    }
                 }
               }
               .onGeometryChange(for: Int.self) { proxy in
@@ -1158,6 +1170,7 @@ struct Detail: View {
                   visit.reached(percent)
                 }
               }
+              .id("article-body")
               .accessibilityIdentifier("body")
 
               // Score & recommendation rationale collapsible card (aligned with prototype/Shiqu-v4.html: below body, above comments)
@@ -1222,9 +1235,9 @@ struct Detail: View {
           .frame(width: geo.size.width, alignment: .leading)
           .onAppear {
             if !restoredScroll {
-              if let savedIdx = ReadingPositionStore.load(postID: id), savedIdx > 0, savedIdx < blocks.count {
+              if let percent = post.progress, percent > 0, !offlineCached {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                  scrollProxy.scrollTo("block-\(savedIdx)", anchor: .top)
+                  scrollProxy.scrollTo("article-body", anchor: UnitPoint(x: 0.5, y: CGFloat(percent) / 100))
                   restoredScroll = true
                 }
               } else {

@@ -71,6 +71,7 @@ if options.command == "serve":
             url, headers=headers, timeout=12.0, ip_overrides=overrides or None,
             max_bytes=feed_size_limit(url),
         ),
+        archives=os.getenv("SHIQU_ARCHIVES")=="1",
         background=True,
         poll_interval=options.poll_interval,
         media_max_bytes=options.media_max_bytes,

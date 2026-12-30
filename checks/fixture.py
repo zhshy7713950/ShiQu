@@ -42,7 +42,14 @@ def fixture(directory):
     wide_png = _wide_png()
     icon_png = _wide_png(32, 32)
 
+    available=None
     def fetch(url, headers=None):
+        if available is not None and url.startswith("https://www.nasa.gov") and not overrides:
+            return FetchResponse(404,url,{},b"")
+        if url=="https://mock-feed.example/archive.jpg":
+            if not available:
+                raise TimeoutError()
+            return FetchResponse(200,url,{"content-type":"image/png"},wide_png)
         if url == "https://community.home-assistant.io/latest.rss":
             return FetchResponse(200, url, {}, b"""<rss version="2.0"><channel><title>Sample</title>
                 <item><title>Open source</title><link>https://example.org/story</link></item>
@@ -171,6 +178,7 @@ def fixture(directory):
     app = create_app(
         directory,
         demo=True,
+        archives=True,
         fetch=fetch,
         background=True,
         poll_interval=1.0,
@@ -256,6 +264,9 @@ def fixture(directory):
 
         nonlocal broken, fail, fail_state_remaining, fail_topics_remaining, scheduled_new, offline, offline_remaining
         nonlocal posts_down, archive_fail
+        nonlocal available
+        available=None
+        next(x for x in app.state.scheduler.catalog.values() if x.name=="NASA").archive=False
         broken = fail = scheduled_new = posts_down = offline = archive_fail = False
         fail_state_remaining = fail_topics_remaining = offline_remaining = 0
         m8_fail_segment["match"] = ""
@@ -1061,6 +1072,30 @@ def fixture(directory):
                     'summary', '未获正文提取授权，仅展示摘录', '[]'
                 )"""
             )
+
+    @app.post("/fixture/m18-online")
+    def online():
+        nonlocal available
+        available=True
+
+    @app.post("/fixture/m18")
+    def archive_samples():
+        nonlocal available
+        available=False
+        scheduler=app.state.scheduler
+        listing=next(x for x in scheduler.catalog.values() if x.name=="NASA")
+        listing.archive=True
+        with database(directory) as db:
+            sid=db.execute("SELECT id FROM sources WHERE name='NASA'").fetchone()[0]
+            for pid in (31,25,24,23):
+                db.execute("DELETE FROM entries WHERE post=?",(pid,))
+                if pid!=24:
+                    db.execute("INSERT INTO entries(source,guid,post,source_id) VALUES('NASA',?,?,?)",(str(pid),pid,sid))
+                db.execute("UPDATE posts SET content_kind='full',source='NASA',image=?,body=? WHERE id=?",
+                    ("https://mock-feed.example/archive.jpg" if pid==31 else None,"" if pid==23 else "快照样本",pid))
+                db.execute("INSERT INTO saves(post_id,saved_at) VALUES(?,?)",(pid,pid))
+        for pid in (31,25,24,23):
+            app.state.archive.capture(pid)
 
     @app.post("/fixture/m3")
     def seed_m3():

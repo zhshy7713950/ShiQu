@@ -209,6 +209,27 @@ def migrate(directory, *, now=time, _on_m6_step=None, _on_m7_step=None, _on_m8_s
         for table in ("learning_signals", "retired_signals"):
             _ensure_column(db, table, "prior_read", "INTEGER")
             _ensure_column(db, table, "multiplier", "REAL NOT NULL DEFAULT 1")
+        _ensure_column(db,"saves","tags","TEXT NOT NULL DEFAULT '[]'")
+        _ensure_column(db,"saves","note","TEXT NOT NULL DEFAULT ''")
+        db.execute("""CREATE TABLE IF NOT EXISTS reading_position(
+            post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
+            progress INTEGER DEFAULT 0, generation INTEGER DEFAULT 0)""")
+        db.execute("""INSERT OR IGNORE INTO reading_position(post_id,progress)
+            SELECT post_id,max(progress) FROM reading_sessions WHERE active_ms>0 GROUP BY post_id""")
+        db.execute("""CREATE TABLE IF NOT EXISTS state_versions(
+            post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
+            liked_version INTEGER DEFAULT 0, saved_version INTEGER DEFAULT 0)""")
+        for table,field in (("likes","liked_version"),("saves","saved_version")):
+            for action,ref in (("INSERT","NEW"),("DELETE","OLD"),("UPDATE","NEW")):
+                db.execute(f"""CREATE TRIGGER IF NOT EXISTS {table}_{action}_version AFTER {action} ON {table}
+                    WHEN EXISTS(SELECT 1 FROM posts WHERE id={ref}.post_id)
+                    BEGIN
+                      INSERT INTO state_versions(post_id,{field}) VALUES({ref}.post_id,1)
+                      ON CONFLICT(post_id) DO UPDATE SET {field}={field}+1;
+                    END""")
+        from . import archives, saved_search
+        archives.install(db)
+        saved_search.install(db)
         if initial:
             _seed_learning(db)
     with database(directory) as db:

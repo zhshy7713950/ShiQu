@@ -1,0 +1,27 @@
+{
+  "fixture": "two synthetic saves, one shared GIF, no external network",
+  "usage_bytes": {
+    "assets": 34,
+    "articles": 568,
+    "manifests": 530,
+    "total": 1132,
+    "limit": 5368709120,
+    "warning": false,
+    "enabled": true
+  },
+  "restore_and_read_ms": 8.17,
+  "manifest": {
+    "article": "bcaecf289d9a274f5e0c6ddac64064ba01bfc8000de6645049e1a7c8c632b366",
+    "assets": {
+      "1e85ec81b9800b4c443d39caca0d0926089a3ac201120db1ceb45b93789480b8": {
+        "mime": "image/gif",
+        "size": 34
+      }
+    },
+    "created": 1800000000,
+    "missing": [],
+    "post_id": 1,
+    "status": "complete",
+    "version": 1
+  }
+}

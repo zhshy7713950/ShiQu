@@ -5,6 +5,7 @@ struct ReadingReport: Encodable {
   let scene: String
   let active_ms: Int
   let progress: Int
+  var generation = 0
   var shared = false
 
   func submit(_ id: UUID, reader: Reader) {
@@ -16,6 +17,7 @@ struct ReadingReport: Encodable {
 }
 
 struct ReadingVisit {
+  var generation = 0
   private let id = UUID()
   private var started: ContinuousClock.Instant?
   private var elapsed: Duration = .zero
@@ -36,7 +38,7 @@ struct ReadingVisit {
     let parts = elapsed.components
     let ms = Int(parts.seconds * 1000 + parts.attoseconds / 1_000_000_000_000_000)
     guard ms >= 3000 else { return }
-    ReadingReport(post_id: postID, scene: scene, active_ms: ms, progress: progress)
+    ReadingReport(post_id: postID, scene: scene, active_ms: ms, progress: progress, generation: generation)
       .submit(id, reader: reader)
   }
 }

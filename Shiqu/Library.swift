@@ -55,6 +55,8 @@ struct StateUpdateResult: Decodable {
   let liked: Bool
   let saved: Bool
   let saved_at: Int?
+  let liked_version: Int?
+  let saved_version: Int?
   let folder_id: Int?
   let stats: UserStats
 }
@@ -144,6 +146,8 @@ final class LibraryStore: ObservableObject {
 
   private var confirmedLiked: [Int: Bool] = [:]
   private var desiredLiked: [Int: Bool] = [:]
+  private var likedRevision: [Int:Int] = [:]
+  private var savedRevision: [Int:Int] = [:]
   private var likeSeq: [Int: Int] = [:]
   private var syncingLikes: Set<Int> = []
 
@@ -212,14 +216,8 @@ final class LibraryStore: ObservableObject {
   func ingestEditionItems(_ items: [DailyEditionItem]) {
     for item in items {
       guard item.article_available, let postID = item.post_id else { continue }
-      confirmedSaved[postID] = item.saved
-      if desiredSaved[postID] == nil && !syncingSaves.contains(postID) && savedOverrides[postID] == nil {
-        savedOverrides[postID] = item.saved
-      }
-      confirmedLiked[postID] = item.liked
-      if desiredLiked[postID] == nil && !syncingLikes.contains(postID) && likedOverrides[postID] == nil {
-        likedOverrides[postID] = item.liked
-      }
+      mergeState(id: postID, liked: item.liked, saved: item.saved,
+                 likeVersion: item.liked_version, saveVersion: item.saved_version)
       if item.read_at != nil {
         readIDs.insert(postID)
       }
@@ -231,23 +229,38 @@ final class LibraryStore: ObservableObject {
     return post.folder_id
   }
 
+  func acceptSave(_ result: StateUpdateResult) {
+    let id = result.post_id
+    savedRevision[id] = result.saved_version
+    savedOverrides[id] = result.saved
+    confirmedSaved[id] = result.saved
+    folderOverrides[id] = result.folder_id
+    confirmedFolders[id] = result.folder_id
+  }
+
+  private func mergeState(id: Int, liked: Bool?, saved: Bool?, likeVersion: Int?, saveVersion: Int?) {
+    if let liked, (likeVersion ?? 0) >= likedRevision[id, default: 0],
+       desiredLiked[id] == nil && !syncingLikes.contains(id) {
+      likedRevision[id] = likeVersion ?? 0
+      confirmedLiked[id] = liked
+      likedOverrides[id] = liked
+    }
+    if let saved, (saveVersion ?? 0) >= savedRevision[id, default: 0],
+       desiredSaved[id] == nil && !syncingSaves.contains(id) {
+      savedRevision[id] = saveVersion ?? 0
+      confirmedSaved[id] = saved
+      savedOverrides[id] = saved
+    }
+  }
+
   func ingest(_ posts: [Post]) {
     for p in posts {
-      if let l = p.liked {
-        confirmedLiked[p.id] = l
-        if desiredLiked[p.id] == nil && !syncingLikes.contains(p.id) && likedOverrides[p.id] == nil {
-          likedOverrides[p.id] = l
-        }
-      }
-      if let s = p.saved {
-        confirmedSaved[p.id] = s
-        if desiredSaved[p.id] == nil && !syncingSaves.contains(p.id) && savedOverrides[p.id] == nil {
-          savedOverrides[p.id] = s
-        }
-      }
-      confirmedFolders[p.id] = p.folder_id
-      if desiredSaved[p.id] == nil && !syncingSaves.contains(p.id) && folderOverrides[p.id] == nil {
-        folderOverrides[p.id] = p.folder_id
+      mergeState(id: p.id, liked: p.liked, saved: p.saved,
+                 likeVersion: p.liked_version, saveVersion: p.saved_version)
+      if (p.saved_version ?? 0) >= savedRevision[p.id, default: 0],
+         desiredSaved[p.id] == nil && !syncingSaves.contains(p.id) {
+        confirmedFolders[p.id] = p.folder_id
+        folderOverrides[p.id] = .some(p.folder_id)
       }
       if p.read_at != nil { readIDs.insert(p.id) }
       if let ai = p.ai_title, !ai.translated_title.isEmpty {
@@ -350,6 +363,7 @@ final class LibraryStore: ObservableObject {
           confirmedLiked[postID] = res.liked
         }
         if desiredSaved[postID] == nil && !syncingSaves.contains(postID) {
+          savedRevision[postID] = res.saved_version
           savedOverrides[postID] = res.saved
           confirmedSaved[postID] = res.saved
           folderOverrides[postID] = res.folder_id
@@ -440,9 +454,12 @@ final class LibraryStore: ObservableObject {
       for attempt in 0...maxAutoRetries {
         guard likeSeq[postID] == seq else { break }
         do {
-          let body = try JSONSerialization.data(withJSONObject: ["liked": target])
+          var mutation: [String: Any] = ["liked": target]
+          mutation["liked_version"] = likedRevision[postID]
+          let body = try JSONSerialization.data(withJSONObject: mutation)
           let res: StateUpdateResult = try await reader.load(
             "/v1/posts/\(postID)/state", method: "PUT", body: body)
+          likedRevision[postID] = res.liked_version
           confirmedLiked[postID] = res.liked
           succeeded = true
           if likeSeq[postID] == seq {
@@ -456,7 +473,7 @@ final class LibraryStore: ObservableObject {
           break
         } catch {
           lastError = error
-          if isAuthError(error) || likeSeq[postID] != seq { break }
+          if error is ServiceFailure || isAuthError(error) || likeSeq[postID] != seq { break }
           if attempt < maxAutoRetries {
             await waitBeforeRetry(attempt: attempt + 1, key: sleepKey)
           }
@@ -514,9 +531,12 @@ final class LibraryStore: ObservableObject {
       for attempt in 0...maxAutoRetries {
         guard saveSeq[postID] == seq else { break }
         do {
-          let body = try JSONSerialization.data(withJSONObject: ["saved": target])
+          var mutation: [String: Any] = ["saved": target]
+          mutation["saved_version"] = savedRevision[postID]
+          let body = try JSONSerialization.data(withJSONObject: mutation)
           let res: StateUpdateResult = try await reader.load(
             "/v1/posts/\(postID)/state", method: "PUT", body: body)
+          savedRevision[postID] = res.saved_version
           confirmedSaved[postID] = res.saved
           confirmedFolders[postID] = res.folder_id
           succeeded = true
@@ -534,7 +554,7 @@ final class LibraryStore: ObservableObject {
           break
         } catch {
           lastError = error
-          if isAuthError(error) || saveSeq[postID] != seq { break }
+          if error is ServiceFailure || isAuthError(error) || saveSeq[postID] != seq { break }
           if attempt < maxAutoRetries {
             await waitBeforeRetry(attempt: attempt + 1, key: sleepKey)
           }
@@ -569,6 +589,7 @@ final class LibraryStore: ObservableObject {
   @discardableResult
   func setFolder(_ postID: Int, folderID: Int?) async -> Bool {
     let payload: [String: Any] = [
+      "saved_version": savedRevision[postID] ?? 0,
       "saved": true,
       "folder_id": folderID ?? NSNull(),
     ]

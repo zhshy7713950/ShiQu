@@ -9,8 +9,22 @@ from time import perf_counter, time
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 
-from . import VERSION, ai, ai_edition, ai_runtime, discovery, interests, library, maintenance, reading, recommendations, source
-from . import briefs, watches
+from . import (
+    VERSION,
+    ai,
+    ai_edition,
+    ai_runtime,
+    briefs,
+    discovery,
+    interests,
+    library,
+    maintenance,
+    reading,
+    recommendations,
+    source,
+    watches,
+)
+from . import archives as snapshots
 from .auth import protected_routes
 from .net import FetchError
 from .storage import database, migrate
@@ -31,6 +45,7 @@ def create_app(
     now=time,
     fetch=None,
     *,
+    archives=False,
     background=False,
     poll_interval=15.0,
     ai_poll_interval=1.0,
@@ -58,7 +73,7 @@ def create_app(
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):
         task = None
-        ai_task = brief_task = None
+        ai_task = brief_task = archive_task = None
         if background:
             wake_event = asyncio.Event()
             event_loop = asyncio.get_running_loop()
@@ -114,6 +129,15 @@ def create_app(
                         print("Brief tick failed", type(error).__name__, flush=True)
                     await asyncio.sleep(min(15, poll_interval))
 
+            async def archive_loop():
+                while True:
+                    try:
+                        await asyncio.to_thread(archive.tick)
+                    except Exception as error:
+                        print("Archive cycle failed",type(error).__name__,flush=True)
+                    await asyncio.sleep(15)
+            if archives:
+                archive_task=asyncio.create_task(archive_loop())
             brief_task = asyncio.create_task(brief_loop())
             task = asyncio.create_task(loop())
             ai_task = asyncio.create_task(ai_loop())
@@ -121,7 +145,7 @@ def create_app(
             yield
         finally:
             app.state.ai_worker.set_wake_callback(None)
-            for t in (task, ai_task, brief_task):
+            for t in (task, ai_task, brief_task, archive_task):
                 if t is not None:
                     t.cancel()
                     with contextlib.suppress(asyncio.CancelledError):
@@ -281,8 +305,12 @@ def create_app(
     watches.register(routes, directory)
     recommendations.register(routes, directory, now)
     reading.register(routes, directory, now)
-    library.register(routes, directory, now)
     scheduler = source.register(routes, directory, fetch, now)
+    archive=snapshots.Archive(directory,scheduler,now,archives)
+    library.register(routes, directory, now, archive)
+    archive.enforce()
+    app.state.archive=archive
+    archive.register(routes)
     ai.register(
         routes,
         directory,

@@ -389,8 +389,11 @@ class Scheduler:
             return lock
 
     def preview_feed(self, url):
+        return self.fetch_resource(url, headers={})
+
+    def fetch_resource(self, url, *, headers):
         with self._host_lock(url), self._slots:
-            return self.fetch(url, headers={})
+            return self.fetch(url, headers=headers)
 
     def _claim(self, source_id: int) -> bool:
         with self._lock:

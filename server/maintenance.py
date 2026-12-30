@@ -200,6 +200,7 @@ def cleanup(
                 """SELECT id FROM posts
                 WHERE coalesce(collected, published, 0) < ?
                 AND id NOT IN (SELECT post_id FROM saves)
+                AND id NOT IN (SELECT post_id FROM archives WHERE removed IS NOT NULL)
                 AND NOT EXISTS (SELECT 1 FROM ai_jobs WHERE post_id=posts.id AND status='running')""",
                 (cutoff,),
             ).fetchall()

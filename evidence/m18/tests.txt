@@ -1,0 +1,41 @@
+.venv/bin/python -m unittest discover -s server -p 'test_*.py'
+Ran 197 tests in 86.735s
+OK
+NAS candidate from checks.m11_release.members, sha256
+a8ba7fa2c43d19fae6e56fb1dd6cb06641c14ed88b6840007323ee7560545f93  .build/m18/shiqu-src.tar.gz
+Isolated extraction: python -m unittest server.test_m18 -v
+test_archived_image (server.test_m18.Collections.test_archived_image) ... ok
+test_backfill (server.test_m18.Collections.test_backfill) ... ok
+test_expired_direct_link (server.test_m18.Collections.test_expired_direct_link) ... ok
+test_manual_refresh_retry (server.test_m18.Collections.test_manual_refresh_retry) ... Archive failed HTTPException
+ok
+test_organize (server.test_m18.Collections.test_organize) ... ok
+test_pdf_grant_and_reference (server.test_m18.Collections.test_pdf_grant_and_reference) ... ok
+test_resume (server.test_m18.Collections.test_resume) ... ok
+test_retry_and_capacity (server.test_m18.Collections.test_retry_and_capacity) ... ok
+test_revoked (server.test_m18.Collections.test_revoked) ... ok
+test_search (server.test_m18.Collections.test_search) ... ok
+test_sessions_and_folder (server.test_m18.Collections.test_sessions_and_folder) ... ok
+test_shared_trash (server.test_m18.Collections.test_shared_trash) ... ok
+test_stale_writes (server.test_m18.Collections.test_stale_writes) ... ok
+test_unsubscribe_and_permissions (server.test_m18.Collections.test_unsubscribe_and_permissions) ... ok
+test_versions (server.test_m18.Collections.test_versions) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 10.834s
+
+OK
+Archive failed HTTPException is the simulated outage in test_manual_refresh_retry.
+bash checks/ui.sh <UDID> -only-testing:ShiquUITests/ReadingTests/<testName>
+Test Case '-[ShiquUITests.ReadingTests testM18Archive]' passed (23.290 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM18Batch]' passed (16.553 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM18Organize]' passed (20.600 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM18Trash]' passed (18.499 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM3FoldersAndSearch]' passed (68.539 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV55Progress]' passed (16.518 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV84]' passed (22.558 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM3HistoryLikesAndSaves]' passed (355.806 seconds).
+Isolated upgrade from git archive 9c03cbe server, temporary demo DB
+M17 login, folder, saves, history, likes, reading OK (0.235 s)
+M18 upgrade, history, likes, folder, save, search, resume 80% OK (0.216 s)
+M18 restart, history, likes, folder, save, search, resume 80% OK (0.218 s)

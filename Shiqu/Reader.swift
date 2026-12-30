@@ -261,6 +261,14 @@ struct Post: Codable, Identifiable {
   let liked: Bool?
   let saved: Bool?
   let saved_at: Int?
+  var progress: Int? = nil
+  var generation: Int? = nil
+  var archive_status: String? = nil
+  var archive_reason: String? = nil
+  var tags: [String]? = nil
+  var note: String? = nil
+  var liked_version: Int? = nil
+  var saved_version: Int? = nil
   let folder_id: Int?
   let post_kind: String?
   let discussion_url: String?

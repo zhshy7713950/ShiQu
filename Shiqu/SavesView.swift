@@ -5,6 +5,19 @@ struct SavesView: View {
   @ObservedObject var store: LibraryStore
   var scrollToTopToken: Int = 0
   @State private var items: [Post] = []
+  @State private var editor: Post?
+  @State private var managing = false
+  @State private var selected = Set<Int>()
+  @State private var tagInput = ""
+  @State private var status = ""
+  @State private var keyword = ""
+  @State private var filterTag = ""
+  @State private var filterSource = ""
+  @State private var days = 0
+  @State private var confirmRemove = false
+  @State private var working = false
+  @State private var requestID = UUID()
+  @State private var pendingChecks = 0
   @State private var totalSaved = 0
   @State private var selectedFolderID: Int?
   @State private var order = "newest"
@@ -26,21 +39,36 @@ struct SavesView: View {
   }
 
   func reload() async {
+    let token = UUID()
+    requestID = token
     loading = true
-    defer { loading = false }
+    defer { if token == requestID { loading = false } }
     await store.loadFolders()
+    guard requestID == token else { return }
     if let fid = selectedFolderID, !store.folders.contains(where: { $0.id == fid }) {
       selectedFolderID = nil
     }
     var path = "/v1/saves?order=\(order)"
     if let fid = selectedFolderID { path += "&folder_id=\(fid)" }
+    path += "&status=\(status)&q=\(store.encodeQuery(keyword))"
+    path += "&source=\(store.encodeQuery(filterSource))&tag=\(store.encodeQuery(filterTag))"
+    if days > 0 { path += "&since=\(Int(Date().timeIntervalSince1970) - days*86400)" }
     do {
       let resp: SavesResponse = try await reader.load(path)
+      guard requestID == token else { return }
       items = resp.items
+      selected.formIntersection(items.map(\.id))
       totalSaved = resp.total
       pendingUnsaveBackup = nil
       store.ingest(resp.items)
       errorText = ""
+      if pendingChecks < 4 && items.contains(where: { $0.archive_status == "pending" }) {
+        pendingChecks += 1
+        Task {
+          try? await Task.sleep(for: .seconds(3))
+          if token == requestID && !managing { await reload() }
+        }
+      }
     } catch let err as ServiceFailure {
       errorText = err.detail
     } catch {
@@ -100,6 +128,10 @@ struct SavesView: View {
       HStack {
         Text("收藏").font(.title.bold())
         Spacer()
+        Button(managing ? "完成" : "管理") {
+          selected.removeAll()
+          managing.toggle()
+        }
         Button {
           newFolderName = ""
           showCreateFolder = true
@@ -120,6 +152,7 @@ struct SavesView: View {
       .padding(.vertical, 8)
 
       StateErrorBar(store: store)
+      controls.padding(.horizontal, 16)
 
       ScrollViewReader { proxy in
         ScrollView {
@@ -197,8 +230,16 @@ struct SavesView: View {
         }
       }
     }
+    .disabled(working)
+    .sheet(item: $editor, onDismiss: { Task { await reload() } }) { post in
+      SaveEditor(reader: reader, post: post)
+    }
+    .confirmationDialog("取消选中的 \(selected.count) 篇收藏？", isPresented: $confirmRemove, titleVisibility: .visible) {
+      Button("取消收藏", role: .destructive) { Task { await apply(["saved": false]) } }
+    }
     .toolbar(.hidden, for: .navigationBar)
-    .task { await reload() }
+    .task { pendingChecks = 0; await reload() }
+    .onDisappear { requestID = UUID() }
     .onChange(of: store.saveVersion) { _, _ in
       Task { await reload() }
     }
@@ -304,80 +345,221 @@ struct SavesView: View {
     }
   }
 
-  private func savedRow(_ post: Post) -> some View {
-    HStack(spacing: 12) {
-      NavigationLink {
-        Detail(reader: reader, store: store, id: post.id, scene: "saves")
-      } label: {
-        HStack(spacing: 12) {
-          PostThumb(reader: reader, post: post)
-          VStack(alignment: .leading, spacing: 5) {
-            let display = store.displayTitle(for: post)
-            TranslatedListTitle(
-              text: display.text,
-              isTranslated: display.isTranslated,
-              lineLimit: dynamicTypeSize.isAccessibilitySize ? nil : 3
-            )
-            Text("\(post.source) · \(post.topic)")
-              .font(.caption)
-              .foregroundStyle(.secondary)
-          }
-          Spacer(minLength: 0)
+  private func apply(_ mutation: [String: Any]) async {
+    guard !working else { return }
+    working = true
+    defer { working = false }
+    var failures = Set<Int>()
+    let targets = items.filter { selected.contains($0.id) }
+    for post in targets {
+      do {
+        var values = mutation
+        values["saved_version"] = post.saved_version
+        let data = try JSONSerialization.data(withJSONObject: values)
+        let result: StateUpdateResult = try await reader.load("/v1/posts/\(post.id)/state", method: "PUT", body: data)
+        store.acceptSave(result)
+      } catch { failures.insert(post.id) }
+    }
+    await reload()
+    await store.loadStats()
+    selected = failures.intersection(items.map(\.id))
+    if !failures.isEmpty {
+      errorText = "\(failures.count) 篇未完成，已保留仍可见的失败项，请核对文件夹后重试"
+    }
+  }
+
+  @ViewBuilder private var controls: some View {
+    DisclosureGroup("筛选收藏") {
+      HStack {
+        NavigationLink("归档容量") { ArchiveStorage(reader: reader) }
+        Spacer()
+        NavigationLink("回收站") { ArchiveTrash(reader: reader, store: store) }
+      }.padding(.vertical, 6)
+      Picker("归档状态", selection: $status) {
+        Text("全部").tag("")
+        ForEach(["complete", "partial", "link", "failed"], id: \.self) { key in
+          Text(archiveLabels[key] ?? key).tag(key)
         }
       }
-      .buttonStyle(.plain)
-      .accessibilityIdentifier("saved-post-\(post.id)")
-
-      VStack(spacing: 6) {
-        Menu {
-          Button("移出文件夹") {
-            Task {
-              await store.setFolder(post.id, folderID: nil)
-              await reload()
-            }
+      TextField("正文、标题、备注或标签", text: $keyword)
+      TextField("来源名称", text: $filterSource)
+      TextField("标签", text: $filterTag)
+      Picker("收藏时间", selection: $days) {
+        ForEach([0, 7, 30, 90], id: \.self) { n in Text(n == 0 ? "不限" : "近\(n)天").tag(n) }
+      }.pickerStyle(.segmented)
+      HStack {
+        Button("重置") {
+          status = ""
+          keyword = ""
+          filterSource = ""
+          filterTag = ""
+          days = 0
+          Task { await reload() }
+        }
+        Spacer()
+        Button("应用筛选") { Task { await reload() } }
+      }.padding(.vertical, 6)
+    }.textFieldStyle(.roundedBorder)
+    if managing {
+      HStack {
+        Button("全选本页") { selected = Set(items.map(\.id)) }
+        Text("已选 \(selected.count) 篇")
+        Spacer()
+        Menu("移动") {
+          Button("移出文件夹") { Task { await apply(["folder_id": NSNull()]) } }
+          ForEach(store.folders) { f in
+            Button(f.name) { Task { await apply(["folder_id": f.id]) } }
           }
-          ForEach(store.folders) { folder in
-            Button {
+        }.disabled(selected.isEmpty)
+        Button("取消收藏", role: .destructive) { confirmRemove = true }.disabled(selected.isEmpty)
+      }.font(.subheadline)
+      HStack {
+        TextField("批量标签，用逗号分隔", text: $tagInput).textFieldStyle(.roundedBorder)
+        Button("追加标签") { Task { await apply(["add_tags": splitTags(tagInput)]) } }
+          .disabled(selected.isEmpty || splitTags(tagInput).isEmpty)
+      }
+    }
+  }
+
+  private func savedRow(_ post: Post) -> some View {
+    VStack(alignment: .leading) {
+      if managing {
+        Button {
+          if !selected.insert(post.id).inserted { selected.remove(post.id) }
+        } label: {
+          Label(selected.contains(post.id) ? "已选" : "选择", systemImage: selected.contains(post.id) ? "checkmark.circle.fill" : "circle")
+        }.accessibilityIdentifier("select-\(post.id)")
+      }
+      HStack(spacing: 12) {
+        NavigationLink {
+          Detail(reader: reader, store: store, id: post.id, scene: "saves")
+        } label: {
+          HStack(spacing: 12) {
+            PostThumb(reader: reader, post: post)
+            VStack(alignment: .leading, spacing: 5) {
+              let display = store.displayTitle(for: post)
+              TranslatedListTitle(
+                text: display.text,
+                isTranslated: display.isTranslated,
+                lineLimit: dynamicTypeSize.isAccessibilitySize ? nil : 3
+              )
+              Text("\(post.source) · \(post.topic)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+          }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("saved-post-\(post.id)")
+
+        VStack(spacing: 6) {
+          Menu {
+            Button("移出文件夹") {
               Task {
-                await store.setFolder(post.id, folderID: folder.id)
+                await store.setFolder(post.id, folderID: nil)
                 await reload()
               }
-            } label: {
-              HStack {
-                Text(folder.name)
-                if store.folderID(for: post) == folder.id {
-                  Image(systemName: "checkmark")
+            }
+            ForEach(store.folders) { folder in
+              Button {
+                Task {
+                  await store.setFolder(post.id, folderID: folder.id)
+                  await reload()
+                }
+              } label: {
+                HStack {
+                  Text(folder.name)
+                  if store.folderID(for: post) == folder.id {
+                    Image(systemName: "checkmark")
+                  }
                 }
               }
             }
+          } label: {
+            Image(systemName: "folder")
+              .font(.subheadline)
+              .foregroundStyle(.secondary)
+              .frame(minWidth: 44, minHeight: 36)
           }
-        } label: {
-          Image(systemName: "folder")
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .frame(minWidth: 44, minHeight: 36)
-        }
-        .accessibilityLabel("归类")
-        .accessibilityIdentifier("move-post-\(post.id)")
+          .accessibilityLabel("归类")
+          .accessibilityIdentifier("move-post-\(post.id)")
 
-        Button {
-          if let idx = items.firstIndex(where: { $0.id == post.id }) {
-            pendingUnsaveBackup = (post: post, index: idx, prevTotal: totalSaved)
-            items.remove(at: idx)
+          Button {
+            if let idx = items.firstIndex(where: { $0.id == post.id }) {
+              pendingUnsaveBackup = (post: post, index: idx, prevTotal: totalSaved)
+              items.remove(at: idx)
+            }
+            totalSaved = max(0, totalSaved - 1)
+            store.setSaved(post.id, value: false)
+          } label: {
+            Image(systemName: "bookmark.fill")
+              .font(.subheadline)
+              .foregroundStyle(.orange)
+              .frame(minWidth: 44, minHeight: 36)
           }
-          totalSaved = max(0, totalSaved - 1)
-          store.setSaved(post.id, value: false)
-        } label: {
-          Image(systemName: "bookmark.fill")
-            .font(.subheadline)
-            .foregroundStyle(.orange)
-            .frame(minWidth: 44, minHeight: 36)
+          .buttonStyle(.plain)
+          .accessibilityLabel("取消收藏")
+          .accessibilityIdentifier("unsave-post-\(post.id)")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("取消收藏")
-        .accessibilityIdentifier("unsave-post-\(post.id)")
       }
+      HStack {
+        if let state = post.archive_status {
+          NavigationLink(archiveLabels[state] ?? state) { ArchiveView(reader: reader, id: post.id) }
+            .fontWeight(.medium)
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(Theme.brandYellow.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
+        }
+        Button("标签与备注") { editor = post }.accessibilityIdentifier("organize-\(post.id)")
+        Text((post.tags ?? []).joined(separator: " · ")).foregroundStyle(.secondary)
+      }.font(.footnote)
+      if let reason = post.archive_reason, ["partial","failed"].contains(post.archive_status ?? ""), !reason.isEmpty {
+        Text(reason).foregroundStyle(.orange).font(.caption)
+      }
+      if let note = post.note, !note.isEmpty { Text(note).font(.subheadline) }
     }
     .padding(.vertical, 6)
+  }
+}
+
+private func splitTags(_ input: String) -> [String] {
+  input.components(separatedBy: CharacterSet(charactersIn: ",，"))
+    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+}
+
+private struct SaveEditor: View {
+  let reader: Reader
+  let post: Post
+  @State private var tags = ""
+  @State private var note = ""
+  @State private var message = ""
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        Section(post.title) {
+          TextField("标签，用逗号分隔", text: $tags).accessibilityIdentifier("tags")
+          TextField("备注", text: $note).accessibilityIdentifier("note")
+        }
+        if !message.isEmpty { Text(message).foregroundStyle(.red) }
+      }
+      .navigationTitle("标签与备注")
+      .onAppear { tags = (post.tags ?? []).joined(separator: ", "); note = post.note ?? "" }
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+        ToolbarItem(placement: .confirmationAction) {
+          Button("保存") {
+            Task {
+              do {
+                let values: [String: Any] = ["tags": splitTags(tags), "note": note, "saved_version": post.saved_version ?? 0]
+                _ = try await reader.data("/v1/posts/\(post.id)/state", method: "PUT", body: JSONSerialization.data(withJSONObject: values))
+                dismiss()
+              } catch { message = (error as? ServiceFailure)?.detail ?? "保存失败，请联网重试" }
+            }
+          }.accessibilityIdentifier("save-note")
+        }
+      }
+    }
   }
 }

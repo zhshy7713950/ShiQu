@@ -49,6 +49,8 @@ struct DailyEditionItem: Codable, Identifiable, Equatable {
   let score_snapshot: Int?
   let tier_snapshot: String?
   let read_at: Int?
+  let saved_version: Int?
+  let liked_version: Int?
   let saved: Bool
   let liked: Bool
   let event_cluster: EventClusterInfo?

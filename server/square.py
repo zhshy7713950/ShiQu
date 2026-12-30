@@ -29,7 +29,8 @@ class Listing(BaseModel, extra="forbid"):
     fetch: Literal["subscription", "none"]
     comments: Literal["none", "read_only", "read_and_ai"]
     model: Literal[False]
-    archive: Literal[False]
+    archive: bool
+    attachments: bool = False
     export: Literal[False]
 
     @property

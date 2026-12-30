@@ -7,10 +7,10 @@ import zlib
 from collections import defaultdict, deque
 from time import time
 
-from fastapi import HTTPException
+from fastapi import BackgroundTasks, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from . import signals, source
+from . import archives, saved_search, signals, source
 from .storage import database
 
 VALID_MODES = {"recommend", "latest", "hot"}
@@ -239,9 +239,9 @@ def hydrate_posts(db, rows: list, *, include_blocks: bool = False) -> list[dict]
         ).fetchall()
     }
     save_map = {
-        r["post_id"]: (r["saved_at"], r["folder_id"])
+        r["post_id"]: (r["saved_at"], r["folder_id"], r["tags"],r["note"])
         for r in db.execute(
-            f"SELECT post_id, saved_at, folder_id FROM saves WHERE post_id IN ({placeholders})",
+            f"SELECT post_id, saved_at, folder_id,tags,note FROM saves WHERE post_id IN ({placeholders})",
             ids,
         ).fetchall()
     }
@@ -255,14 +255,26 @@ def hydrate_posts(db, rows: list, *, include_blocks: bool = False) -> list[dict]
         ids,
     ).fetchall():
         entry_source_by_post.setdefault(int(r["post"]), int(r["source_id"]))
+    revisions = {
+        r["post_id"]: r for r in db.execute(
+            f"SELECT * FROM state_versions WHERE post_id IN ({placeholders})", ids)
+    }
     out: list[dict] = []
     for row in rows:
         item = source.present_post_row(dict(row), include_blocks=include_blocks)
         pid = int(item["id"])
+        if include_blocks:
+            position = db.execute("SELECT progress,generation FROM reading_position WHERE post_id=?", (pid,)).fetchone()
+            item["progress"],item["generation"] = position or (0,0)
+        revision = revisions.get(pid)
+        item["saved_version"] = revision["saved_version"] if revision else 0
+        item["liked_version"] = revision["liked_version"] if revision else 0
         save_info = save_map.get(pid)
         item["read_at"] = read_map.get(pid)
         item["liked"] = pid in like_set
         item["saved"] = save_info is not None
+        if save_info:
+            item.update(tags=json.loads(save_info[2]), note=save_info[3])
         item["saved_at"] = save_info[0] if save_info else None
         item["folder_id"] = save_info[1] if save_info else None
         item["post_kind"] = item.get("post_kind") or "article"
@@ -422,7 +434,19 @@ def load_feed_snapshot(db, *, token: str, mode: str):
     return int(row["post_snapshot"]), ids, notes
 
 
+def versions(db, pid):
+    row = db.execute("SELECT liked_version,saved_version FROM state_versions WHERE post_id=?", (pid,)).fetchone()
+    return dict(row) if row else dict(liked_version=0,saved_version=0)
+
+
 class StateUpdate(BaseModel):
+    tags: list[str] | None = Field(None,max_length=32)
+    add_tags: list[str] = Field(default_factory=list,max_length=32)
+    note: str | None = Field(None,max_length=4000)
+    liked_version: int | None = None
+    saved_version: int | None = None
+    generation: int = 0
+    reread: bool = False
     preview: bool = False
     read: bool | None = None
     liked: bool | None = None
@@ -459,9 +483,9 @@ def _clean_folder_name(raw: str) -> str:
     return name
 
 
-def register(routes, directory, now=time):
+def register(routes, directory, now=time, archive=None):
     @routes.put("/v1/posts/{post_id}/state")
-    def update_state(post_id: int, payload: StateUpdate):
+    def update_state(post_id: int, payload: StateUpdate, tasks: BackgroundTasks):
         ts = int(now())
         folder_specified = "folder_id" in payload.model_fields_set
         with database(directory) as db:
@@ -472,7 +496,16 @@ def register(routes, directory, now=time):
                 if not db.execute(
                     "SELECT 1 FROM folders WHERE id=?", (payload.folder_id,)
                 ).fetchone():
-                    raise HTTPException(404, "找不到文件夹")
+                    raise HTTPException(404, "文件夹已移除，请重新选择")
+            current = versions(db,post_id)
+            for field, expected in (("liked_version",payload.liked_version),("saved_version",payload.saved_version)):
+                if expected is not None and expected != current[field]:
+                    raise HTTPException(409,"另一设备已修改，请刷新后重试")
+            if payload.reread:
+                db.execute("INSERT OR IGNORE INTO reading_position(post_id) VALUES(?)",(post_id,))
+                if not db.execute("""UPDATE reading_position SET progress=0,generation=generation+1
+                        WHERE post_id=? AND generation=?""",(post_id,payload.generation)).rowcount:
+                    raise HTTPException(409,"阅读位置已变更，请刷新")
             if payload.read is True:
                 db.execute(
                     """INSERT INTO read_history(post_id, read_at, qualified_at) VALUES(?, ?, ?)
@@ -496,38 +529,29 @@ def register(routes, directory, now=time):
 
             if payload.saved is False:
                 signals.cancel(db, post_id, "saved")
+                if archive and archive.enabled:
+                    archives.discard(db,post_id,ts)
                 db.execute("DELETE FROM saves WHERE post_id=?", (post_id,))
-            elif payload.saved is True:
-                exists = db.execute(
-                    "SELECT 1 FROM saves WHERE post_id=?", (post_id,)
-                ).fetchone()
+            elif payload.saved is True or folder_specified:
+                exists = db.execute("SELECT 1 FROM saves WHERE post_id=?", (post_id,)).fetchone()
                 if not exists:
-                    db.execute(
-                        "INSERT INTO saves(post_id, saved_at, folder_id) VALUES(?, ?, ?)",
-                        (post_id, ts, payload.folder_id if folder_specified else None),
-                    )
+                    archives.restore(db,post_id,ts,payload.folder_id,folder_specified)
                     signals.record(db, post_id, "saved", ts)
                 elif folder_specified:
-                    db.execute(
-                        "UPDATE saves SET folder_id=? WHERE post_id=?",
-                        (payload.folder_id, post_id),
-                    )
-            elif folder_specified:
-                exists = db.execute(
-                    "SELECT 1 FROM saves WHERE post_id=?", (post_id,)
-                ).fetchone()
-                if not exists:
-                    db.execute(
-                        "INSERT INTO saves(post_id, saved_at, folder_id) VALUES(?, ?, ?)",
-                        (post_id, ts, payload.folder_id),
-                    )
-                    signals.record(db, post_id, "saved", ts)
-                else:
-                    db.execute(
-                        "UPDATE saves SET folder_id=? WHERE post_id=?",
-                        (payload.folder_id, post_id),
-                    )
+                    db.execute("UPDATE saves SET folder_id=? WHERE post_id=?", (payload.folder_id, post_id))
 
+            if payload.tags is not None or payload.note is not None or payload.add_tags:
+                previous = db.execute("SELECT tags,note FROM saves WHERE post_id=?",(post_id,)).fetchone()
+                if not previous:
+                    raise HTTPException(409,"文章已取消收藏，请刷新")
+                base = payload.tags if payload.tags is not None else json.loads(previous["tags"])
+                tags = list(dict.fromkeys(t.strip() for t in base + payload.add_tags if t.strip()))
+                if len(tags)>32 or any(len(t)>40 for t in tags):
+                    raise HTTPException(422,"最多 32 个标签，每个不超过 40 字")
+                note = previous["note"] if payload.note is None else payload.note
+                db.execute("UPDATE saves SET tags=?,note=? WHERE post_id=?",(json.dumps(tags,ensure_ascii=False),note,post_id))
+            if archive and archive.enabled and (payload.saved is True or folder_specified):
+                tasks.add_task(archive.capture,post_id)
             read_row = db.execute(
                 "SELECT read_at FROM read_history WHERE post_id=?", (post_id,)
             ).fetchone()
@@ -544,6 +568,7 @@ def register(routes, directory, now=time):
                 "saved": save_row is not None,
                 "saved_at": save_row["saved_at"] if save_row else None,
                 "folder_id": save_row["folder_id"] if save_row else None,
+                **versions(db,post_id),
                 "stats": stats_dict(db),
             }
 
@@ -573,29 +598,23 @@ def register(routes, directory, now=time):
             return hydrate_posts(db, rows, include_blocks=False)
 
     @routes.get("/v1/saves")
-    def saves(folder_id: int | None = None, order: str = "newest"):
-        if order not in ("newest", "oldest"):
-            raise HTTPException(400, "排序参数无效")
-        direction = "DESC" if order == "newest" else "ASC"
+    def saves(filters: saved_search.Filters = Query()):
         with database(directory) as db:
             total = db.execute("SELECT count(*) FROM saves").fetchone()[0]
-            cols = _prefixed_post_columns()
-            if folder_id is not None:
-                rows = db.execute(
-                    f"""SELECT {cols} FROM saves s JOIN posts p ON p.id = s.post_id
-                    WHERE s.folder_id = ?
-                    ORDER BY s.saved_at {direction}, p.id {direction}""",
-                    (folder_id,),
-                ).fetchall()
-            else:
-                rows = db.execute(
-                    f"""SELECT {cols} FROM saves s JOIN posts p ON p.id = s.post_id
-                    ORDER BY s.saved_at {direction}, p.id {direction}"""
-                ).fetchall()
-            return {
-                "items": hydrate_posts(db, rows, include_blocks=False),
-                "total": total,
-            }
+            rows = filters.find(db, _prefixed_post_columns())
+            items=hydrate_posts(db,rows,include_blocks=False)
+            if archive and archive.enabled:
+                states = {r["post_id"]: (r["status"], r["reason"]) for r in db.execute(
+                    "SELECT post_id,status,reason FROM archives WHERE removed IS NULL")}
+                for item in items:
+                    item["archive_status"],item["archive_reason"]=states.get(item["id"],("pending","等待归档"))
+            return {"items":items,"total":total}
+
+    @routes.post("/v1/saves/rebuild")
+    def rebuild():
+        with database(directory) as db:
+            saved_search.rebuild(db)
+        return {"ok":True}
 
     @routes.get("/v1/folders")
     def list_folders():
@@ -660,26 +679,21 @@ def register(routes, directory, now=time):
         return {"ok": True}
 
     @routes.get("/v1/search")
-    def search(q: str = "", scope: str = "all"):
+    def search(q: str = "", scope: str = "all",limit:int=-1,offset:int=0):
         if scope not in ("all", "saved"):
             raise HTTPException(400, "搜索范围无效")
         query = (q or "").strip()
         if not query:
             return {"items": [], "query": "", "scope": scope}
+        if scope=="saved":
+            return {**saves(saved_search.Filters(q=query,limit=limit,offset=offset)),"query":query,"scope":scope}
         needle = query.casefold()
-        # shortcut: Python casefold scan handles CJK and mixed-case English simply; move to FTS5 if library exceeds ~10k posts.
         with database(directory) as db:
             cols = _prefixed_post_columns()
-            if scope == "saved":
-                rows = db.execute(
-                    f"""SELECT {cols} FROM saves s JOIN posts p ON p.id = s.post_id
-                    ORDER BY s.saved_at DESC, p.id DESC"""
-                ).fetchall()
-            else:
-                rows = db.execute(
-                    f"""SELECT {cols} FROM posts p
-                    ORDER BY coalesce(p.published, p.collected, 0) DESC, p.id DESC"""
-                ).fetchall()
+            rows = db.execute(
+                f"""SELECT {cols} FROM posts p
+                ORDER BY coalesce(p.published, p.collected, 0) DESC, p.id DESC"""
+            ).fetchall()
             tr_titles: dict[int, str] = {}
             if rows:
                 for tr in db.execute(
