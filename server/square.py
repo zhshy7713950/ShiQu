@@ -28,10 +28,14 @@ class Listing(BaseModel, extra="forbid"):
     display: Literal["feed", "link", "blocked"]
     fetch: Literal["subscription", "none"]
     comments: Literal["none", "read_only", "read_and_ai"]
-    model: Literal[False]
+    model: bool = Field(strict=True)
     archive: bool
     attachments: bool = False
     export: bool = Field(strict=True)
+
+    @property
+    def allows_ai(self):
+        return self.admitted and self.display == "feed" and self.model
 
     @property
     def admitted(self):
@@ -61,8 +65,15 @@ def install(directory):
     override = Path(directory) / "square.json"
     with database(directory) as db:
         previous = db.execute("SELECT value FROM meta WHERE key='square'").fetchone()
-        data = previous[0] if previous else bundled.read_text()
+        defaults = bundled.read_text()
+        data = previous[0] if previous else defaults
+        # Upgrade the old bundled snapshot only. Keep operator overrides and revocations.
+        if previous and not override.exists() and json.loads(data) == [
+            dict(item, model=False) for item in json.loads(defaults)
+        ]:
+            data = defaults
         rows = decode(data)
+        prior = (rows if previous[0] == data else decode(previous[0])) if previous else {}
         try:
             candidate = override.read_text() if override.exists() else data
             updated = decode(candidate)
@@ -85,9 +96,13 @@ def install(directory):
                 policy = "none"
             elif entry.comments == "read_only" and policy == "read_and_ai":
                 policy = "read_only"
-            db.execute("""UPDATE sources SET allow_ai=0,allow_extract=0,comment_policy=?,
+            old = prior.get(source["canonical_url"])
+            allow_ai = entry.allows_ai and not source["link_only"] and (
+                source["allow_ai"] or old is None or not old.allows_ai
+            )
+            db.execute("""UPDATE sources SET allow_ai=?,allow_extract=0,comment_policy=?,
                 comment_policy_note=?,enabled=enabled AND ? WHERE id=?""",
-                (policy, entry.basis, entry.admitted, source["id"]))
+                (allow_ai, policy, entry.basis, entry.admitted, source["id"]))
     return rows
 
 
@@ -192,6 +207,6 @@ def add(scheduler, url):
             name = f"{base[:55]} ({suffix})"
         db.execute("""INSERT INTO sources(name,url,canonical_url,topic,interval_sec,allow_extract,
             allow_ai,comment_policy,comment_policy_note,enabled,next_due,subscribed_at,link_only)
-            VALUES(?,?,?,?,?,0,0,?,?,1,?,?,?)""",
-            (name, url, key, topic, interval, policy, note, now, now, not entry))
+            VALUES(?,?,?,?,?,0,?,?,?,1,?,?,?)""",
+            (name, url, key, topic, interval, bool(entry and entry.allows_ai), policy, note, now, now, not entry))
     return dict(url=url, status="added", message=name + " · 新增成功")

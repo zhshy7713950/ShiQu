@@ -28,6 +28,29 @@ class Square(TestCase):
         self.c = self.enterContext(TestClient(self.app))
         _login(self.c)
 
+    def test_editor_permissions(self):
+        listings = {x["name"]: x for x in self.c.get("/v1/square").json()}
+        for name in ("Hackaday", "Cloudflare Blog", "Hacker News", "Lobsters"):
+            options = ["none", "read_only"] if name in ("Hacker News", "Lobsters") else ["none"]
+            if name == "Hacker News":
+                options.append("read_and_ai")
+            data = dict(name=name, url=listings[name]["url"])
+            result = self.c.post("/v1/sources", json=data)
+            result.raise_for_status()
+            item = result.json()
+            self.assertTrue(item["allow_ai"])
+            self.assertEqual(item["comment_options"], options)
+            self.assertFalse(item["can_extract"])
+            path = f"/v1/sources/{item['id']}"
+            self.c.patch(path, json={"comment_policy": options[-1]}).raise_for_status()
+            if name == "Hacker News":
+                self.c.patch(path, json={"comment_policy": "read_only"}).raise_for_status()
+            else:
+                self.assertEqual(self.c.patch(path, json={"comment_policy": "read_and_ai"}).status_code, 403)
+            if name == "Cloudflare Blog":
+                self.c.post(path + "/refresh").raise_for_status()
+                self.assertTrue(self.c.get("/v1/posts/1").json()["source_allows_ai"])
+
     def test_subscription_only(self):
         url = "https://community.home-assistant.io/latest.rss"
         result = self.c.post("/v1/sources", json=dict(name="HA", url=url))
@@ -126,13 +149,35 @@ class Square(TestCase):
                 self.assertEqual(client.get("/v1/sources/1/icon").status_code, 404)
                 self.assertEqual(self.calls, [])
 
+    def test_upgrade_bundled_catalog_and_preserve_opt_out(self):
+        import json
+        from server import square
+        from server.storage import database
+
+        url = "https://blog.cloudflare.com/rss/"
+        self.c.post("/v1/square/subscribe", json={"urls": [url]}).raise_for_status()
+        with database(self.root) as db:
+            snapshot = json.loads(db.execute("SELECT value FROM meta WHERE key='square'").fetchone()[0])
+            for row in snapshot:
+                row["model"] = False
+            db.execute("UPDATE meta SET value=? WHERE key='square'", (json.dumps(snapshot),))
+            db.execute("UPDATE sources SET allow_ai=0")
+        square.install(self.root)
+        source = next(x for x in self.c.get("/v1/sources").json() if x["url"] == url)
+        self.assertTrue(source["allow_ai"])
+        path = f"/v1/sources/{source['id']}"
+        self.c.patch(path, json={"topic": "技术"}).raise_for_status()
+        self.c.patch(path, json={"allow_ai": False}).raise_for_status()
+        square.install(self.root)
+        self.assertFalse(next(x for x in self.c.get("/v1/sources").json() if x["url"] == url)["allow_ai"])
+
     def test_manual_and_import_default_to_no_model(self):
         item = dict(name="One", url="https://one.example/rss")
         self.c.post("/v1/sources", json=item).raise_for_status()
         self.c.post("/v1/sources/import", json={"sources": [
             dict(name="Two", url="https://two.example/rss")]}).raise_for_status()
         for source in self.c.get("/v1/sources").json():
-            self.assertFalse(source["allow_ai"], source["name"])
+            self.assertEqual(source["allow_ai"], source["url"] == "https://www.nasa.gov/news-release/feed/", source["name"])
 
     def test_concurrent_previews_share_host_and_two_slots(self):
         import threading

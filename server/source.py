@@ -86,8 +86,19 @@ def _backoff_seconds(failures: int, interval_sec: int, retry_after: str | None =
     return min(base * (2 ** max(0, failures - 1)), MAX_INTERVAL)
 
 
-def _source_dict(row) -> dict:
+def _comment_options(entry, link_only=False, allow_ai=True):
+    if link_only or (entry and (not entry.admitted or entry.comments == "none")):
+        return ["none"]
+    if not allow_ai or (entry and entry.comments == "read_only"):
+        return ["none", "read_only"]
+    return ["none", "read_only", "read_and_ai"]
+
+
+def _source_dict(row, catalog) -> dict:
+    entry = catalog.get(row["canonical_url"])
     return {
+        "comment_options": _comment_options(entry, row["link_only"], row["allow_ai"]),
+        "can_extract": not row["link_only"] and entry is None,
         "id": row["id"],
         "name": row["name"],
         "url": row["url"],
@@ -751,7 +762,7 @@ class Scheduler:
                         raise HTTPException(404, "找不到订阅源")
                     return {"added": 0, "error": "找不到订阅源"}
                 if not claimed or not row["enabled"]:
-                    return {"added": 0, "skipped": True, "source": _source_dict(row)}
+                    return {"added": 0, "skipped": True, "source": _source_dict(row, self.catalog)}
                 # A 304 cannot repopulate a feed emptied by retention.
                 populated = db.execute(
                     "SELECT 1 FROM entries WHERE source_id=? AND post IS NOT NULL LIMIT 1",
@@ -793,7 +804,7 @@ class Scheduler:
                     self._record_success(source_id, row["interval_sec"], 0, stamp=stamp, start=start)
                     with database(self.directory) as db:
                         updated = db.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
-                    return {"added": 0, "received": 0, "unchanged": True, "source": _source_dict(updated)}
+                    return {"added": 0, "received": 0, "unchanged": True, "source": _source_dict(updated, self.catalog)}
 
                 if resp.status == 429:
                     msg = f"{row['name']} 触发限流 (HTTP 429)"
@@ -842,7 +853,7 @@ class Scheduler:
                 )
                 with database(self.directory) as db:
                     updated = db.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
-                return {"added": added, "received": len(items), "source": _source_dict(updated)}
+                return {"added": added, "received": len(items), "source": _source_dict(updated, self.catalog)}
         finally:
             if claimed:
                 self._release(source_id)
@@ -927,7 +938,8 @@ def import_catalog(directory, entries: list[dict], now=time, *, catalog=None) ->
             db.execute(
                 """INSERT INTO sources(name, url, canonical_url, topic, interval_sec, allow_extract, allow_ai, enabled, next_due, subscribed_at)
                 VALUES(?,?,?,?,?,?,?,1,?,?)""",
-                (name, url, canonical, topic, interval_sec, 0 if canonical in catalog else allow_extract, 0, ts, ts),
+                (name, url, canonical, topic, interval_sec, 0 if canonical in catalog else allow_extract,
+                 canonical in catalog and catalog[canonical].allows_ai, ts, ts),
             )
             added += 1
         total = db.execute("SELECT count(*) FROM sources").fetchone()[0]
@@ -936,7 +948,11 @@ def import_catalog(directory, entries: list[dict], now=time, *, catalog=None) ->
 
 def register(routes, directory, fetch, now) -> Scheduler:
     scheduler = Scheduler(directory, fetch=fetch, now=now)
-    square.register(routes, scheduler, _source_dict)
+
+    def present(row):
+        return _source_dict(row, scheduler.catalog)
+
+    square.register(routes, scheduler, present)
 
     @routes.get("/v1/status")
     def status():
@@ -966,7 +982,7 @@ def register(routes, directory, fetch, now) -> Scheduler:
                 WHERE e.source_id=sources.id
                 ORDER BY (trim(p.body) NOT IN ('', '订阅未提供摘要，请查看原文。')) DESC, p.id DESC
                 LIMIT 1) AS sample_id FROM sources ORDER BY id""")
-            return [dict(_source_dict(row), sample_id=row["sample_id"]) for row in rows]
+            return [dict(present(row), sample_id=row["sample_id"]) for row in rows]
 
     @routes.post("/v1/sources/import")
     def import_sources_route(payload: SourceCatalogImport):
@@ -990,11 +1006,12 @@ def register(routes, directory, fetch, now) -> Scheduler:
         entry = square.require_access(scheduler.catalog, canonical)
         if entry:
             url = entry.url
-            payload.allow_ai = payload.allow_extract = False
+            payload.allow_extract = False
+            payload.allow_ai = entry.allows_ai and ("allow_ai" not in payload.model_fields_set or payload.allow_ai)
             if payload.comment_policy is None:
                 payload.comment_policy = entry.comments
-            elif payload.comment_policy not in ("none", entry.comments):
-                raise HTTPException(403, "超出来源许可")
+            elif payload.comment_policy not in _comment_options(entry):
+                raise HTTPException(403, "该来源未开放评论读取，仅可查看原讨论" if entry.comments == "none" else "该来源仅支持阅读评论，不能发送给 AI")
             payload.comment_policy_note = entry.basis
         if payload.comment_policy is not None:
             c_policy = payload.comment_policy.strip()
@@ -1018,7 +1035,7 @@ def register(routes, directory, fetch, now) -> Scheduler:
                 (name, url, canonical, topic, payload.interval_sec, int(payload.allow_extract), int(payload.allow_ai), c_policy, c_note, ts, ts),
             )
             row = db.execute("SELECT * FROM sources WHERE id=?", (cur.lastrowid,)).fetchone()
-        return _source_dict(row)
+        return present(row)
 
     @routes.patch("/v1/sources/{source_id}")
     def update_source(source_id: int, payload: SourceUpdate):
@@ -1069,8 +1086,12 @@ def register(routes, directory, fetch, now) -> Scheduler:
                 url = entry.url
                 if enabled:
                     square.require_access(scheduler.catalog, canonical)
-                if allow_extract or allow_ai or c_policy not in ("none", entry.comments):
-                    raise HTTPException(403, "超出来源许可")
+                if allow_extract:
+                    raise HTTPException(403, "该广场来源不支持补全正文")
+                if allow_ai and not entry.allows_ai and (payload.allow_ai or canonical == row["canonical_url"]):
+                    raise HTTPException(403, "该广场来源未开放文章 AI 处理")
+                if c_policy not in _comment_options(entry):
+                    raise HTTPException(403, "该来源未开放评论读取，仅可查看原讨论" if entry.comments == "none" else "该来源仅支持阅读评论，不能发送给 AI")
             failures = row["failures"]
             next_due = row["next_due"]
             if enabled and not row["enabled"]:
@@ -1141,7 +1162,7 @@ def register(routes, directory, fetch, now) -> Scheduler:
 
                 ai_comments.revoke_source_comments(db, source_id, name, int(now()))
             updated = db.execute("SELECT * FROM sources WHERE id=?", (source_id,)).fetchone()
-        return _source_dict(updated)
+        return present(updated)
 
     @routes.delete("/v1/sources/{source_id}")
     def delete_source(source_id: int):

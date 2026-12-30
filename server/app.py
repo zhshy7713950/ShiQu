@@ -343,6 +343,8 @@ def create_app(
                 raise HTTPException(404, "找不到文章")
             item = (discovery.present(db, [row], detail=True) if explore
                     else library.hydrate_posts(db, [row], include_blocks=True))[0]
+            from .ai_reading import _check_source_allow_ai
+            item["source_allows_ai"] = _check_source_allow_ai(db, row)
             if observer:
                 enabled = db.execute("SELECT enabled FROM ai_settings WHERE id=1").fetchone()[0]
         item["discussions"] = source.discussions_for_post(directory, post_id)

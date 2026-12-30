@@ -974,7 +974,7 @@ struct Detail: View {
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("ai-title-meta")
-                      if translated.is_stale == true {
+                      if translated.is_stale == true && post.source_allows_ai != false {
                         Button("重新翻译") { Task { await translateTitle(force: true) } }
                           .font(.caption2.bold())
                           .foregroundStyle(.orange)
@@ -987,25 +987,31 @@ struct Detail: View {
                   .font(.system(.title, design: .serif, weight: .bold))
                   .lineSpacing(6)
                   .accessibilityIdentifier("detail-original-title")
-                HStack(spacing: 10) {
-                  Button {
-                    Task { await translateTitle(force: false) }
-                  } label: {
-                    Label(translatingTitle ? "翻译中…" : "翻译标题", systemImage: "sparkles")
-                      .font(.caption.bold())
-                      .foregroundStyle(Theme.accentText(scheme))
-                      .padding(.horizontal, 12)
-                      .padding(.vertical, 6)
-                      .background(Color.primary.opacity(0.06), in: Capsule())
-                  }
-                  .buttonStyle(.plain)
-                  .disabled(translatingTitle)
-                  .accessibilityIdentifier("translate-title-button")
-                  if !translateError.isEmpty {
-                    Text(translateError)
-                      .font(.caption)
-                      .foregroundStyle(Theme.statusWarning)
-                      .accessibilityIdentifier("translate-title-error")
+                if post.source_allows_ai == false {
+                  Text("来源未开放文章 AI 处理，无法生成标题译文。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                } else {
+                  HStack(spacing: 10) {
+                    Button {
+                      Task { await translateTitle(force: false) }
+                    } label: {
+                      Label(translatingTitle ? "翻译中…" : "翻译标题", systemImage: "sparkles")
+                        .font(.caption.bold())
+                        .foregroundStyle(Theme.accentText(scheme))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.primary.opacity(0.06), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(translatingTitle)
+                    .accessibilityIdentifier("translate-title-button")
+                    if !translateError.isEmpty {
+                      Text(translateError)
+                        .font(.caption)
+                        .foregroundStyle(Theme.statusWarning)
+                        .accessibilityIdentifier("translate-title-error")
+                    }
                   }
                 }
               }

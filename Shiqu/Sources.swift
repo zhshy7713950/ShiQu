@@ -7,6 +7,8 @@ struct SourceItem: Decodable, Identifiable {
   let topic: String
   let interval_sec: Int
   let allow_extract: Bool
+  let comment_options: [String]?
+  let can_extract: Bool?
   let comment_policy: String?
   let comment_policy_note: String?
   let enabled: Bool
@@ -272,6 +274,17 @@ struct SourceEditor: View {
     let comment_policy: String
   }
 
+  private var options: [String] {
+    guard let existing else { return commentPolicies.map { $0.0 } }
+    if url.trimmingCharacters(in: .whitespaces) != existing.url { return ["none"] }
+    return existing.comment_options ?? commentPolicies.map { $0.0 }
+  }
+
+  private var canExtract: Bool {
+    guard let existing else { return true }
+    return existing.can_extract != false && url.trimmingCharacters(in: .whitespaces) == existing.url
+  }
+
   func save() async {
     saving = true
     errorText = ""
@@ -281,8 +294,8 @@ struct SourceEditor: View {
       url: url.trimmingCharacters(in: .whitespaces),
       topic: topic.trimmingCharacters(in: .whitespaces).isEmpty ? "未分类" : topic.trimmingCharacters(in: .whitespaces),
       interval_sec: intervalSec,
-      allow_extract: allowExtract,
-      comment_policy: commentPolicy
+      allow_extract: canExtract && allowExtract,
+      comment_policy: options.contains(commentPolicy) ? commentPolicy : "none"
     )
     do {
       let data = try JSONEncoder().encode(payload)
@@ -319,12 +332,23 @@ struct SourceEditor: View {
             }
           }
           Toggle("允许补全原文正文", isOn: $allowExtract).tint(Theme.statusHealthy)
-          Picker("评论授权", selection: $commentPolicy) {
+            .disabled(!canExtract)
+          Picker("评论授权", selection: Binding(
+            get: { options.contains(commentPolicy) ? commentPolicy : "none" },
+            set: { commentPolicy = $0 }
+          )) {
             ForEach(commentPolicies, id: \.0) { value, label in
-              Text(label).tag(value)
+              Text(label).tag(value).disabled(!options.contains(value))
             }
           }
-          if let note = existing?.comment_policy_note, !note.isEmpty {
+          .disabled(options.count == 1)
+          if let existing, url.trimmingCharacters(in: .whitespaces) != existing.url {
+            Text("更换地址后授权会重置，请保存后重新确认。").font(.caption)
+          } else if options.count == 1 {
+            Text("此来源未开放评论读取，仅可查看原讨论。").font(.caption)
+          } else if !options.contains("read_and_ai") {
+            Text("此来源的评论仅可阅读，未开放 AI 翻译和总结。").font(.caption)
+          } else if let note = existing?.comment_policy_note, !note.isEmpty {
             Text(note).font(.caption).foregroundStyle(.secondary)
           }
         }
@@ -351,7 +375,8 @@ struct SourceEditor: View {
           topic = existing.topic
           intervalSec = existing.interval_sec
           allowExtract = existing.allow_extract
-          commentPolicy = existing.comment_policy ?? "none"
+          let policy = existing.comment_policy ?? "none"
+          commentPolicy = options.contains(policy) ? policy : (options.last ?? "none")
         }
       }
     }

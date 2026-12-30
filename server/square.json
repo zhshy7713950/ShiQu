@@ -13,7 +13,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -31,7 +31,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -49,7 +49,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -67,7 +67,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -85,7 +85,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -103,7 +103,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -121,7 +121,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -139,7 +139,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -157,7 +157,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -175,7 +175,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -193,7 +193,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -211,7 +211,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -229,7 +229,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -247,7 +247,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "read_and_ai",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -265,7 +265,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "read_only",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -283,7 +283,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -301,7 +301,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -319,7 +319,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -337,7 +337,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -355,7 +355,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -373,7 +373,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -391,7 +391,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -409,7 +409,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
@@ -427,7 +427,7 @@
     "fetch": "subscription",
     "display": "feed",
     "comments": "none",
-    "model": false,
+    "model": true,
     "archive": false,
     "export": false
   },
