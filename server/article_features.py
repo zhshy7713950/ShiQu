@@ -16,10 +16,11 @@ _ENTITY_TOPICS = {
 }
 _ENTITY = {name.casefold(): (name, topic)
            for topic, names in _ENTITY_TOPICS.items() for name in names}
-_MENTION = re.compile("|".join(
-    rf"(?<![a-z0-9]){name}(?![a-z0-9])" if name.isascii() else name
-    for name in _ENTITY
-), re.I | re.ASCII)
+# Factor common ASCII boundaries out of the alternatives. Chinese names
+# may occur inside a sentence, while e.g. "Rust" must still be a whole word.
+_ASCII = "|".join(re.escape(name) for name in _ENTITY if name.isascii())
+_OTHER = "|".join(re.escape(name) for name in _ENTITY if not name.isascii())
+_MENTION = re.compile(rf"(?<![a-z0-9])(?:{_ASCII})(?![a-z0-9])|{_OTHER}", re.I | re.ASCII)
 
 
 def classify(title: str, body: str, tags: list[str]) -> dict:

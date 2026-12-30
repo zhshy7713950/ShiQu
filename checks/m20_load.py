@@ -27,7 +27,7 @@ def latency(rows, limit):
     )
 
 
-def populate(root):
+def populate(root, *, clusters=False):
     now = int(time())
     with database(root) as db:
         db.executemany(
@@ -48,8 +48,22 @@ def populate(root):
             ),
         )
 
+        if clusters:
+            # Same event number in the generated titles, three distinct sources.
+            starts = range(3, 50000 - 2, 150)
+            db.executemany(
+                """INSERT INTO event_clusters(id, title, lead_post_id, created_at, updated_at)
+                              VALUES(?, ?, ?, ?, ?)""",
+                ((i, f"event {i // 3:05}", i, now, now) for i in starts),
+            )
+            db.executemany(
+                """INSERT INTO event_cluster_members(cluster_id, post_id, position, added_at)
+                              VALUES(?, ?, ?, ?)""",
+                ((i, i + j, j, now) for i in starts for j in range(3)),
+            )
 
-def run(n=200, mixed=False):
+
+def run(n=200, mixed=False, *, clusters=False):
     candidate = os.environ.get("M20_CANDIDATE", "local")
 
     def fetch(url, headers=None):
@@ -63,7 +77,7 @@ def run(n=200, mixed=False):
     ):
         initialize(root, "tester", PASSWORD)
         login(c)
-        populate(root)
+        populate(root, clusters=clusters)
         c.put("/v1/posts/10/state", json={"saved": True}).raise_for_status()
         c.put("/v1/interests", json={"choice": "fresh"}).raise_for_status()
         if mixed:
@@ -109,6 +123,7 @@ def run(n=200, mixed=False):
                         dict(
                             candidate=candidate,
                             mixed=mixed,
+                            clusters=clusters,
                             kind=kind,
                             warmup=i < 20,
                             index=i,
@@ -168,9 +183,11 @@ def window(rows):
 
 
 def report(rows):
-    if len({(r["candidate"], r["mixed"]) for r in rows}) != 1:
+    if len({(r["candidate"], r["mixed"], r.get("clusters", False)) for r in rows}) != 1:
         raise ValueError("Mixed builds or scenarios")
     result = {"candidate": rows[0]["candidate"], "mixed": rows[0]["mixed"]}
+    if rows[0].get("clusters"):
+        result["clusters"] = True
     for kind, limit in (("recommend", 500), ("search", 800)):
         samples = [r for r in rows if r["kind"] == kind]
         if [r["index"] for r in samples] != list(range(len(samples))) or any(
@@ -188,8 +205,8 @@ def report(rows):
 if __name__ == "__main__":
     import sys
 
-    if len(sys.argv) == 1 or sys.argv[1] == "mixed":
-        run(mixed=len(sys.argv) > 1)
+    if len(sys.argv) == 1 or sys.argv[1] in ("mixed", "clustered"):
+        run(mixed=len(sys.argv) > 1, clusters=sys.argv[1:] == ["clustered"])
     else:
         with open(sys.argv[2]) as stream:
             print(

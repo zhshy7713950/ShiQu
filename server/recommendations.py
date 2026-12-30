@@ -2,7 +2,8 @@
 import json
 import secrets
 from collections import Counter, defaultdict, deque
-from typing import Literal
+from hashlib import sha256
+from typing import Literal, NamedTuple
 
 from fastapi import HTTPException
 from pydantic import BaseModel, StrictBool, StrictInt, field_validator
@@ -57,7 +58,42 @@ def hide_blocked_clusters(db, items):
                 break
 
 
-def describe(db, rows, scores, ts):
+class ArticleFeatures(NamedTuple):
+    labels: tuple
+    promotional: bool
+
+
+class FeatureCache:
+    """Per-service cache for public classification only, guarded by the feed lock."""
+
+    def __init__(self):
+        self.entries = {}
+
+    def classify(self, rows, scores):
+        # Rebuild the index, not the features. Prune removed articles and keep
+        # the working set bounded even when there are more rows than slots.
+        current = {}
+        features = {}
+        for row in rows:
+            pid = row["id"]
+            # Hash exactly the text window available to both local classifiers.
+            body = (row["body"] or "")[:4000]
+            key = (row["source"], row["topic"], row["title"], sha256(body.encode()).digest(),
+                   scores.get(pid, {}).get("tags_json"))
+            entry = self.entries.get(pid)
+            if entry is None or entry[0] != key:
+                entry = key, ArticleFeatures(
+                    tuple(labels(row, scores)),
+                    ai_scoring.is_promotional(row["title"] or "", body),
+                )
+            if len(current) < 65536:
+                current[pid] = entry
+            features[pid] = entry[1]
+        self.entries = current
+        return features
+
+
+def describe(db, rows, scores, ts, features=None):
     weights = profile(db, ts)
     mode = signals.mode(db)
     seen = set()
@@ -75,8 +111,8 @@ def describe(db, rows, scores, ts):
     notes = {}
     for row in rows:
         pid = row["id"]
-        keys = labels(row, scores)
-        matches = sorted((k for k in keys if k in weights), key=weights.get, reverse=True)
+        keys = features[pid].labels if features is not None else labels(row, scores)
+        matches = sorted((k for k in keys if k in weights), key=weights.get, reverse=True) if weights else []
         direct = any(d != "channel" for d, _ in matches)
         bucket = "known" if direct else "related" if matches else "new"
         names = topics(keys, row["topic"])
@@ -96,31 +132,52 @@ BUCKETS = ("known", "related", "new")
 def mix(ranked, notes, ratios):
     # Only the best remaining item per (source, topic) can win a slot.
     pools = {k: defaultdict(deque) for k in BUCKETS}
+    by_rank = {k: deque() for k in BUCKETS}
     for rank, row in enumerate(ranked):
         note = notes[row["id"]]
-        pools[note["bucket"]][row["source"], note["topic"]].append((rank, row))
-    if not pools["known"] and not pools["related"]:
-        ratios = dict(known=0, related=0, new=100)
+        pair = row["source"], note["topic"]
+        group = note["bucket"]
+        pools[group][pair].append(rank)
+        by_rank[group].append((rank, pair))
+    only_new = not pools["known"] and not pools["related"]
+    # A valid lowest rank in the preferred bucket is unbeatable. Only scan
+    # all heads when a constraint forces a choice between different pairs.
+    taken = bytearray(len(ranked))
+    def violations(source, topic):
+        return (repeated and result[-1]["source"] == source,
+                need_source and source in sources, topics[topic] >= 4)
+
     counts = Counter()
     result = []
     for position in range(1, len(ranked)+1):
         # Largest cumulative shortfall first. Never restart counters at page boundaries.
-        priority = sorted(BUCKETS, key=lambda k: counts[k] * 100 - position * ratios[k])
+        priority = ("new",) if only_new else sorted(BUCKETS, key=lambda k: counts[k] * 100 - position * ratios[k])
         if (position - 1) % 10 == 0:
             sources, topics = set(), Counter()
         need_source = len(sources) + 10 - ((position-1) % 10) <= 4
-        previous = [r["source"] for r in result[-2:]]
+        repeated = len(result) >= 2 and result[-1]["source"] == result[-2]["source"]
         best = None
         for order, group in enumerate(priority):
+            group_ranks = by_rank[group]
+            while group_ranks and taken[group_ranks[0][0]]:
+                group_ranks.popleft()
+            if not group_ranks:
+                continue
+            rank, (source, topic) = group_ranks[0]
+            if not any(violations(source, topic)):
+                chosen, pair = group, (source, topic)
+                best = ((False, False, False), order, rank)
+                break
             for (source, topic), queue in pools[group].items():
-                violations = (previous == [source, source], need_source and source in sources, topics[topic] >= 4)
-                key = (violations, order, queue[0][0])
+                key = (violations(source, topic), order, queue[0])
                 if best is None or key < best:
                     best, chosen, pair = key, group, (source, topic)
             if best and not any(best[0]):
                 break
-        violations = best[0]
-        _, row = pools[chosen][pair].popleft()
+        relaxed_rules = best[0]
+        rank = pools[chosen][pair].popleft()
+        row = ranked[rank]
+        taken[rank] = 1
         if not pools[chosen][pair]:
             del pools[chosen][pair]
         sources.add(pair[0])
@@ -128,7 +185,7 @@ def mix(ranked, notes, ratios):
         reasons = notes[row["id"]]["relaxed"]
         if chosen != priority[0]:
             reasons.append("目标分组合格候选不足")
-        for relaxed, reason in zip(violations, ("连续同源", "来源不足", "主题集中")):
+        for relaxed, reason in zip(relaxed_rules, ("连续同源", "来源不足", "主题集中")):
             if relaxed:
                 reasons.append(reason)
         result.append(row)

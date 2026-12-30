@@ -75,15 +75,19 @@ def recent_sources(db, now_ts):
     )}
 
 
-def eligible_for_recommendation(row, score):
+def eligible_for_recommendation(row, score, *, features=None):
     from . import ai_scoring
 
     if score.get("tier") == "low" or score.get("screen_status") in ("filtered_promo", "duplicate"):
         return False
-    return bool(score) or not ai_scoring.is_promotional(row["title"] or "", row["body"] or "")
+    if score:
+        return True
+    if features is not None:
+        return not features[row["id"]].promotional
+    return not ai_scoring.is_promotional(row["title"] or "", row["body"] or "")
 
 
-def rank_recommend(rows, score_map=None, *, now_ts=None, interests=None, new_sources=None, db=None, adjustments=None):
+def rank_recommend(rows, score_map=None, *, now_ts=None, interests=None, new_sources=None, db=None, adjustments=None, features=None):
     from . import ai_events
 
     now_ts = int(time()) if now_ts is None else now_ts
@@ -103,7 +107,7 @@ def rank_recommend(rows, score_map=None, *, now_ts=None, interests=None, new_sou
         value = (60 if quality is None else quality) + affinity - age_hours / 2
         return (published < recent, tier, -value, -published, -row["id"])
 
-    eligible = [r for r in rows if eligible_for_recommendation(r, scores.get(r["id"], {}))]
+    eligible = [r for r in rows if eligible_for_recommendation(r, scores.get(r["id"], {}), features=features)]
     ordered = sorted(eligible, key=sort_key)
     # Fold before filling pages, otherwise a collapsed event can break page quotas.
     if db is not None:
@@ -115,31 +119,49 @@ def rank_recommend(rows, score_map=None, *, now_ts=None, interests=None, new_sou
 
     result = []
     new_sources = new_sources or {}
-    unshown = set(new_sources)
+    unshown = queues.keys() & new_sources.keys()
+    source_limit = 2
+    topic_goal = 4
+    first = 0
+    taken = bytearray(len(ordered))
     while queues:
         counts = defaultdict(int)
         topics = set()
         for slot in range(10):
             if not queues:
                 break
-            # Relax the cap only once every remaining source has reached it.
-            choices = [s for s in queues if counts[s] < 2] or list(queues)
-            heads = {s: queues[s][0][1] for s in choices}
-            fresh = [s for s in choices if _eff_time(heads[s]) >= recent]
-            choices = fresh or choices
-            if slot in (2, 6):
-                newcomers = [s for s in fresh if s in unshown and
-                             scores.get(heads[s]["id"], {}).get("tier") != "demoted"]
-                if newcomers:
-                    # Prioritize the newest batch, then article quality within the batch.
-                    newest = max(new_sources[s] for s in newcomers)
-                    choices = [s for s in newcomers if new_sources[s] >= newest - 300]
-            if len(topics) < 4:
-                choices = [s for s in choices if heads[s]["topic"] not in topics] or choices
-            if result:
-                choices = [s for s in choices if s != result[-1]["source"]] or choices
-            chosen = min(choices, key=lambda s: queues[s][0][0])
-            _, row = queues[chosen].popleft()
+            # The first remaining row wins directly if no preference can
+            # remove it. Otherwise evaluate the full source selection rules.
+            while taken[first]:
+                first += 1
+            new_source_slot = slot in (2, 6)
+            head = ordered[first]
+            source_name = head["source"]
+            if (counts[source_name] < source_limit and _eff_time(head) >= recent
+                    and not (new_source_slot and unshown)
+                    and (len(topics) >= topic_goal or head["topic"] not in topics)
+                    and (not result or source_name != result[-1]["source"])):
+                chosen = source_name
+            else:
+                # Relax the cap only once every remaining source has reached it.
+                choices = [s for s in queues if counts[s] < source_limit] or list(queues)
+                heads = {s: queues[s][0][1] for s in choices}
+                fresh = [s for s in choices if _eff_time(heads[s]) >= recent]
+                choices = fresh or choices
+                if new_source_slot:
+                    newcomers = [s for s in fresh if s in unshown and
+                                 scores.get(heads[s]["id"], {}).get("tier") != "demoted"]
+                    if newcomers:
+                        # Prioritize the newest batch, then article quality within the batch.
+                        newest = max(new_sources[s] for s in newcomers)
+                        choices = [s for s in newcomers if new_sources[s] >= newest - 300]
+                if len(topics) < topic_goal:
+                    choices = [s for s in choices if heads[s]["topic"] not in topics] or choices
+                if result:
+                    choices = [s for s in choices if s != result[-1]["source"]] or choices
+                chosen = min(choices, key=lambda s: queues[s][0][0])
+            index, row = queues[chosen].popleft()
+            taken[index] = 1
             if not queues[chosen]:
                 del queues[chosen]
             result.append(row)
@@ -331,7 +353,7 @@ def parse_cursor(cursor: str | None, mode: str) -> tuple[int | None, int, str | 
     return snapshot, offset, snap_token
 
 
-def load_feed_candidates(db, *, snapshot: int, mode: str, topic: str | None, now_ts=None, notes=None, comparison=None):
+def load_feed_candidates(db, *, snapshot: int, mode: str, topic: str | None, now_ts=None, notes=None, comparison=None, feature_cache=None):
     clauses = ["id <= ?"]
     params: list = [snapshot]
     if mode == "recommend":
@@ -381,12 +403,15 @@ def load_feed_candidates(db, *, snapshot: int, mode: str, topic: str | None, now
         from . import recommendations
         blocked = recommendations.blocked_targets(db, "block_source")
         rows = [r for r in rows if r["source"] not in blocked]
-        info = recommendations.describe(db, rows, score_map, ts)
+        features = None
+        if feature_cache is not None:
+            features = feature_cache.classify(rows, score_map)
+        info = recommendations.describe(db, rows, score_map, ts, features)
         rows = [r for r in rows if r["id"] in info]
         changes = {pid: n["affinity"] + n["correction"] - 2*n["seen"] for pid,n in info.items()}
         ranked = rank_recommend(rows, score_map, now_ts=ts, adjustments=changes,
                                 interests=interests,
-                                new_sources=new_sources, db=db)
+                                new_sources=new_sources, db=db, features=features)
         ranked = recommendations.mix(ranked, info, recommendations.settings(db).ratios())
         if comparison is not None:
             comparison["generic"] = rank_recommend(ranked, score_map, now_ts=ts, new_sources=new_sources)
@@ -398,15 +423,51 @@ def load_feed_candidates(db, *, snapshot: int, mode: str, topic: str | None, now
     return rank_rows(rows, mode), all_hidden
 
 
+def _compress_reasons(ids, notes):
+    # Keep one ordinary JSON array for older servers. A literal newline
+    # cannot appear inside a JSON string, so it safely marks a batch.
+    compressor = zlib.compressobj(level=1)
+    output = bytearray(compressor.compress(b"["))
+    for start in range(0, len(ids), 250):
+        batch = [notes[pid] for pid in ids[start:start + 250]]
+        inner = json.dumps(batch, ensure_ascii=False, separators=(",", ":"))[1:-1]
+        output.extend(compressor.compress((b",\n" if start else b"") + inner.encode()))
+    output.extend(compressor.compress(b"]"))
+    output.extend(compressor.flush())
+    return output
+
+
+def _read_reasons(data):
+    # Bound temporary allocations. Pre-V99 arrays have no batch separators
+    # and are decoded as a single batch, exactly as before.
+    decoder = zlib.decompressobj()
+    pending = bytearray()
+    prefix = b""
+    while data:
+        block = decoder.decompress(data, 65536)
+        data = decoder.unconsumed_tail
+        pending.extend(block)
+        if b"\n" not in block:
+            continue
+        batches = pending.split(b",\n")
+        pending = batches.pop()
+        for batch in batches:
+            yield from json.loads(prefix + batch + b"]")
+            prefix = b"["
+    if not decoder.eof:
+        raise ValueError("Incomplete feed snapshot")
+    yield from json.loads(prefix + pending)
+
+
 def save_feed_snapshot(db, *, token: str, mode: str, topic: str | None, post_snapshot: int, ordered_ids: list[int], notes: dict, ts: int) -> None:
     # Preserve the original ID list for old clients and compress repeated explanations.
-    reasons = json.dumps([notes[pid] for pid in ordered_ids], ensure_ascii=False, separators=(",", ":"))
+    reasons = _compress_reasons(ordered_ids, notes)
     db.execute(
         """INSERT OR REPLACE INTO feed_snapshots(
             token, mode, topic, post_snapshot, ordered_ids_json, created_at, reasons)
         VALUES(?,?,?,?,?,?,?)""",
         (token, mode, topic or "", post_snapshot, json.dumps(ordered_ids), ts,
-         zlib.compress(reasons.encode(), level=1)),
+         reasons),
     )
     old_rows = db.execute(
         "SELECT token FROM feed_snapshots ORDER BY created_at DESC, rowid DESC LIMIT -1 OFFSET 64"
@@ -426,7 +487,7 @@ def load_feed_snapshot(db, *, token: str, mode: str):
         ids = [int(x) for x in json.loads(row["ordered_ids_json"])]
         notes = {}
         if row["reasons"]:
-            notes = dict(zip(ids, json.loads(zlib.decompress(row["reasons"])), strict=True))
+            notes = dict(zip(ids, _read_reasons(row["reasons"]), strict=True))
     except (ValueError, TypeError, zlib.error):
         return None
     return int(row["post_snapshot"]), ids, notes

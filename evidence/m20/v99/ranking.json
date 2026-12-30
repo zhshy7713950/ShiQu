@@ -1,0 +1,57 @@
+{
+  "cold": {
+    "pages": 34,
+    "items": 335,
+    "sha256": "c2a8123d17e8f18d289159707312a0f6e17ed32c35fdddad4453cf7fc3cca415"
+  },
+  "balanced": {
+    "pages": 34,
+    "items": 335,
+    "sha256": "b91c15be8ba777645c8c429f114aebe810d3c8910a1dbda0acf4fb55b735effd"
+  },
+  "focused": {
+    "pages": 34,
+    "items": 335,
+    "sha256": "fe147f1750a4d4bd581738ccf16b6d4e79e5250811fa9112394a7be5cfe48ae5"
+  },
+  "explore": {
+    "pages": 34,
+    "items": 335,
+    "sha256": "e8c4ba6628c9ce48db78cc1415c10a32e08458cfba8e2e00236c36cc0e9e20fd"
+  },
+  "custom": {
+    "pages": 34,
+    "items": 335,
+    "sha256": "1b9749154519220516aba7a1421e12df18fc376dc133102668a7b6457cbf7857"
+  },
+  "less": {
+    "pages": 34,
+    "items": 335,
+    "sha256": "7f548937f69a86b134bf448b9ad17f6efca0a2fc4f1f1211dba0a5c45b76c49e"
+  },
+  "block_source": {
+    "pages": 31,
+    "items": 308,
+    "sha256": "08831260f6f047bfab48d7784079c4faa3cd4116823bd4671eecef9169b6c832"
+  },
+  "block_topic": {
+    "pages": 30,
+    "items": 293,
+    "sha256": "4330a9556e59b22066f6756e87ac0941831a4c2cb1287beb7f974816a4e1efad"
+  },
+  "pause": {
+    "pages": 30,
+    "items": 293,
+    "sha256": "5bbde38c403468bdcd9be041df4be7727c553a092747efdbe6730946b5a9eb53"
+  },
+  "resume": {
+    "pages": 30,
+    "items": 293,
+    "sha256": "4330a9556e59b22066f6756e87ac0941831a4c2cb1287beb7f974816a4e1efad"
+  },
+  "disable": {
+    "pages": 30,
+    "items": 293,
+    "sha256": "fdeb81b82932fe5c14ba8f63ebd4978230cec8da645fd9e68d18cbc0134e557f"
+  }
+}

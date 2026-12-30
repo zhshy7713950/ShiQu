@@ -1,0 +1,30 @@
+Mac arm64, Python 3.13.15, 1.3.0 (37)
+checks.test_m20_perf
+...
+----------------------------------------------------------------------
+Ran 3 tests in 14.854s
+
+OK
+checks.test_m20
+.........
+----------------------------------------------------------------------
+Ran 9 tests in 9.306s
+
+OK
+checks.verify_m20_ranking vs 63eeab7
+11 scenarios, 355 pages, 3490 positions. Identical IDs, page boundaries and recommendation explanations.
+Continued frozen page 26 across versions in both directions after a read. OK
+mixed — /usr/bin/time -l (RSS in bytes)
+       63.98 real        59.61 user         4.12 sys
+           241172480  maximum resident set size
+clustered — /usr/bin/time -l (RSS in bytes)
+       69.24 real        64.71 user         4.41 sys
+           241729536  maximum resident set size
+Server unittest discovery
+Ran 209 tests in 122.133s
+OK
+iOS 27.3 simulator
+Test Case '-[ShiquUITests.ReadingTests testM13LocalScore]' passed (20.007 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV63]' passed (24.549 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV64]' passed (40.492 seconds).
+** TEST SUCCEEDED **

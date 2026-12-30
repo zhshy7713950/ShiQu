@@ -268,3 +268,27 @@ class Personal(TestCase):
         self.assertEqual(updated["snapshot"], 99)
         self.now += 31
         self.assertNotEqual(self.page()["next"], updated["next"])
+
+    def test_reclassify_edited_articles_before_filtering(self):
+        self.start()
+        self.follow()
+        self.assertEqual(self.ids(), [1, 2])
+        with database(self.root) as db:
+            db.execute("UPDATE posts SET title='新闻' WHERE id=1")
+            db.execute("UPDATE posts SET body='SQLite' WHERE id=2")
+        self.assertEqual(self.ids(), [2, 1])
+        with database(self.root) as db:
+            db.execute("UPDATE posts SET body='SQLite 限时优惠' WHERE id=2")
+        self.assertEqual(self.ids(), [1])
+        with database(self.root) as db:
+            db.execute("""INSERT INTO post_scores(post_id,content_hash,tags_json,created_at,updated_at)
+                          VALUES(2,'score','["报道"]',1,1)""")
+        self.assertEqual(self.page()["items"][0]["recommendation"]["topic"], "报道")
+        with database(self.root) as db:
+            db.execute("""UPDATE post_scores SET tags_json='["存储"]' WHERE post_id=2""")
+        self.assertEqual(self.page()["items"][0]["recommendation"]["topic"], "存储")
+        self.feedback(2, "block_topic")
+        self.assertEqual(self.ids(), [1])
+        with database(self.root) as db:
+            db.execute("UPDATE posts SET topic='存储' WHERE id=1")
+        self.assertEqual(self.ids(), [])

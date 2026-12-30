@@ -74,6 +74,7 @@ def create_app(
 
     # PRAGMA data_version only compares values on the same connection.
     # Serialize its use, and never hold a read transaction between requests.
+    feature_cache = recommendations.FeatureCache()
     first_page_lock = threading.Lock()
     first_page_db = None
     cached_snapshot = None
@@ -299,7 +300,8 @@ def create_app(
                     }
 
             ranked, all_hidden = library.load_feed_candidates(
-                db, snapshot=snapshot, mode=mode, topic=topic, now_ts=int(now()), notes=notes
+                db, snapshot=snapshot, mode=mode, topic=topic, now_ts=int(now()), notes=notes,
+                feature_cache=feature_cache if cacheable else None
             )
             page_rows = ranked[offset : offset + 10]
             has_more = len(ranked) > offset + 10

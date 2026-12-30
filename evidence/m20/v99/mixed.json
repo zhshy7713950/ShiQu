@@ -1,0 +1,20 @@
+{
+  "candidate": "9f62bde981bae483490303d3f448b053a157507a2ac5b22a511813c98aab86be",
+  "mixed": true,
+  "recommend": {
+    "n": 200,
+    "p95": 415.88,
+    "failures": 0,
+    "passed": true,
+    "cold_ms": 957.76,
+    "max_ms": 957.76
+  },
+  "search": {
+    "n": 200,
+    "p95": 143.52,
+    "failures": 0,
+    "passed": true,
+    "cold_ms": 120.72,
+    "max_ms": 190.91
+  }
+}
