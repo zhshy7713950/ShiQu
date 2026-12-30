@@ -1,0 +1,2 @@
+{"candidate": "e22488a92326042f8fc5f023b58b664201da416004d620026ac054d71634c867", "ref": "44de6dc", "before": {"saved": [25], "history": [25], "ledger": 0}, "rollback": {"saved": [24, 25], "history": [25], "ledger": 0}, "restored": [24, 25]}
+{"candidate": "e22488a92326042f8fc5f023b58b664201da416004d620026ac054d71634c867", "ref": "9c03cbe", "before": {"saved": [25], "history": [25], "ledger": 0, "watches": ["Apple"], "style": "focused", "minute": 17}, "rollback": "blocked: attachments; forward fix only", "restored": [24, 25]}

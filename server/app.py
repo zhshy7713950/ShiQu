@@ -72,8 +72,34 @@ def create_app(
 
             seed(db)
 
+    # PRAGMA data_version only compares values on the same connection.
+    # Serialize its use, and never hold a read transaction between requests.
+    first_page_lock = threading.Lock()
+    first_page_db = None
+    cached_snapshot = None
+
+    @contextlib.contextmanager
+    def feed_db(first_page):
+        if first_page and first_page_db is not None:
+            with first_page_lock, first_page_db:
+                yield first_page_db
+        else:
+            with database(directory) as db:
+                yield db
+
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):
+        nonlocal first_page_db, cached_snapshot
+        with database(directory, check_same_thread=False) as connection:
+            first_page_db = connection
+            try:
+                async with workers(app):
+                    yield
+            finally:
+                first_page_db = cached_snapshot = None
+
+    @contextlib.asynccontextmanager
+    async def workers(app):
         task = None
         backup_task = ai_task = brief_task = archive_task = None
         if background:
@@ -230,7 +256,17 @@ def create_app(
             return items
 
         parsed_snapshot, offset, snap_token = library.parse_cursor(cursor, mode)
-        with database(directory) as db:
+        nonlocal cached_snapshot
+        first_page = mode == "recommend" and not cursor and topic is None
+        with feed_db(first_page) as db:
+            cacheable = db is first_page_db
+            if cacheable:
+                revision = db.execute("PRAGMA data_version").fetchone()[0]
+                started = int(now())
+                if cached_snapshot:
+                    version, created, token = cached_snapshot
+                    if revision == version and 0 <= started - created < 30:
+                        snap_token = token
             snapshot = (
                 parsed_snapshot
                 if parsed_snapshot is not None
@@ -280,6 +316,8 @@ def create_app(
                         ordered_ids=[int(r["id"]) for r in ranked], notes=notes,
                         ts=int(now()),
                     )
+                    if cacheable:
+                        cached_snapshot = revision, started, new_token
                     next_cursor = f"{mode}.{snapshot}.{offset + 10}.{new_token}"
                 else:
                     next_cursor = f"{mode}.{snapshot}.{offset + 10}"

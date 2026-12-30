@@ -362,11 +362,9 @@ def load_feed_candidates(db, *, snapshot: int, mode: str, topic: str | None, now
     if mode == "recommend":
         score_map: dict[int, dict] = {}
         if rows:
-            ids = [int(r["id"]) for r in rows]
-            placeholders = ",".join("?" for _ in ids)
             for srow in db.execute(
-                f"SELECT post_id, tier, total_score, screen_status, tags_json, reason FROM post_scores WHERE post_id IN ({placeholders})",
-                ids,
+                "SELECT post_id, tier, total_score, screen_status, tags_json, reason FROM post_scores WHERE post_id <= ?",
+                (snapshot,),
             ).fetchall():
                 score_map[int(srow["post_id"])] = {
                     "tier": srow["tier"],

@@ -1,0 +1,6 @@
+{"kind": "recommend", "warmup": true, "index": 0, "ms": 2480.56, "status": 200}
+{"kind": "search", "warmup": true, "index": 0, "ms": 121.64, "status": 200}
+{"kind": "recommend", "warmup": true, "index": 1, "ms": 47.4, "status": 200}
+{"kind": "search", "warmup": true, "index": 1, "ms": 128.18, "status": 200}
+{"kind": "recommend", "warmup": true, "index": 2, "ms": 2525.11, "status": 200}
+{"kind": "search", "warmup": true, "index": 2, "ms": 129.88, "status": 200}

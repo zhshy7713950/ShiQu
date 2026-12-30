@@ -1,0 +1,3 @@
+{"candidate": "e22488a92326042f8fc5f023b58b664201da416004d620026ac054d71634c867", "scenario": "off", "status": 409, "calls": 0, "ledger": []}
+{"candidate": "e22488a92326042f8fc5f023b58b664201da416004d620026ac054d71634c867", "scenario": "quota", "status": 402, "calls": 0, "ledger": []}
+{"candidate": "e22488a92326042f8fc5f023b58b664201da416004d620026ac054d71634c867", "scenario": "timeout", "status": 504, "calls": 1, "ledger": ["pending_reconcile"]}

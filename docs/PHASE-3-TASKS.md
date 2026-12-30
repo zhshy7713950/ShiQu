@@ -191,12 +191,12 @@
 
 ## M20 全量回归与 1.3 交付
 
-[集中验收](PHASE-3-ACCEPTANCE.md#m20) · 前置 M19 签收
+[集中验收](PHASE-3-ACCEPTANCE.md#m20) · 前置 M19 签收 · [隔离候选与审查](M20.md)
 
 | 状态 | 开发卡 | 直接依赖 | 估算 | 验收 |
 | --- | --- | --- | ---: | --- |
-| 待开发 | [97 演练升级与保留新增数据的回退](../.scratch/phase-3/issues/97-migration.md) | 96 | 2 人日 | [V97](PHASE-3-ACCEPTANCE.md#v97) |
-| 待开发 | [98 核心阅读、隐私及故障回归](../.scratch/phase-3/issues/98-regression.md) | 97 | 2 人日 | [V98](PHASE-3-ACCEPTANCE.md#v98) |
-| 待开发 | [99 五万篇规模与 72 小时负载](../.scratch/phase-3/issues/99-load.md) | 97 | 2 人日 | [V99](PHASE-3-ACCEPTANCE.md#v99) |
-| 待开发 | [100 总结 14 天真机试读](../.scratch/phase-3/issues/100-trial.md) | 65、70、96 | 1.5 人日 | [V100](PHASE-3-ACCEPTANCE.md#v100) |
-| 待开发 | [101 打包、交接与月度维护](../.scratch/phase-3/issues/101-release.md) | 98、99、100 | 1.5 人日 | [V101](PHASE-3-ACCEPTANCE.md#v101) |
+| 待实测 | [97 演练升级与保留新增数据的回退](../.scratch/phase-3/issues/97-migration.md) | 96 | 2 人日 | [V97](PHASE-3-ACCEPTANCE.md#v97) |
+| 待实测 | [98 核心阅读、隐私及故障回归](../.scratch/phase-3/issues/98-regression.md) | 97 | 2 人日 | [V98](PHASE-3-ACCEPTANCE.md#v98) |
+| 需返工 | [99 五万篇规模与 72 小时负载](../.scratch/phase-3/issues/99-load.md) | 97 | 2 人日 | [V99](PHASE-3-ACCEPTANCE.md#v99) |
+| 待实测 | [100 总结 14 天真机试读](../.scratch/phase-3/issues/100-trial.md) | 65、70、96 | 1.5 人日 | [V100](PHASE-3-ACCEPTANCE.md#v100) |
+| 待实测 | [101 打包、交接与月度维护](../.scratch/phase-3/issues/101-release.md) | 98、99、100 | 1.5 人日 | [V101](PHASE-3-ACCEPTANCE.md#v101) |

@@ -7,9 +7,9 @@ DEFAULT_NASA_URL = "https://www.nasa.gov/news-release/feed/"
 
 
 @contextmanager
-def database(directory):
+def database(directory, *, check_same_thread=True):
     Path(directory).mkdir(mode=0o700, parents=True, exist_ok=True)
-    db = sqlite3.connect(Path(directory) / "reader.sqlite", timeout=10.0)
+    db = sqlite3.connect(Path(directory) / "reader.sqlite", timeout=10.0, check_same_thread=check_same_thread)
     db.row_factory = sqlite3.Row
     try:
         db.execute("PRAGMA journal_mode=WAL")

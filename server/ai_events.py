@@ -586,14 +586,10 @@ def split_cluster(directory, cluster_id: int, *, post_id: int | None = None, now
 def fold_event_clusters_for_recommend(db, ranked_rows: list) -> list:
     if not ranked_rows:
         return []
-    ids = [int(r["id"]) for r in ranked_rows]
-    ph = ",".join("?" for _ in ids)
     mrows = db.execute(
-        f"""SELECT m.post_id, m.cluster_id,
+        """SELECT m.post_id, m.cluster_id,
             (SELECT count(*) FROM event_cluster_members m2 WHERE m2.cluster_id = m.cluster_id) AS cnt
-        FROM event_cluster_members m
-        WHERE m.post_id IN ({ph})""",
-        ids,
+        FROM event_cluster_members m""",
     ).fetchall()
     pid_to_cluster = {int(r["post_id"]): int(r["cluster_id"]) for r in mrows if int(r["cnt"]) > 1}
     if not pid_to_cluster:

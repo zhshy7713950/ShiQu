@@ -1,0 +1,15 @@
+Ran 208 tests in 113.854s
+OK
+Test Case '-[ShiquUITests.ReadingTests testAccount]' passed (52.133 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM18Batch]' passed (20.905 seconds).
+Test Case '-[ShiquUITests.ReadingTests testM19Backup]' passed (30.480 seconds).
+Test Case '-[ShiquUITests.ReadingTests testRead]' passed (29.996 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV55QuickExitAndOfflineOriginal]' passed (31.552 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV58Controls]' passed (24.046 seconds).
+Test Case '-[ShiquUITests.ReadingTests testV63Large]' passed (12.495 seconds).
+** TEST SUCCEEDED **
+.........
+----------------------------------------------------------------------
+Ran 9 tests in 7.637s
+
+OK

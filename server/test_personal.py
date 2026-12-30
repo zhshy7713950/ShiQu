@@ -258,3 +258,13 @@ class Personal(TestCase):
             self.assertEqual(self.c.get(API + path).status_code, 401)
         for path in ("/comparisons", "/seen/1"):
             self.assertEqual(self.c.post(API + path).status_code, 401)
+
+    def test_repeat_first_page_reuses_snapshot_until_write_or_expiry(self):
+        self.pool()
+        first = self.page()
+        self.assertEqual(self.page()["next"], first["next"])
+        self.add(99, "Swift", "开发", "新来源")
+        updated = self.page()
+        self.assertEqual(updated["snapshot"], 99)
+        self.now += 31
+        self.assertNotEqual(self.page()["next"], updated["next"])
