@@ -326,10 +326,12 @@ private struct Exploration: View {
   @State private var failed = false
   @State private var request = UUID()
   @State private var stations: [String] = []
+  @State private var includeFamiliar = false
   @State private var station: String?
   @Environment(\.colorScheme) private var scheme
 
   private func draw(_ target: Mode, station: String? = nil) {
+    if target != .roam { includeFamiliar = false }
     self.station = station
     showAll = false
     index = 0
@@ -474,8 +476,18 @@ private struct Exploration: View {
           }
         }
       } else {
-        ContentUnavailableView("暂时没有更多陌生内容", systemImage: "map",
-                               description: Text("稍后再来，或试试其他探索方式。"))
+        ContentUnavailableView {
+          Label(includeFamiliar ? "暂时没有可抽取的未读文章" : "暂时没有更多陌生内容", systemImage: "map")
+        } description: {
+          Text(includeFamiliar ? "过去 24 小时抽过的文章和同一事件不会重复出现。" : "探索只抽取兴趣之外的未读文章，三个入口共用 24 小时去重记录。")
+        } actions: {
+          if mode == .roam && !includeFamiliar {
+            Button("也看看熟悉主题的未读文章") {
+              includeFamiliar = true
+              draw(.roam)
+            }
+          }
+        }
       }
       Divider()
       HStack(spacing: 16) {
@@ -486,11 +498,27 @@ private struct Exploration: View {
       .font(.subheadline.bold()).frame(minHeight: 48).disabled(loading)
     }
     .toolbar(.hidden, for: .navigationBar, .tabBar)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .contentShape(Rectangle())
+    .simultaneousGesture(
+      DragGesture(minimumDistance: 20, coordinateSpace: .global)
+        .onEnded { value in
+          // The embedded reader handles its own swipe back.
+          guard mode != .roam || posts.isEmpty || failed || loading,
+                value.startLocation.x <= 28 else { return }
+          let dx = value.translation.width
+          if dx > abs(value.translation.height) * 1.4 &&
+              (dx > 80 || value.predictedEndTranslation.width > 160) {
+            dismiss()
+          }
+        }
+    )
     .task(id: request) {
       guard loading else { return }
       do {
         var path = URLComponents()
         path.path = "/v1/discover/\(mode.rawValue)"
+        if includeFamiliar { path.queryItems = [URLQueryItem(name: "include_familiar", value: "true")] }
         if let station { path.queryItems = [URLQueryItem(name: "topic", value: station)] }
         guard let url = path.string else { throw URLError(.badURL) }
         let response: Draw = try await reader.load(url, method: "POST")

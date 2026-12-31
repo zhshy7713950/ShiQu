@@ -45,6 +45,10 @@ class Discovery(TestCase):
         self.assertEqual(self.draw(), [6])
         self.assertEqual(self.draw(), [])
 
+        # Only the familiar channel remains eligible when explicitly requested.
+        self.assertEqual(self.draw("roam?include_familiar=true"), [3])
+        self.assertEqual(self.draw("roam?include_familiar=true"), [])
+
     def test_cold_channel_preserves_recommendation_cursor(self):
         with database(self.root) as db:
             db.executemany("""INSERT INTO posts(id,title,topic,source,body,author,published)

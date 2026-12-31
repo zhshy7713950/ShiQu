@@ -8,7 +8,7 @@ from .storage import database
 rng = SystemRandom()
 
 
-def eligible(db, ts, *, reserved=False):
+def eligible(db, ts, *, reserved=False, include_familiar=False):
     condition = "id IN (SELECT post_id FROM discovery_draws)" if reserved else """
         id NOT IN (SELECT post_id FROM read_history)
         AND id NOT IN (SELECT post_id FROM discovery_draws)"""
@@ -22,15 +22,15 @@ def eligible(db, ts, *, reserved=False):
     notes = recommendations.describe(db, rows, scores, ts)
     return {r["id"]: dict(r, exploration_topic=notes[r["id"]]["topic"]) for r in rows
             if r["source"] not in blocked and r["id"] in notes
-            and (reserved or notes[r["id"]]["bucket"] == "new")
+            and (reserved or include_familiar or notes[r["id"]]["bucket"] == "new")
             and library.eligible_for_recommendation(r, scores.get(r["id"], {}))}
 
 
-def select(db, ts, mode, topic):
+def select(db, ts, mode, topic, *, include_familiar=False):
     clusters = dict(db.execute("SELECT post_id,cluster_id FROM event_cluster_members"))
     used = {clusters[r[0]] for r in db.execute("SELECT post_id FROM read_history UNION SELECT post_id FROM discovery_draws")
             if r[0] in clusters}
-    rows = [r for pid, r in eligible(db, ts).items() if clusters.get(pid) not in used]
+    rows = [r for pid, r in eligible(db, ts, include_familiar=include_familiar).items() if clusters.get(pid) not in used]
     rng.shuffle(rows)
     if mode == "roam" or not rows:
         return rows[:1], []
@@ -82,7 +82,8 @@ def present(db, rows, *, detail=False):
 
 def register(routes, directory, now):
     @routes.post("/v1/discover/{mode}")
-    def draw(mode: Literal["roam", "channel", "box"], topic: str | None = None):
+    def draw(mode: Literal["roam", "channel", "box"], topic: str | None = None,
+             include_familiar: bool = False):
         with database(directory) as db:
             db.execute("BEGIN IMMEDIATE")
             ts = int(now())
@@ -100,7 +101,8 @@ def register(routes, directory, now):
                         unique.setdefault(clusters.get(pid, -pid), valid[pid])
                 rows = list(unique.values())
             else:
-                rows, stations = select(db, ts, mode, topic)
+                rows, stations = select(db, ts, mode, topic,
+                                        include_familiar=mode == "roam" and include_familiar)
                 db.executemany("INSERT INTO discovery_draws VALUES(?,?,?,?)",
                                [(r["id"], ts, mode, i) for i, r in enumerate(rows)])
             return {"items": present(db, rows), "stations": stations}
